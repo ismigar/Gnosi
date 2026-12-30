@@ -76,3 +76,14 @@ it('stops both workers and drops their bytes when the permission scope changes',
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(save).not.toHaveBeenCalled();
 });
+
+it('skips an undecodable image without losing the remaining images', async () => {
+  const row = newsletter(1);
+  const cache = createMailImageCache();
+  const save = vi.spyOn(cache, 'set');
+  vi.mocked(fetchRemoteMailImage).mockResolvedValue(new Blob(['image']));
+  vi.stubGlobal('createImageBitmap', vi.fn().mockRejectedValueOnce(new Error('invalid image'))
+    .mockResolvedValue({ close: vi.fn() }));
+  await prepareMailImages(cache, () => undefined)(row, row, new AbortController().signal);
+  expect(save).toHaveBeenCalledTimes(7);
+});

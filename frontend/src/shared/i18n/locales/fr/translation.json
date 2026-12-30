@@ -3192,7 +3192,7 @@
     "draft_delete_failed": "Impossible de supprimer le brouillon.",
     "images_always": "Toujours charger les images de {{sender}}",
     "images_automatic": "Charger les images externes de tous les expéditeurs",
-    "images_description": "Si cette option est désactivée, Gnosi vous demande votre accord, sauf pour les expéditeurs ci-dessous. Les images externes des courriers indésirables nécessitent toujours votre accord.",
+    "images_description": "Si cette option est activée, Gnosi précharge au démarrage les images des 10 premiers messages de la boîte de réception. Les expéditeurs peuvent enregistrer une ouverture avant la lecture. Sinon, seules les images des expéditeurs indiqués ci-dessous se chargent automatiquement. Le courrier indésirable nécessite toujours votre accord.",
     "images_forget": "Retirer l’autorisation de {{sender}} pour {{account}}",
     "images_load": "Charger les images",
     "images_privacy": "Le chargement des images externes peut indiquer à l’expéditeur que vous avez ouvert ce message.",

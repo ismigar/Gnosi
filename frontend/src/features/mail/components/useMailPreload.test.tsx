@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 
 import { fetchMailMessage } from '../../../shared/api/mail';
+import { createMailImageWarnings } from './mailImagePolicy';
 import { MailPreload, useFirstMessages, useMailPreload } from './useMailPreload';
 
 vi.mock('../../../shared/api/mail', async importOriginal => ({
@@ -18,7 +19,7 @@ function List({ folder }: { readonly folder: string }) {
   return null;
 }
 
-const noWarnings = () => undefined;
+const noWarnings = createMailImageWarnings();
 function Page({ folder }: { readonly folder: string }) {
   const session = useMailPreload(folder, noWarnings);
   return <MailPreload.Provider value={session}><List folder={folder} /></MailPreload.Provider>;

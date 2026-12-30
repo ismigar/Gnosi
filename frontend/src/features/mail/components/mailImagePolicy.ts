@@ -36,7 +36,12 @@ function warningKeys(mail: MailViewerMessage, account: string) {
 export function createMailImageWarnings() {
   const warnings = new Map<string, Set<string>>();
   const listeners = new Set<(account: string) => void>();
-  function remember(messages: readonly MailViewerMessage[]) {
+  let destination: { remember: typeof remember; forAccount: typeof forAccount } | undefined;
+  function remember(messages: readonly MailViewerMessage[]): void {
+    if (destination) {
+      destination.remember(messages);
+      return;
+    }
     const changed = new Set<string>();
     for (const row of messages) {
       for (const message of [row, ...(row.thread_messages ?? [])]) {
@@ -60,9 +65,26 @@ export function createMailImageWarnings() {
     return () => { listeners.delete(update); };
   }
   function forAccount(mail: MailViewerMessage): ReadonlySet<string> | undefined {
+    if (destination) return destination.forAccount(mail);
     return warnings.get(accountKey(mail));
   }
-  return { forAccount, remember, subscribe };
+  function include(account: string, ids: ReadonlySet<string>) {
+    const known = warnings.get(account) ?? new Set<string>();
+    const previous = known.size;
+    ids.forEach(id => known.add(id));
+    if (known.size !== previous) {
+      warnings.set(account, known);
+      listeners.forEach(listener => { listener(account); });
+    }
+  }
+  // Pending startup thread checks still hold these callbacks when Mail
+  // takes over. Forward both reads and writes to the live page from now on.
+  function handOffTo(target: { include: typeof include; remember: typeof remember; forAccount: typeof forAccount }) {
+    destination = target;
+    warnings.forEach((ids, account) => { target.include(account, ids); });
+    warnings.clear();
+  }
+  return { forAccount, remember, subscribe, include, handOffTo };
 }
 
 interface MailImageView {

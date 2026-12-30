@@ -105,7 +105,7 @@ export function MailPageView({ controller }: MailPageViewProps) {
     controller.activeFolder, controller.activeCategory, controller.activeTagId, controller.activeView?.id,
     controller.selectedAccount?.email, controller.visibleAccounts.map(account => account.email || account.username),
     controller.searchQuery, controller.isComposing,
-  ]), warnings.forAccount);
+  ]), warnings);
   const hasMessages = controller.messages.length > 0;
   useEffect(() => {
     // Warm the same lazy module without mounting the reader or selecting mail.

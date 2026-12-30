@@ -2,26 +2,24 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
 import { useRequestContext } from '../../../shared/hooks/useRequestContext';
 import { subscribeMailImagePreferences } from '../../../shared/hooks/useMailImagePreferences';
-import { prepareMailImages } from './prepareMailImages';
-import { createMailImageCache } from './mailImageCache';
 import { createMailQueue } from '../startupInbox';
+import type { createMailImageWarnings } from './mailImagePolicy';
 import type { MailViewerMessage } from './mailViewerTypes';
 
 // The list and the lazy reader share one queue. Selection must not recreate it.
-export function useMailPreload(view: string, warningsFor: (row: MailViewerMessage) => ReadonlySet<string> | undefined) {
+export function useMailPreload(view: string, warnings: ReturnType<typeof createMailImageWarnings>) {
   const scope = useRequestContext();
   const session = useMemo(() => {
-    const queue = createMailQueue();
-    const imageCache = createMailImageCache();
-    return { queue, imageCache, view, scope, warm: prepareMailImages(imageCache, warningsFor) };
-  }, [scope, view, warningsFor]);
+    const queue = createMailQueue(warnings);
+    return { queue, view, scope };
+  }, [scope, view, warnings]);
   useEffect(() => () => {
     session.queue.ahead.clear();
-    session.imageCache.clear();
+    session.queue.imageCache.clear();
   }, [session]);
   const [revision, setRevision] = useState(0);
   useEffect(() => subscribeMailImagePreferences(() => {
-    session.imageCache.clear();
+    session.queue.imageCache.clear();
     session.queue.ahead.resetImages();
     setRevision(value => value + 1);
   }), [session]);
@@ -38,7 +36,7 @@ export function useFirstMessages(rows: readonly MailViewerMessage[], folder: str
     // microtask. Defer until those updates and the current filters have settled.
     const timer = setTimeout(() => {
       session.queue.ahead.prepare(rows.slice(0, 10), session.scope,
-        folder === 'SPAM' || folder === 'TRASH' ? undefined : session.warm);
+        folder === 'SPAM' || folder === 'TRASH' ? undefined : session.queue.warm);
     }, 100);
     return () => { clearTimeout(timer); };
   }, [folder, idle, rows, session]);

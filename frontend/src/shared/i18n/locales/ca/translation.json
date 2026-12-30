@@ -4502,7 +4502,7 @@
     "draft_delete_failed": "No s’ha pogut eliminar l’esborrany.",
     "images_always": "Carrega sempre les imatges de {{sender}}",
     "images_automatic": "Carrega les imatges externes de tots els remitents",
-    "images_description": "Si ho desactives, Gnosi et demanarà permís, excepte per als remitents de la llista. Al correu brossa, les imatges externes sempre requereixen permís.",
+    "images_description": "Si ho actives, Gnosi precarrega en arrencar les imatges dels 10 primers correus de la safata d’entrada. Els remitents poden registrar una obertura abans que els llegeixis. Si ho desactives, només es carreguen automàticament les dels remitents de la llista. El correu brossa sempre requereix permís.",
     "images_forget": "Treu el permís de {{sender}} per a {{account}}",
     "images_load": "Carrega les imatges",
     "images_privacy": "Carregar les imatges externes pot revelar al remitent que has obert el correu.",

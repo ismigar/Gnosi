@@ -4473,7 +4473,7 @@
     "draft_delete_failed": "Could not delete the draft.",
     "images_always": "Always load images from {{sender}}",
     "images_automatic": "Load external images from all senders",
-    "images_description": "When off, Gnosi asks before loading images unless the sender is listed below. External images in spam always require permission.",
+    "images_description": "When enabled, Gnosi preloads images for the first 10 inbox messages at startup. Senders may record an open before you read the message. When off, only images from the senders listed below load automatically. Spam always requires permission.",
     "images_forget": "Remove permission for {{sender}} in {{account}}",
     "images_load": "Load images",
     "images_privacy": "Loading external images may tell the sender you opened this message.",

@@ -4448,7 +4448,7 @@
     "draft_delete_failed": "No se ha podido eliminar el borrador.",
     "images_always": "Cargar siempre las imágenes de {{sender}}",
     "images_automatic": "Cargar las imágenes externas de todos los remitentes",
-    "images_description": "Si lo desactivas, Gnosi te pedirá permiso salvo para los remitentes de la lista. Las imágenes externas del correo no deseado siempre requieren permiso.",
+    "images_description": "Si activas esta opción, Gnosi precarga al iniciarse las imágenes de los 10 primeros correos de la bandeja de entrada. Los remitentes pueden registrar una apertura antes de que los leas. Si desactivas la opción, solo se cargan automáticamente las de los remitentes de la lista. El correo no deseado siempre requiere permiso.",
     "images_forget": "Quitar el permiso de {{sender}} en {{account}}",
     "images_load": "Cargar las imágenes",
     "images_privacy": "Cargar las imágenes externas puede revelar al remitente que has abierto el correo.",
