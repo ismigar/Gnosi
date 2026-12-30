@@ -116,6 +116,42 @@ describe('MailViewer current bodies and changing conversation headers', () => {
     expect(mocks.fetchMessage).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['alias', 'wrong thread', 'different account', 'duplicate'])(
+    'keeps a second message open only for a unique matching mailbox alias (%s)', async kind => {
+      const thread = deferred<Awaited<ReturnType<typeof mocks.fetchThread>>>();
+      const group = { thread_id: '123', gm_thrid: '123' };
+      const selected = message('imap_42', { ...group, internet_message_id: 'first@example.test', sender: 'First' });
+      const member = message('imap_43', { ...group, internet_message_id: 'reply@example.test', sender: 'Second' });
+      mocks.fetchThread.mockReturnValueOnce(thread.promise);
+      mocks.fetchMessage.mockResolvedValueOnce({ ...selected, body_text: 'First body' })
+        .mockResolvedValueOnce({ ...member, body_html: '<p>Second body</p>' });
+      await render({ mail: { ...selected, thread_messages: [selected, member] } });
+      for (const name of ['Second', 'First']) {
+        const button = [...container.querySelectorAll('button')].find(item => item.textContent.includes(name));
+        if (!button) throw new Error('Missing header for ' + name);
+        await settle(() => { button.click(); });
+      }
+      const frame = container.querySelector('iframe');
+      expect(frame).not.toBeNull();
+      expect(container.textContent).not.toContain('First body');
+      const folder = '[Gmail]/All Mail';
+      const first = { ...selected, id: 'imap_91', imap_uid: '91', imap_folder: folder };
+      const other = { ...member, id: 'imap_92', imap_uid: '92', imap_folder: folder, sender: 'Updated',
+        internet_message_id: '<reply@example.test>', gm_thrid: kind === 'wrong thread' ? '456' : '123',
+        account: kind === 'different account' ? 'other@example.test' : account.email };
+      const extra = kind === 'duplicate' ? [{ ...other, id: 'imap_93', imap_uid: '93' }] : [];
+      await settle(() => { thread.resolve({ messages: [...extra, other, first] }); });
+      expect(container.textContent).toContain('Updated');
+      if (kind === 'alias') {
+        expect(container.querySelector('iframe')).toBe(frame);
+        expect(container.textContent).not.toContain('First body');
+      } else {
+        expect(container.querySelector('iframe')).toBeNull();
+      }
+      expect(mocks.fetchMessage).toHaveBeenCalledTimes(2);
+    },
+  );
+
   it('hides an obsolete expanded member and loads its replacement once', async () => {
     const selected = message('imap_42', { body_text: 'Selected body' });
     const member = message('imap_43', { internet_message_id: 'old@example.test', sender: 'Member' });
