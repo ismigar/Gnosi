@@ -273,6 +273,7 @@ async def create_agent_workflow(
             runtime=profile.resolved_runtime if operation_read_tools else None), {
             "provider": model.provider_name, "model": model.model_name,
             "active_skill_ids": list(prompts.active_runtime_skill_ids),
+            "fallbacks": model.fallback_metadata,
             **routing_metadata,
         }
     tools = build_tool_workflow(

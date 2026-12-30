@@ -32,7 +32,7 @@
   {
     "file": "src/features/literature/styles/search.css",
     "before": "    border-radius: 8px;\n    background: color-mix(in srgb, var(--gnosi-blue) 8%, transparent);\n}\n",
-    "after": "    border-radius: 8px;\n    background: var(--bg-primary);\n    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gnosi-action-bg) 26%, var(--border-primary));\n    justify-content: center;\n}\n\n.literature-page .bookshop button.bookshop-primary {\n    background: var(--gnosi-action-bg);\n}\n\n.literature-page .bookshop button.bookshop-primary:hover {\n    background: color-mix(in srgb, var(--gnosi-action-bg) 92%, black);\n}\n"
+    "after": "    border-radius: 8px;\n    background: var(--bg-primary);\n    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gnosi-action-bg) 26%, var(--border-primary));\n    justify-content: center;\n}\n"
   },
   {
     "file": "src/features/settings/styles/modal-shell.css",

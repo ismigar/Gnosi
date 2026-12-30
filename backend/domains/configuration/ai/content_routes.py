@@ -29,6 +29,11 @@ def build_generation_prompt(payload: GeneratePayload) -> str:
     instruction = (payload.prompt or "").strip()
     context = (payload.context or "").strip()
     mode = (payload.mode or "free").strip().lower()
+    if mode == "bold":
+        return task_input("editing.bold", request=instruction, text=payload.context,
+                          response_format={"passages": ["exact substring from text"]})
+    if mode == "edit":
+        return task_input("editing.format", request=instruction, text=context)
     return task_input("translation.instructions" if mode == "translate_instructions" else
                       "translation.text" if mode == "translate" else f"writing.{mode}",
                       request=instruction, text=context or instruction,
@@ -89,13 +94,20 @@ def _provider_error(error: Exception, *, route: str) -> HTTPException:
 async def generate_content(payload: GeneratePayload) -> dict[str, str]:
     """One-shot AI text generation to insert into Vault pages.
 
-    The principal executor applies the assigned writing or translation skill,
+    The executor applies the assigned writing, editing or translation skill,
     model policy and scoped memory, and records the resulting activity.
     """
     from functools import partial
     from backend.services.agent_execution import generate_for
 
-    generate_text = partial(generate_for, "translation" if payload.mode in {"translate", "translate_instructions"} else "writing")
+    mode = (payload.mode or "free").strip().lower()
+    operation = "translation" if mode in {"translate", "translate_instructions"} else "writing"
+    if mode in {"edit", "bold"}:
+        if not (payload.context or "").strip():
+            raise HTTPException(status_code=400, detail="An article is required.")
+        operation = "editing"
+    # Ordered routes share this window. Leave room for a slow first provider.
+    generate_text = partial(generate_for, operation, timeout=300) if mode == "bold" else partial(generate_for, operation)
 
     final_prompt = build_generation_prompt(payload)
     if not ((payload.prompt or "").strip() or (payload.context or "").strip()):

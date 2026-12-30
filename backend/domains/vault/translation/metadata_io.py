@@ -12,6 +12,11 @@ from backend.services.context_vars import active_vault_path
 from backend.utils.metadata_io import MetadataUnavailable, read_vault_text
 
 
+def source_appearance(source: Metadata) -> Metadata:
+    """Leave absent fields untouched when regenerating an existing translation."""
+    return {key: source[key] for key in ("icon", "cover", "cover_manual") if key in source}
+
+
 @dataclass(frozen=True)
 class TranslationMetadataDependencies:
     parse_frontmatter: Callable[[str, Path], tuple[Metadata, str]]
@@ -123,5 +128,6 @@ def set_translation_stale_on_disk(
 __all__ = [
     "TranslationMetadataDependencies",
     "set_translation_stale_on_disk",
+    "source_appearance",
     "write_metadata_key_on_disk",
 ]

@@ -16,7 +16,7 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AppSidebar } from './navigation/AppSidebar';
-import { ResourceProcessingMonitor } from '../features/literature';
+import { AppleReadingMonitor, ResourceProcessingMonitor } from '../features/literature';
 import { NotebookCreateDialog } from '../features/notebooks';
 import { MeetingRecorder, MeetingReminderWatcher } from '../features/meetings';
 
@@ -253,6 +253,10 @@ function ApplicationShell() {
       <Suspense fallback={null}>
         <ResourceProcessingMonitor key={`processing-${String(vaultRevision)}-${user?.id || 'personal'}`} />
       </Suspense>
+      {window.electronAPI && /Macintosh|MacIntel/u.test(navigator.userAgent)
+        && ['admin', 'owner', 'editor'].includes(role) && pluginState.isEnabled('resources') && (
+          <Suspense fallback={null}><AppleReadingMonitor /></Suspense>
+      )}
       <DesktopUpdateNotice />
       <CommandPalette role={role} organization={gnosiMode === 'org'} />
       <PageOutline key={`outline-${String(vaultRevision)}`} />

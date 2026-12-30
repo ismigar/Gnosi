@@ -5,7 +5,7 @@ import { fetchReferenceTable } from '../../../shared/api/literature-resources';
 import { currentRequestContext } from '../../../shared/api/request-context';
 import { uploadVaultInsertFile } from '../../../shared/api/vault-content';
 import { fetchVaultPage, fetchVaultTables, patchVaultPage, type VaultPage } from '../../../shared/api/vaults';
-import { attachLiteraturePdf, reportedPdfUrl } from './literaturePdf';
+import { attachBookFile, attachLiteraturePdf, reportedPdfUrl } from './literaturePdf';
 import type { LiteratureWorkView } from './literatureTypes';
 
 vi.mock('../../../shared/api/literature', () => ({ importLiteratureWorks: vi.fn() }));
@@ -110,4 +110,34 @@ describe('PDF actions for saved literature', () => {
     await expect(attachLiteraturePdf({ ...work, resource_id: 'reference' }, loadFile())).rejects.toMatchObject({ code: 'context' });
     expect(patchVaultPage).not.toHaveBeenCalled();
   });
+});
+
+it('attaches a purchased EPUB alongside a PDF, skipping an existing EPUB', async () => {
+  const epub = new File(['PK', 'application/epub+zip'], 'one.epub');
+  vi.mocked(fetchVaultTables).mockResolvedValue([{ id: 'refs', properties: [{
+    name: 'Arxiu/s', type: 'files', storage_folder: 'library', name_pattern: '{Autoria.cognom1} - {Any} - {Title}',
+  }] }]);
+  const existing = reference({ 'Arxiu/s': 'Library/old.pdf', Autoria: '', Authors: 'Jane Writer', Any: '2025', Title: 'Vol. #2' }, 'v1');
+  vi.mocked(fetchVaultPage).mockResolvedValueOnce(existing).mockResolvedValueOnce(existing)
+    .mockResolvedValueOnce(reference({ 'Arxiu/s': 'Library/old.epub' }, 'v2'));
+  vi.mocked(uploadVaultInsertFile).mockResolvedValue({ path: 'Library/one.epub', url: null });
+  await expect(attachBookFile(scope, 'refs', 'reference', epub)).resolves.toBe(true);
+  expect(vi.mocked(uploadVaultInsertFile).mock.calls[0]?.[1]?.targetName).toBe('Writer - 2025 - Vol. 2');
+  expect(patchVaultPage).toHaveBeenCalledWith('reference', { expected_etag: 'v1',
+    metadata: { 'Arxiu/s': ['Library/old.pdf', 'Library/one.epub'] } }, expect.anything());
+  await expect(attachBookFile(scope, 'refs', 'reference', epub)).resolves.toBe(false);
+  expect(uploadVaultInsertFile).toHaveBeenCalledOnce();
+});
+
+it('resumes a copied PDF after a failed link without uploading a second file', async () => {
+  const save = vi.fn().mockResolvedValue(undefined);
+  vi.mocked(patchVaultPage).mockRejectedValueOnce(new Error('interrupted'));
+  await expect(attachBookFile(scope, 'refs', 'reference', file(), { save })).rejects.toThrow('interrupted');
+  expect(save).toHaveBeenCalledWith('Library/paper.pdf');
+  await expect(attachBookFile(scope, 'refs', 'reference', file(), {
+    uploaded: 'Library/paper.pdf', save,
+  })).resolves.toBe(true);
+  expect(uploadVaultInsertFile).toHaveBeenCalledOnce();
+  expect(patchVaultPage).toHaveBeenLastCalledWith('reference', { expected_etag: 'new',
+    metadata: { 'Arxiu/s': 'Library/paper.pdf' } }, expect.anything());
 });

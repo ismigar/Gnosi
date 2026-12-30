@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -155,11 +156,35 @@ def _save_uploaded_file_to_dir(
     )
 
 
+def _renamed_epub(root: Path, name: str) -> str:
+    """Resolve obsolete flat Library links only inside their own vault."""
+    if Path(name).name != name or not name.lower().endswith(".epub") or (root / name).exists():
+        return name
+    aliases = root.parent / ".gnosi" / "epub_renames.json"
+    try:
+        if aliases.is_symlink() or aliases.parent.is_symlink() or aliases.stat().st_size > 1_000_000:
+            return name
+        entries = json.loads(aliases.read_bytes())
+        target = entries.get(name) if isinstance(entries, dict) else None
+        if (isinstance(target, str) and Path(target).name == target and target.lower().endswith(".epub")
+                and not any(ch in target for ch in ("\\", "\x00"))):
+            return target
+    except (OSError, ValueError):
+        pass
+    return name
+
+
 async def serve_library_file(rel_path: str) -> FileResponse:
     """Serves Library with vault-first resolution and fallback to the legacy (sibling) one:
     old `/api/vault/library/<rel>` links keep working even if the
     vault has its own Library, and vice versa."""
-    roots = _deps().library_roots(_deps().active_vault_path())
+    vault = _deps().active_vault_path()
+    roots = _deps().library_roots(vault)
+    if vault and rel_path.lower().endswith(".epub") and vault / "Library" in roots:
+        root = vault / "Library"
+        renamed = await asyncio.to_thread(_renamed_epub, root, rel_path)
+        if renamed != rel_path:
+            return await _serve_file_with_containment(root, renamed)
     for root in roots[:-1]:
         try:
             if await asyncio.to_thread((root / rel_path).exists):

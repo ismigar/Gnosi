@@ -13,6 +13,8 @@ import { Check, RefreshCw, Sparkles, X } from 'lucide-react';
 import { useModalKeyboard } from '../../../shared/hooks/useModalKeyboard';
 import { toast } from '../../../shared/notifications/toast';
 import { generateAiContent } from '../../../shared/api/ai';
+import { boldInput } from './boldBudget';
+import { planBold } from './articleBold';
 import { GnosiApiError } from '../../../shared/api/errors';
 
 
@@ -30,7 +32,7 @@ export interface AiGenerateRequest {
 
 interface AIGenerateModalProps {
     readonly onClose: () => void;
-    readonly onInsert: (markdown: string, anchor: unknown) => unknown;
+    readonly onInsert: (markdown: string, anchor: unknown, passages?: readonly string[]) => unknown;
     readonly request: AiGenerateRequest | null;
     readonly t?: Translate;
 }
@@ -63,7 +65,10 @@ function OpenAIGenerateModal({ request, onClose, onInsert, t }: OpenAIGenerateMo
         }
     }, [t]);
     const [mode, setMode] = useState<AiGenerateMode>(request.mode ?? 'free');
-    const [prompt, setPrompt] = useState(request.replacePage ? tr('editor.ai_edit_prompt', 'Edit this article by highlighting its most relevant passages in bold. Preserve all wording, meaning, language, links and structure. Return the complete article in Markdown.') : '');
+    const boldPrompt = tr('editor.ai_edit_prompt', 'Select the key passages to highlight in bold. Keep every word unchanged.');
+    const [boldOnly, setBoldOnly] = useState(Boolean(request.replacePage));
+    const [passages, setPassages] = useState<readonly string[]>();
+    const [prompt, setPrompt] = useState(request.replacePage ? boldPrompt : '');
     const [language, setLanguage] = useState('English');
     const [loading, setLoading] = useState(false);
     const [applying, setApplying] = useState(false);
@@ -94,20 +99,32 @@ function OpenAIGenerateModal({ request, onClose, onInsert, t }: OpenAIGenerateMo
 
     const needsPrompt = mode === 'free';
     const generate = useCallback(async (): Promise<void> => {
-        if (loading) return;
+        if (loading || applying) return;
         if (needsPrompt && !prompt.trim()) {
             inputRef.current?.focus();
             return;
         }
         setLoading(true);
+        setPassages(undefined);
         setResult('');
         try {
+            const input = boldOnly ? boldInput(request.context ?? '', prompt.trim()) : undefined;
             const data = await generateAiContent({
-                context: request.context ?? null,
+                context: input?.context ?? request.context ?? null,
                 language: mode === 'translate' ? language : null,
-                mode,
-                prompt: prompt.trim() || null,
+                mode: boldOnly ? 'bold' : request.replacePage ? 'edit' : mode,
+                prompt: input?.prompt ?? (prompt.trim() || null),
             });
+            if (boldOnly) {
+                const plan = planBold(request.context ?? '', data.content, true, input?.choices);
+                if (!plan) {
+                    toast.error(tr('editor.ai_bold_budget', 'No unique passages fit the 15–20% target. Try again.'));
+                    return;
+                }
+                setPassages(plan.passages);
+                setResult(plan.preview);
+                return;
+            }
             const content = data.content.trim();
             if (!content) toast.error(tr('editor.ai_empty', 'The AI returned no content.'));
             else setResult(content);
@@ -119,18 +136,19 @@ function OpenAIGenerateModal({ request, onClose, onInsert, t }: OpenAIGenerateMo
         } finally {
             setLoading(false);
         }
-    }, [language, loading, mode, needsPrompt, prompt, request.context, tr]);
+    }, [applying, boldOnly, language, loading, mode, needsPrompt, prompt, request.context, request.replacePage, tr]);
 
     const insert = useCallback(async (): Promise<void> => {
         if (!result || applying) return;
         setApplying(true);
         try {
-            await onInsert(result, request.anchor ?? null);
+            if (passages) await onInsert(result, request.anchor ?? null, passages);
+            else await onInsert(result, request.anchor ?? null);
             onClose();
         } catch (error) {
             toast.error(error instanceof Error ? error.message : tr('common.error', 'Error'));
         } finally { setApplying(false); }
-    }, [applying, onClose, onInsert, request.anchor, result, tr]);
+    }, [applying, onClose, onInsert, passages, request.anchor, result, tr]);
 
     const onCtrlEnter = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
         if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
@@ -163,6 +181,24 @@ function OpenAIGenerateModal({ request, onClose, onInsert, t }: OpenAIGenerateMo
 
             <div className="p-4 space-y-3">
                 <div className="flex flex-wrap gap-1.5">
+                    {request.replacePage && [true, false].map(onlyBold => <button
+                        key={String(onlyBold)}
+                        type="button"
+                        aria-pressed={boldOnly === onlyBold}
+                        disabled={loading || applying}
+                        className={`rounded-full border px-3 py-1 text-sm ${boldOnly === onlyBold
+                            ? 'border-violet-500 bg-violet-500/10 text-violet-600 dark:text-violet-300'
+                            : 'border-[var(--border-color)] text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]'}`}
+                        onClick={() => {
+                            if (boldOnly === onlyBold) return;
+                            setBoldOnly(onlyBold);
+                            setPrompt(onlyBold ? boldPrompt : '');
+                            setResult('');
+                            setPassages(undefined);
+                        }}
+                    >
+                        {onlyBold ? tr('editor.ai_bold_only', 'Bold only') : tr('editor.ai_other_format', 'Other formatting')}
+                    </button>)}
                     {!request.replacePage && PRESETS.map((preset) => <button
                         key={preset.mode}
                         type="button"

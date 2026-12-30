@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { logError } from '../../../../shared/notifications/notifyError';
-import { richMarkdownToBlocks } from '../../../../shared/editor/markdown-mapper';
+import { rememberArticle } from './articleSource';
+import { blocksToRichMarkdown, richMarkdownToBlocks } from '../../../../shared/editor/markdown-mapper';
 import { restoreToggleExpansionState } from '../toggleExpansionStateUtils';
 import { readEditorBlocks } from './blockValues';
 import type { EditorSchema, GnosiEditor, PartialEditorBlock } from './schema';
@@ -37,6 +38,11 @@ export function useInitialDocument({ editor, schema, noteFilename, initialConten
                 setBlocks(blocks);
                 const current = editor.document;
                 if (isEmptyDocument(current) && blocks.length > 0) editor.replaceBlocks(current, blocks);
+                if (typeof source === 'string' && !/^\s*\[\s*\{/.test(source)) {
+                    // Only use the loaded source while the live document still
+                    // serializes to the same Markdown as these parsed blocks.
+                    rememberArticle(editor, currentNoteId, blocksToRichMarkdown(blocks), source);
+                }
                 initializedRef.current = { editor, noteId: currentNoteId };
                 setLoadError(null);
             } catch (error) {

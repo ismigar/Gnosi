@@ -2,6 +2,9 @@
 status: implemented
 last_verified: 2026-10-30
 source_paths:
+  - backend/domains/agent/operation_graph.py
+  - backend/agent/behavior/operations/editing/SKILL.md
+  - frontend/src/features/vault/editor/articleBold.test.tsx
   - backend/services/workspace_speech.py
   - backend/domains/agent/routes/workspace_speech.py
   - frontend/src/shared/speech
@@ -1859,3 +1862,7 @@ En mode d’encaminament de models `adaptive`, `backend/services/agent_model_str
 Una ordre pot generar una proposta d’escriptura. Per afirmar que ha tingut èxit, l’agent necessita el resultat d’una eina. Per a `bulk_apply_template`, l’índex acota la cerca. Gnosi comprova les files seleccionades als fitxers actuals i vincula la confirmació a les revisions de la plantilla i de les files, inclosos els indicadors de les metadades auxiliars.
 
 En executar l’ordre es tornen a comprovar les revisions. El servei compara la plantilla que llegeix i comprova cada fila sota el bloqueig d’escriptura amb `expected_etags`. Si canvia la plantilla, l’operació s’atura. Una edició concurrent es conserva i es comunica com a conflicte. Les altres files es poden actualitzar. Reviseu els resultats i actualitzeu la selecció abans de tornar-ho a provar.
+
+### Idees en negreta en un article
+
+El perfil Editor pot utilitzar una llista ordenada de models. Per marcar idees en negreta, el model tria identificadors de passatges de l’article. L’editor mostra la selecció en l’ordre original i aplica el format al text de partida. L’objectiu del 15–20 % orienta la selecció. Comprova que els passatges destacats expressin idees completes i que el text es conservi íntegre.

@@ -1,5 +1,5 @@
-import { writeStorage, themeKey, mailDarkBodyKey } from './settingsStorage';
-import { dispatchWindowEvent } from '../../../shared/platform/browser-events';
+import { writeStorage, themeKey } from './settingsStorage';
+import { writeMailBodyTheme } from '../../../shared/theme/mailBodyTheme';
 import { emitAppEvent } from '../../../shared/platform/app-events';
 import { GnosiToggle } from '../../../shared/ui/settings/SettingsPrimitives';
 import { Monitor } from 'lucide-react';
@@ -10,10 +10,10 @@ import { CustomAppearancePanel } from './CustomAppearancePanel';
 
 import './appearance.css';
 
-type Props = { context: Pick<SettingsController, 'activeTab' | 'draft' | 'mailDarkBody' | 'setDraft' | 'setMailDarkBody' | 'tn'> };
+type Props = { context: Pick<SettingsController, 'activeTab' | 'draft' | 'mailBodyTheme' | 'setDraft' | 'setMailBodyTheme' | 'tn'> };
 
 export function AppearancePanel({ context }: Props) {
-  const { activeTab, draft, mailDarkBody, setDraft, setMailDarkBody, tn } = context;
+  const { activeTab, draft, mailBodyTheme, setDraft, setMailBodyTheme, tn } = context;
   return (activeTab === 'appearance' && (
     <Section title={tn('appearance.section_title')} icon={Palette}>
       <div className="settings-theme-options">
@@ -49,25 +49,27 @@ export function AppearancePanel({ context }: Props) {
         />
       </div>
 
-      <div className="settings-preference-row">
-        <div style={{ flex: 1 }}>
-          <div className="settings-label">{tn('appearance.mail_dark_title')}</div>
-          <div className="settings-desc">{tn('appearance.mail_dark_desc')}</div>
+      <div className="settings-preference-row flex-wrap" style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+        <div style={{ flex: '1 1 14rem' }}>
+          <label className="settings-label" htmlFor="mail-body-theme">{tn('appearance.mail_dark_title')}</label>
+          <div className="settings-desc" id="mail-body-theme-help">{tn('appearance.mail_dark_desc')}</div>
         </div>
-        <GnosiToggle
-          active={mailDarkBody}
-          label={tn('appearance.mail_dark_title')}
-          onChange={() => {
-            const next = !mailDarkBody;
-            setMailDarkBody(next);
-            try { writeStorage(mailDarkBodyKey, next ? '1' : '0'); } catch {
-              // Storage can be unavailable in restricted browser contexts.
-            }
-            try { dispatchWindowEvent(new Event('gnosi-mail-dark-body-changed')); } catch {
-              // The event target may be unavailable while the modal unmounts.
-            }
+        <select
+          aria-describedby="mail-body-theme-help"
+          className="gnosi-select"
+          id="mail-body-theme"
+          style={{ width: 'auto', maxWidth: '100%' }}
+          value={mailBodyTheme}
+          onChange={(event) => {
+            const next = event.target.value;
+            if (next !== 'auto' && next !== 'light' && next !== 'dark') return;
+            if (writeMailBodyTheme(next)) setMailBodyTheme(next);
           }}
-        />
+        >
+          <option value="auto">{tn('appearance.mail_theme_auto')}</option>
+          <option value="light">{tn('appearance.theme_light')}</option>
+          <option value="dark">{tn('appearance.theme_dark')}</option>
+        </select>
       </div>
       <CustomAppearancePanel />
     </Section>

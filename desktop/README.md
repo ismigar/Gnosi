@@ -588,3 +588,44 @@ Unexpected or interrupted quarantine contents are retained for investigation;
 never sweep these directories blindly. All installers must honor the shared lock;
 this helper is not a security boundary against arbitrary code running as the same
 user. Do not run an independent recursive cache or backup purge around this procedure.
+
+A previous branch can fall outside the manifest ancestry. Ordinary finalization
+also recognizes an earlier applied retention receipt for the same archive path
+and SHA-256, with native success for the same application. Newer backups remain
+protected. Keep using the normal dry run and review before applying.
+
+For reviewed historical leftovers only, supply `--superseded review.json`
+to both invocations. This replaces ordinary older-run discovery with an explicit
+list. The JSON object contains `retain` (current rollback SHA-256) and `archives`
+(mapping from Gauntlet-root-relative archive path to `sha256` and `kind`).
+Use `backup` for a recorded archive or `alternate` for a second receipt named
+`unverified-backup-result.json`. Both require complete content verification.
+A pre-swap backup without installation results additionally requires
+`successor`, a later natively verified run starting from the identical inventory
+whose predecessor belongs to the installed history. For a truncated earlier
+`*-rollback.tar.gz`, `fragment` requires a subsequent successful replacement
+receipt and a matching inventory for all complete members before gzip EOF.
+Inspect the fragment and pin its digest independently. Never infer a successful
+installation from a fragment. Migration preserves the original finalization
+receipt and writes a separate review-bound record. Re-inventory after use.
+
+## Local macOS temporary files
+
+PyInstaller's intermediate collection lives inside the build's disposable
+environment. The verified bundle in `desktop/dist-python` remains available to
+Electron after the build.
+
+For a developer Mac with the checkout at `~/Projectes/Gnosi`, run
+`python3.11 -I desktop/scripts/local_temp_retention.py` for a dry run. The same
+command with `--apply` can run daily as a user LaunchAgent from an independent
+copy of the script. It takes the installer lock and checks local process activity
+before deletion. It leaves registered preview records, logs, captures, release
+history, install stages, rollback archives and packaged installers in place.
+
+Only inactive generated web output (public and empty work directories) is
+eligible one day after preview expiry. Interrupted previews need a matching
+service descriptor and three days of inactivity. Old backend and frontend
+build outputs must be Git-ignored, untracked and inactive for three days.
+Only the main checkout and its registered worktrees in `.tmp/worktrees`
+or `~/.codex/worktrees/*/Gnosi` participate. Rebuild before packaging again.
+The separate installation retention procedure above still applies.

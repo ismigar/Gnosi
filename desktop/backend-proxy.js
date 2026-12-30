@@ -58,9 +58,10 @@ function cancellableBody(body, controller, cleanup) {
  * @param {string} backendUrl
  * @param {typeof fetch} fetchBackend
  * @param {number} [previewTimeoutMs]
+ * @param {string} [booksSecret]
  * @returns {Promise<Response>}
  */
-async function proxyBackendRequest(request, backendUrl, fetchBackend, previewTimeoutMs = PREVIEW_TIMEOUT_MS) {
+async function proxyBackendRequest(request, backendUrl, fetchBackend, previewTimeoutMs = PREVIEW_TIMEOUT_MS, booksSecret) {
   const preview = request.method === 'GET'
     && /\/pages\/[^/]+\/preview$/.test(new URL(request.url).pathname);
   const controller = new AbortController();
@@ -74,6 +75,11 @@ async function proxyBackendRequest(request, backendUrl, fetchBackend, previewTim
   }, previewTimeoutMs) : undefined;
   const headers = new Headers(request.headers);
   for (const name of ['host', 'origin', 'referer', 'cookie', 'content-length']) headers.delete(name);
+  const target = new URL(backendUrl);
+  const books = request.method === 'POST' && target.origin === 'http://localhost:' + target.port
+    && /^\/api\/(?:vault|v1\/vaults\/[^/]+\/knowledge)\/apple-books(?:\/reading)?$/.test(target.pathname);
+  headers.delete('x-gnosi-apple-books');
+  if (books && booksSecret) headers.set('x-gnosi-apple-books', booksSecret);
   const cleanup = () => {
     clearTimeout(timer);
     request.signal.removeEventListener('abort', cancel);
@@ -84,7 +90,7 @@ async function proxyBackendRequest(request, backendUrl, fetchBackend, previewTim
       method: request.method,
       headers,
       body: ['GET', 'HEAD'].includes(request.method) ? undefined : request.body,
-      redirect: 'follow',
+      redirect: books ? 'error' : 'follow',
       // @ts-expect-error Chromium requires duplex for streamed request bodies.
       duplex: 'half',
       signal: controller.signal,

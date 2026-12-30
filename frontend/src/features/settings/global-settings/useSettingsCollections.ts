@@ -1,7 +1,8 @@
 import type { NewsletterDraft, MailAlias, Timer } from './types';
 import type { ReaderSource } from '../../../shared/api/reader';
 import type { SocialNetwork, SocialStream } from '../../../shared/api/social';
-import { readStorage, syncErrorsKey, mailDarkBodyKey, snippetsKey } from './settingsStorage';
+import { readMailBodyTheme } from '../../../shared/theme/mailBodyTheme';
+import { readStorage, syncErrorsKey, snippetsKey } from './settingsStorage';
 import { useRef } from 'react';
 import { useState } from 'react';
 
@@ -38,9 +39,7 @@ export function useSettingsCollections() {
   });
   const [calendarAuthErrors, setCalendarAuthErrors] = useState(() => new Set<string>());
   const [contactsSyncErrors, setContactsSyncErrors] = useState(() => new Set<string>());
-  const [mailDarkBody, setMailDarkBody] = useState(() => {
-    return readStorage(mailDarkBodyKey) === '1';
-  });
+  const [mailBodyTheme, setMailBodyTheme] = useState(readMailBodyTheme);
   const DEFAULT_SNIPPETS = [
     { id: 'snip_default_1', title: 'Salutació formal', content: 'Benvolgut/da,\n\nEspero que es trobi bé.' },
     { id: 'snip_default_2', title: 'Gràcies per la resposta', content: 'Moltes gràcies per la seva resposta.' },
@@ -96,8 +95,8 @@ export function useSettingsCollections() {
     setAddAccountEmail, addAccountEmailBlurred, setAddAccountEmailBlurred, isManualGoogle, setIsManualGoogle, manualServer,
     setManualServer, manualPassword, setManualPassword, editingAccountId, setEditingAccountId, accountEditorTarget,
     setAccountEditorTarget, tableColorEditorTarget, setTableColorEditorTarget, syncingAccounts, setSyncingAccounts, syncErrorAccounts,
-    setSyncErrorAccounts, calendarAuthErrors, setCalendarAuthErrors, contactsSyncErrors, setContactsSyncErrors, mailDarkBody,
-    setMailDarkBody, DEFAULT_SNIPPETS, snippets, setSnippets, snippetDraft, setSnippetDraft,
+    setSyncErrorAccounts, calendarAuthErrors, setCalendarAuthErrors, contactsSyncErrors, setContactsSyncErrors, mailBodyTheme,
+    setMailBodyTheme, DEFAULT_SNIPPETS, snippets, setSnippets, snippetDraft, setSnippetDraft,
     editingSnippetId, setEditingSnippetId, snippetEditorTarget, setSnippetEditorTarget, SOCIAL_NETWORK_DEFAULTS, socialNetworks,
     setSocialNetworks, socialStreams, setSocialStreams, newStreamForm, setNewStreamForm, showAddStream,
     setShowAddStream, mailImapHost, setMailImapHost, mailImapPort, setMailImapPort, mailImapUser,

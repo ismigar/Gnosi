@@ -52,14 +52,6 @@
     justify-content: center;
 }
 
-.literature-page .bookshop button.bookshop-primary {
-    background: var(--gnosi-action-bg);
-}
-
-.literature-page .bookshop button.bookshop-primary:hover {
-    background: color-mix(in srgb, var(--gnosi-action-bg) 92%, black);
-}
-
 .literature-ai-agent {
     max-width: 190px;
     padding: 7px 8px;

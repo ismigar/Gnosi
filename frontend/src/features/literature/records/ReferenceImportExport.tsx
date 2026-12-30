@@ -1,3 +1,4 @@
+import { AppleBooksImport } from './AppleBooksImport';
 import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { useCallback, useRef, useState, type ChangeEvent } from 'react';
 import { ChevronDown, Download, LibraryBig, Upload } from 'lucide-react';
@@ -101,6 +102,7 @@ export function ReferenceImportExport({
             onClick={() => { void navigate(vaultPath('resources')); }}
             type="button"
         ><LibraryBig size={13} />{t('literature.title')}</button>
+        <AppleBooksImport tableId={tableId} onImported={onImported} className={buttonClass} />
         <input
             accept=".bib,.ris,.rdf,application/x-bibtex,application/x-research-info-systems,text/plain"
             className="hidden"

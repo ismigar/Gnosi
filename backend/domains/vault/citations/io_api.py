@@ -19,6 +19,7 @@ from backend.domains.vault.citations.export_contracts import (
     ReferenceRegistry,
     ReferenceTable,
 )
+from backend.domains.vault.citations.import_templates import ImportTemplates
 from backend.domains.vault.citations.keys import generate_citation_key
 from backend.domains.vault.citations.state import citation_index_state
 from backend.domains.vault.citations.zotero_rdf import ZOTERO_RDF_MAX_BYTES, parse_zotero_rdf
@@ -400,7 +401,7 @@ def register_import_route(
         )
         if not table:
             raise HTTPException(status_code=404, detail=f"Table {table_id} not found")
-        item_type_catalog = dependencies.item_type_catalog_names(table, registry)
+        templates = ImportTemplates(table, dependencies, dependencies.item_type_catalog_names(table, registry))
         vault_keys = await asyncio.to_thread(dependencies.resolve_existing_keys())
         vault_path = dependencies.active_vault_path()
         dedup: DedupIndexes = (
@@ -440,11 +441,6 @@ def register_import_route(
                     )
                 entry["Citation Key"] = citation_key
                 used.add(citation_key)
-                if entry.get("Item Type"):
-                    entry["Item Type"] = dependencies.normalize_item_type(
-                        str(entry["Item Type"]),
-                        item_type_catalog,
-                    )
                 title = str(entry.get("Title") or citation_key)
                 metadata = dict(entry)
                 metadata["database_table_id"] = table_id
@@ -452,7 +448,7 @@ def register_import_route(
                 request = PageSaveRequest(title=title, content="", metadata=metadata)
                 result = await _create_imported_page(
                     dependencies.resolve_create_page(),
-                    request,
+                    await asyncio.to_thread(templates.apply, request),
                     background_tasks,
                     context,
                 )

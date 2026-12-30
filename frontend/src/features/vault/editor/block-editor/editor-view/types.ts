@@ -100,7 +100,7 @@ export interface EditorModalInputs {
     readonly insertCitation: (key: string) => void;
     readonly aiRequest: AiGenerateRequest | null;
     readonly setAiRequest: (request: AiGenerateRequest | null) => void;
-    readonly insertGeneratedMarkdown: (markdown: string, anchor: unknown) => unknown;
+    readonly insertGeneratedMarkdown: (markdown: string, anchor: unknown, passages?: readonly string[]) => unknown;
     readonly linkCardCtx: { readonly editor: GnosiEditor } | null;
     readonly setLinkCardCtx: SlashMenuInputs['setLinkCardCtx'];
     readonly doLinkCard: (value: string) => unknown;

@@ -104,22 +104,23 @@ rm -rf "$PYTHON_BUILD_DIR/build" "$PYTHON_BUILD_DIR/dist"
 # Generated dependency archives stay outside the source tree so the policy
 # never confuses a build output with an unselected repository data file.
 "$PYTHON_VENV" -m PyInstaller backend.spec --clean --noconfirm \
-    --workpath "$VENV_DIR/pyinstaller-work"
+    --workpath "$VENV_DIR/pyinstaller-work" \
+    --distpath "$VENV_DIR/pyinstaller-dist"
 
 echo ""
 echo "5. Copying build to dist-python..."
 
-if [ -d "$PYTHON_BUILD_DIR/dist/cervell_backend" ]; then
+if [ -d "$VENV_DIR/pyinstaller-dist/cervell_backend" ]; then
     # Preserve the previous output when the new bundle violates the policy.
     "$PYTHON_VENV" "$RESOURCE_POLICY" verify \
-        --repository "$GNOSI_DIR" --bundle "$PYTHON_BUILD_DIR/dist/cervell_backend"
+        --repository "$GNOSI_DIR" --bundle "$VENV_DIR/pyinstaller-dist/cervell_backend"
     rm -rf "$DIST_DIR"
-    cp -r "$PYTHON_BUILD_DIR/dist/cervell_backend" "$DIST_DIR"
+    cp -r "$VENV_DIR/pyinstaller-dist/cervell_backend" "$DIST_DIR"
     echo "   Python bundle created at: $DIST_DIR"
     du -sh "$DIST_DIR"
 else
     echo "Error: Python bundle not found"
-    ls -la "$PYTHON_BUILD_DIR/dist/" 2>/dev/null || true
+    ls -la "$VENV_DIR/pyinstaller-dist/" 2>/dev/null || true
     ls -la "$PYTHON_BUILD_DIR/build/" 2>/dev/null || true
     exit 1
 fi

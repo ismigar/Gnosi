@@ -214,6 +214,7 @@ def apply_gauntlet_reviewer_tier(
             profile["provider"] = item["provider"]
             profile["model"] = item["model"]
             profile["openrouter_route"] = None
+            profile.pop("model_strategy", None)
             profile["model_tier"] = ""
             profile["model_tier_fallback"] = False
             return

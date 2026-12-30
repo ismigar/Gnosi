@@ -144,3 +144,58 @@ def test_mixed_3535_entry_inventory_keeps_reference_keys_and_first_duplicate(tmp
     assert set(result) == {f'key-{i}' for i in range(30)} | {'legacy-key'}
     assert result['key-0']['id'] == 'ref-0'
     assert result['legacy-key']['id'] == 'known-legacy'
+
+
+def test_keyless_fallback_rechecks_replaced_sources_and_renamed_columns(tmp_path, monkeypatch):
+    import os
+
+    path = tmp_path / "note.md"
+    path.write_text("---\ntable_id: reference-table\nOther column: legacy\n---\n")
+    entries = [{"id": "a", "path": str(path), "metadata": {}}]
+    state = CitationIndexState()
+    deps = dependencies(entries)
+    reads = []
+    original = Path.open
+
+    def counted(self, *args, **kwargs):
+        if self == path:
+            reads.append(self)
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", counted)
+    for _ in range(2):
+        assert search.ensure_citation_index("v", state, deps) == {}
+        search.invalidate_citation_index(state, "v")
+    assert reads == [path]
+    renamed = replace(deps, citation_key_column=lambda _: "Other column")
+    assert search.ensure_citation_index("v", state, renamed)["legacy"]["id"] == "a"
+    assert search.ensure_citation_index("v", state, deps) == {}
+    before = path.stat()
+    new = tmp_path / "changed"
+    new.write_text("---\ntable_id: reference-table\nCitation Key: recent\n---\n")
+    assert new.stat().st_size == before.st_size
+    os.utime(new, ns=(before.st_atime_ns, before.st_mtime_ns))
+    new.replace(path)
+    search.invalidate_citation_index(state, "v")
+    assert search.ensure_citation_index("v", state, deps)["recent"]["id"] == "a"
+
+
+def test_unscoped_header_skips_yaml_only_when_reference_scope_excludes_it(tmp_path, monkeypatch):
+    note = tmp_path / "note.md"
+    note.write_text("---\nCitation Key: standalone\n---\n")
+    entries = [{"id": "n", "path": str(note), "metadata": {}}]
+    state = CitationIndexState()
+    calls = []
+    parse = search._bounded_citation_metadata
+
+    def track(head):
+        calls.append(head)
+        return parse(head)
+
+    monkeypatch.setattr(search, "_bounded_citation_metadata", track)
+    assert search.ensure_citation_index("v", state, dependencies(entries)) == {}
+    assert not calls
+    assert "standalone" in search.ensure_citation_index("v", state, dependencies(entries, None))
+    note.write_text('---\n"table\\x5fid": reference-table\nCitation Key: escaped\n---\n')
+    assert "escaped" in search.ensure_citation_index("v", state, dependencies(entries))
+    assert len(calls) == 2

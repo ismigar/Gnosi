@@ -1,0 +1,46 @@
+.apple-books-overlay {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--text-primary) 24%, transparent);
+}
+.apple-books {
+    width: min(720px, 94vw);
+    max-height: 90vh;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    border: 1px solid var(--border-primary);
+    padding: 20px;
+    border-radius: 14px;
+    font-size: 13px;
+}
+.apple-books :is(header, footer, label, .apple-books-options, .apple-books-options span) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.apple-books header strong { font-size: 16px; }
+.apple-books :is(header strong, footer span, label span) { flex: 1; min-width: 0; }
+.apple-books-options { flex-wrap: wrap; }
+.apple-books :is(select, input[type="search"]) {
+    border: 1px solid var(--border-primary);
+    background: var(--bg-secondary);
+    border-radius: 7px;
+    padding: 8px;
+    color: inherit;
+}
+.apple-books-list { overflow: auto; min-height: 85px; height: 40vh; }
+.apple-books-list label { padding: 9px 5px; border-top: 1px solid var(--border-primary); cursor: pointer; }
+.apple-books-list label:not(.is-disabled):hover { background: var(--bg-secondary); }
+.apple-books-list .is-disabled { color: var(--text-tertiary); cursor: default; }
+.apple-books-list strong { overflow-wrap: anywhere; }
+.apple-books :is(small, p) { color: var(--text-secondary); display: block; font-size: 12px; }
+.apple-books [role="alert"] { color: var(--status-error); }
+.apple-books footer { flex-wrap: wrap; }
+
+.apple-books .apple-sync-description { flex: 1; min-width: 180px; }

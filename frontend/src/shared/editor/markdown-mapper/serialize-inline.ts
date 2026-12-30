@@ -123,8 +123,10 @@ function serializeTextNode(
     );
     if (escape && !hasMark) text = escapeUnstyledMarkdown(text, atLineStart);
     const endsWithLineBreak = text.endsWith('\n');
-    if (text.includes('\n')) text = text.replace(/\n/g, '<br>');
+    // BlockNote attaches a following hard break to the preceding bold run.
+    // Keep trailing whitespace outside the markers before encoding line breaks.
     if (styles.bold) text = wrapMarkedText(text, '**');
+    if (text.includes('\n')) text = text.replace(/\n/g, '<br>');
     if (styles.italic) text = wrapMarkedText(text, '*');
     if (styles.underline) text = wrapMarkedText(text, '<u>', '</u>');
     if (styles.strike) text = wrapMarkedText(text, '~~');

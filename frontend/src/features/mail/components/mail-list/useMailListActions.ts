@@ -249,6 +249,7 @@ export function useMailListActions({
     event.stopPropagation();
     const email = account?.email || message.account;
     if (!email) return;
+    if (action === 'archive' && message.source === 'vault') return;
     if (action === 'star') {
       const identity = mailListMessageIdentity(message);
       if (pendingStars.current.has(identity)) return;
@@ -291,6 +292,8 @@ export function useMailListActions({
   ): Promise<void> => {
     if (selectedIds.size === 0) return;
     const selected = selectedMessages(messages, selectedIds);
+    // Locally stored drafts cannot be archived. Never send them down the discard path.
+    if (action === 'archive' && selected.some(message => message.source === 'vault')) return;
     if (action === 'trash' || action === 'archive') {
       setMessages((current) => current.filter(
         (message) => !selectedIds.has(mailListMessageIdentity(message)),

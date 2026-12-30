@@ -164,6 +164,10 @@ source import, evidence traceability, synthesis, or citation. Open a
 or see the [contribution guide](CONTRIBUTING.md). Maintainers can use the
 ready-to-publish [community release kit](docs/community/community-release.md).
 
+## Copyright
+
+See [library imports, copyright and reporting](COPYRIGHT.md).
+
 ## License
 
 Copyright © 2024–2026 Ismael García Fernández.

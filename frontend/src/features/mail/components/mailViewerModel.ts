@@ -1,9 +1,5 @@
+import { readMailBodyTheme } from '../../../shared/theme/mailBodyTheme';
 import { normalizeMailQuotes, plainQuotedBody, quoteHtml } from '../mailQuotes';
-import {
-  defineStorageKey,
-  readStorage,
-  stringStorageCodec,
-} from '../../../shared/platform/browser-storage';
 import { mailCidUrl } from '../../../shared/api/mail-specialized';
 import type {
   MailExtractedContact,
@@ -17,11 +13,7 @@ import type {
 } from './mailViewerTypes';
 
 
-export const MAIL_DARK_BODY_EVENT = 'gnosi-mail-dark-body-changed';
-export const MAIL_DARK_BODY_KEY = defineStorageKey(
-  'gnosi_mail_dark_body',
-  stringStorageCodec,
-);
+export { MAIL_DARK_BODY_EVENT, MAIL_DARK_BODY_KEY } from '../../../shared/theme/mailBodyTheme';
 
 const MAX_INLINE_DATA_IMAGE_CHARS = 11_200_000;
 const SAFE_INLINE_DATA_IMAGE = /^data:image\/(?:avif|gif|jpeg|png|webp);base64,[a-z0-9+/=\s]+$/i;
@@ -106,6 +98,17 @@ export function buildMailHtmlDocument(
   const document = new DOMParser().parseFromString(sanitizeMailHtml(html), 'text/html');
   normalizeMailQuotes(document.body);
   if (options.theme) document.documentElement.dataset.gnosiMailTheme = options.theme;
+  if (options.theme === 'dark') {
+    // Sender inline !important declarations outrank the reader stylesheet.
+    // Only relax their priority on this isolated display copy.
+    for (const element of document.querySelectorAll<HTMLElement>('[style]')) {
+      for (const property of ['color', 'background-color', 'background-image', '-webkit-text-fill-color']) {
+        if (element.style.getPropertyPriority(property) === 'important') {
+          element.style.setProperty(property, element.style.getPropertyValue(property));
+        }
+      }
+    }
+  }
   document.querySelectorAll('base').forEach((element) => { element.remove(); });
   document.querySelectorAll('source').forEach((element) => {
     element.removeAttribute('src');
@@ -193,7 +196,8 @@ export function buildMailHtmlDocument(
   const theme = document.createElement('style');
   theme.dataset.gnosiMailTheme = 'true';
   theme.textContent = options.themeCss;
-  document.head.append(theme);
+  if (options.theme === 'dark') policy.after(theme);
+  else document.head.append(theme);
   return `<!doctype html>${document.documentElement.outerHTML}`;
 }
 
@@ -222,7 +226,8 @@ export function linkPlainMailText(text: string): string {
 
 
 export function readMailDarkBody(): boolean {
-  return readStorage(MAIL_DARK_BODY_KEY) === '1';
+  const preference = readMailBodyTheme();
+  return preference === 'auto' ? document.documentElement.classList.contains('dark') : preference === 'dark';
 }
 
 

@@ -63,7 +63,7 @@ function TableActions() {
         <PromptModal isOpen={dialog === 'prompt'} title="Prompt contract" label="Draft" confirmText="Save fixture" onClose={close} onSubmit={value => { setDraft(value); close(); }} />
         {dialog === 'nested' && <NestedDialog onClose={close} />}
         {dialog === 'table-website' && <TableWebsiteSettings tableId="articles" />}
-        <AIGenerateModal request={dialog === 'edit-article' ? { replacePage: true, mode: 'free', context: 'Text original', anchor: 'article' } : null} onClose={close} onInsert={value => { setDraft(value); }} t={(_key, options) => options.defaultValue} />
+        <AIGenerateModal request={dialog === 'edit-article' ? { replacePage: true, mode: 'free', context: 'Text original que volem conservar íntegrament després de destacar les idees.', anchor: 'article' } : null} onClose={close} onInsert={value => { setDraft(value); }} t={(_key, options) => options.defaultValue} />
         <FeedManagerModal isOpen={dialog === 'feeds'} onClose={close} />
     </div>;
 }

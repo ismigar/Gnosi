@@ -63,6 +63,8 @@ def test_every_declared_operation_selects_its_profile_and_rejects_suspension(ope
     profiles.reconcile(ai, state(*plugins))
     owner = OPERATIONS[operation][0]
     expected_id = 'builtin.llm-wiki.reviewer' if operation == 'reading-review' else f'builtin.{owner}.default'
+    if operation == "editing":
+        expected_id = "builtin.ai-platform.editor"
     owned = next(profile for profile in ai['agents'] if profile['id'] == expected_id)
     owned.update(model=f'{operation}-model', persona=f'{operation}-instructions')
     selected = profiles.select_profile(ai, skill_id(operation))
@@ -141,3 +143,28 @@ def test_knowledge_pair_is_seeded_once_and_existing_reader_configuration_survive
     assert len(ai["agents"]) == 3 and ai["active_agent_id"] == "personal"
     assert profiles.select_profile(ai, SKILL_ID)["model"] == "my-local-reader"
     assert profiles.select_profile(ai, SKILL_ID)["persona"] == "My inclusion criteria"
+
+
+def test_editor_routes_and_preserves_user_settings():
+    from backend.services.agent_model_strategy import choose_agent_model, validate_model_strategies
+
+    ai = config()
+    primary = {"provider": "openrouter", "model": "nvidia/nemotron-3.5-super-vl:free"}
+    backup = {"provider": "openai", "model": "gpt-5.6-luna"}
+    ai["models"] = [{"provider": row["provider"], "model_id": row["model"], "enabled": True, "context_window": 8192}
+                    for row in (backup, primary)]
+    plugins = state("ai-platform")
+    profiles.reconcile(ai, plugins)
+    editor = profiles.select_profile(ai, skill_id("editing"))
+    assert editor["name"] == "Editor" and editor["skill_ids"] == [skill_id("editing")]
+    assert editor["persona"] and profiles.select_profile(ai, skill_id("writing"))["model"] == "small"
+    validate_model_strategies([editor], ai["models"])
+    route = choose_agent_model("Highlight key passages", editor, ai["models"], is_available=lambda _: True)
+    assert route["selected"] == primary
+    assert route["fallback_models"] == [backup]
+    route = choose_agent_model("Highlight key passages", editor, ai["models"], is_available=lambda p: p == "openai")
+    assert route["selected"] == backup
+    saved = next(a for a in ai["agents"] if a["id"] == editor["id"])
+    saved.update(model="custom", model_strategy={"mode": "pinned"})
+    assert not profiles.reconcile(ai, plugins)
+    assert profiles.select_profile(ai, skill_id("editing"))["model"] == "custom"

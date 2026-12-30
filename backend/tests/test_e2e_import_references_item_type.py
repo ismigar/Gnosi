@@ -138,3 +138,105 @@ def test_zotero_import_retains_collection_paths_in_the_saved_resource(client, ta
     assert repeat.status_code == 200, repeat.text
     assert repeat.json()["created"] == 0
     assert repeat.json()["skipped"] == 1
+
+
+def test_import_applies_matching_template(client, table):
+    template = client.post("/api/vault/pages", json={
+        "title": "Book model", "content": "## Reading notes",
+        "metadata": {"table_id": table["id"], "database_table_id": table["id"],
+                     "is_template": True, "Item Type": "Llibre", "icon": "📚"},
+    })
+    assert template.status_code == 200, template.text
+    result = client.post(
+        f"/api/vault/import-references?table_id={table['id']}&fmt=auto",
+        files={"file": ("sample.bib", b"@book{newbook, title={Example volume}}", "text/plain")},
+    ).json()
+    assert result["created"] == 1, result
+    page = client.get("/api/vault/pages/" + result["items"][0]["id"]).json()
+    assert page["content"].strip() == "## Reading notes", page
+    assert page["metadata"]["icon"] == "📚"
+    assert not page["metadata"].get("is_template")
+
+
+def test_upload_recognizes_report_and_epub(client, table, tmp_path):
+    from pypdf import PdfWriter
+
+    from backend.tests.test_apple_books import package
+    from backend.domains.vault.citations.apple_books import inspect_book
+    from backend.services.csl_type_resolver import resolve_zotero_type
+
+    pdf = PdfWriter()
+    pdf.add_blank_page(120, 160)
+    pdf.add_metadata({"/Title": "Informe anual de mobilitat"})
+    pdf.write(tmp_path / "edition.pdf")
+    package(tmp_path / "edition.epub")
+    for filename, media, kind in (("edition.pdf", "application/pdf", "report"),
+                                  ("edition.epub", "application/epub+zip", "book")):
+        inspected = inspect_book("example", tmp_path / filename, copy=True)
+        assert inspected.item_type == kind
+        result = client.post("/api/vault/recognize-pdf", files={"file": (filename, inspected.content, media)})
+        assert result.status_code == 200, result.text
+        suggestion = result.json()["suggested"]
+        assert resolve_zotero_type(suggestion["Item Type"]) == kind
+        assert suggestion["Title"] == inspected.title
+        if kind == "book":
+            assert suggestion["ISBN"] == "9780306406157"
+
+
+def test_apple_books_selects_templates_before_creating_records(client, table, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from pypdf import PdfWriter
+
+    from backend.api import vault_routes
+    from backend.domains.vault.citations import apple_books, apple_books_api
+
+    monkeypatch.setattr(vault_routes, "get_reference_table_id", lambda: table["id"])
+    monkeypatch.setattr(apple_books, "ROOT", tmp_path)
+    monkeypatch.setattr(apple_books_api, "sys", SimpleNamespace(platform="darwin"))
+    monkeypatch.setenv("GNOSI_APPLE_BOOKS_SECRET", "synthetic")
+    for label in ("Informe", "Llibre"):
+        response = client.post("/api/vault/pages", json={
+            "title": f"Model {label}", "content": "## Reading notes" if label == "Llibre" else "## Findings",
+            "metadata": {"database_table_id": table["id"], "table_id": table["id"],
+                         "Item Type": label, "is_template": True},
+        })
+        assert response.status_code == 200, response.text
+
+    pdf = PdfWriter()
+    pdf.add_blank_page(120, 160)
+    pdf.add_metadata({"/Title": "Informe de mobilitat"})
+    pdf.write(tmp_path / "mobility.pdf")
+    selection = {"table_id": table["id"], "selected": list(apple_books.inventory()),
+                 "mode": "reference", "covers": False}
+    headers = {"x-gnosi-apple-books": "synthetic"}
+    response = client.post("/api/vault/apple-books", json=selection, headers=headers)
+    assert response.status_code == 200, response.text
+    assert response.json()[0]["outcome"] == "reference"
+    assert client.post("/api/vault/apple-books", json=selection, headers=headers).json()[0]["outcome"] == "duplicate"
+
+    # A template with the same title is not a previous acquisition.
+    pdf.add_metadata({"/Title": "Model Llibre"})
+    pdf.write(tmp_path / "model.pdf")
+    selection["selected"] = [key for key, path in apple_books.inventory().items() if path.name == "model.pdf"]
+    imported = client.post("/api/vault/apple-books", json=selection, headers=headers)
+    assert imported.status_code == 200, imported.text
+    assert imported.json()[0]["outcome"] == "reference"
+    assert client.post("/api/vault/apple-books", json=selection, headers=headers).json()[0]["outcome"] == "duplicate"
+
+    from backend.tests.test_apple_books import package
+
+    package(tmp_path / "reading.epub")
+    selection["selected"] = [key for key, path in apple_books.inventory().items() if path.name == "reading.epub"]
+    result = client.post("/api/vault/apple-books", json=selection, headers=headers)
+    assert result.status_code == 200, result.text
+    assert result.json()[0]["outcome"] == "reference"
+    assert client.post("/api/vault/apple-books", json=selection, headers=headers).json()[0]["outcome"] == "duplicate"
+    for title, label, content in (("La plaça", "Llibre", "## Reading notes"),
+                                  ("Informe de mobilitat", "Informe", "## Findings")):
+        record, = [item for item in _frontmatters() if item.get("title") == title]
+        assert record["Item Type"] == label
+        assert not record.get("is_template")
+        reopened = client.get("/api/vault/pages/" + record["id"])
+        assert reopened.status_code == 200, reopened.text
+        assert reopened.json()["content"].strip() == content

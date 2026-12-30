@@ -972,7 +972,7 @@ export interface paths {
          * Generate Content
          * @description One-shot AI text generation to insert into Vault pages.
          *
-         *     The principal executor applies the assigned writing or translation skill,
+         *     The executor applies the assigned writing, editing or translation skill,
          *     model policy and scoped memory, and records the resulting activity.
          */
         post: operations["generate_content_api_ai_generate_post"];
@@ -6435,6 +6435,40 @@ export interface paths {
         get: operations["get_alias_index_api_vault_alias_index_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/apple-books": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apple Books */
+        post: operations["apple_books_api_vault_apple_books_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/apple-books/reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apple Reading */
+        post: operations["apple_reading_api_vault_apple_books_reading_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14296,6 +14330,17 @@ export interface components {
             errors_prevented: number;
             tools: components["schemas"]["ToolAnalyticsResponse"];
         };
+        /** Annotation */
+        Annotation: {
+            /** Key */
+            key: string;
+            /** Location */
+            location: string;
+            /** Note */
+            note: string;
+            /** Quote */
+            quote: string;
+        };
         /**
          * AppliedAssignmentChangeResponse
          * @description Assignment boundaries changed by an accepted proposal.
@@ -15285,6 +15330,56 @@ export interface components {
              * @enum {string}
              */
             mode: "manual" | "alpha-asc" | "alpha-desc" | "recent" | "oldest";
+        };
+        /** BookResult */
+        BookResult: {
+            /** Author */
+            author: string;
+            /** Duplicate */
+            duplicate: boolean;
+            /** Kind */
+            kind: string;
+            /**
+             * Outcome
+             * @default preview
+             * @enum {string}
+             */
+            outcome: "preview" | "duplicate" | "reference" | "copied" | "failed" | "changed";
+            /** Source */
+            source: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+            /** Watch Id */
+            watch_id?: string | null;
+        };
+        /** BooksSelection */
+        BooksSelection: {
+            /** Catalog */
+            catalog?: boolean | null;
+            /**
+             * Covers
+             * @default true
+             */
+            covers: boolean;
+            /**
+             * Download
+             * @default false
+             */
+            download: boolean;
+            /** Inventory */
+            inventory?: ("purchases" | "files") | null;
+            /**
+             * Mode
+             * @default auto
+             * @enum {string}
+             */
+            mode: "auto" | "reference" | "copy";
+            /** Selected */
+            selected?: string[];
+            /** Table Id */
+            table_id: string;
         };
         /** BrainDictationResponse */
         BrainDictationResponse: {
@@ -26283,6 +26378,38 @@ export interface components {
             paused: boolean;
             /** Spent Usd */
             spent_usd: number;
+        };
+        /** ReadingRequest */
+        ReadingRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "preview" | "open";
+            /** Page Id */
+            page_id: string;
+            /** Table Id */
+            table_id: string;
+        };
+        /** ReadingResponse */
+        ReadingResponse: {
+            snapshot: components["schemas"]["ReadingSnapshot"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "opened" | "unavailable" | "unmatched" | "changed" | "open_failed";
+        };
+        /** ReadingSnapshot */
+        ReadingSnapshot: {
+            /** Annotations */
+            annotations: components["schemas"]["Annotation"][] | null;
+            /** Asset */
+            asset: string;
+            /** Finished */
+            finished: boolean | null;
+            /** Progress */
+            progress: number | null;
         };
         /**
          * RecalculatePayload
@@ -45871,6 +45998,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AliasIndexResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apple_books_api_vault_apple_books_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BooksSelection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookResult"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apple_reading_api_vault_apple_books_reading_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-user-id"?: string | null;
+                "x-vault-id"?: string | null;
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                gnosi_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadingRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingResponse"];
                 };
             };
             /** @description Validation Error */

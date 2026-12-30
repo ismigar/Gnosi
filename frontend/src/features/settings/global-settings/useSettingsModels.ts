@@ -85,9 +85,9 @@ export function useSettingsModels(state: Input) {
       setAiRegistry(configured);
       const disabled = payload.configured_models.filter(model => model.enabled === false)
         .map(model => ({ provider: model.provider, model: model.model_id }));
-      setEditingAgent(current => current ? detachBotModels(current, disabled) : current);
+      setEditingAgent(current => current ? detachBotModels(current, disabled, configured) : current);
       setDraft(current => {
-        const agents = current.ai.agents.map(agent => detachBotModels(agent, disabled));
+        const agents = current.ai.agents.map(agent => detachBotModels(agent, disabled, configured));
         return agents.every((agent, index) => agent === current.ai.agents[index])
           ? current : { ...current, ai: { ...current.ai, agents } };
       });

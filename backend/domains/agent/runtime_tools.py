@@ -309,9 +309,8 @@ def _select_agent_profile(
     if profile is not None:
         from copy import deepcopy
         profile["_execution_operation_bindings"] = deepcopy(ai_cfg.get("operation_bindings") or {})
-        # Legacy routing settings cannot silently change a profile's LLM.
-        profile["model_strategy"] = {"schema_version": 1, "mode": "pinned",
-                                     "decision_engine": "rules", "allowed_models": []}
+        from backend.services.agent_model_strategy import profile_model_strategy
+        profile["model_strategy"] = profile_model_strategy(profile)
     return profile
 
 

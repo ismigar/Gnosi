@@ -131,6 +131,8 @@ def test_lifespan_preserves_startup_and_shutdown_order(
         "start",
         lambda: record("scheduler.start"),
     )
+    # Record the launch, without a live website worker racing the startup trace.
+    monkeypatch.setattr("backend.domains.sites.recovery.kickoff_recovery", lambda: record("sites.recover"))
     # Test the default startup path only after replacing the scheduler itself.
     # Other tests and the outer validation process retain their disabled policy.
     monkeypatch.delenv("GNOSI_DISABLE_SCHEDULER", raising=False)
@@ -256,6 +258,7 @@ def test_lifespan_preserves_startup_and_shutdown_order(
         "registry.load",
         "routes.ready",
         "yield",
+        "sites.recover",
         "scheduler.start",
         "file-index.stop",
         "worker.stop",

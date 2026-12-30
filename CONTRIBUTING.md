@@ -159,6 +159,21 @@ See `docs/dev_memory/directives/i18n_and_english_standardization.md`.
 
 Mature, reusable tooling lives under `pipeline/skills/[name]/` with a `SKILL.md` describing it and a `scripts/` subfolder when executable helpers are needed. Experiments and one-offs stay in `pipeline/sandbox/` (gitignored). UI-managed secrets use the system credential store. Process variables take precedence over Gnosi's local `.env`; an optional shared file is read only when `GNOSI_SHARED_ENV_FILE` explicitly names it. Never hard-code credentials.
 
+### Public edition
+
+Develop public changes from the public branch in a separate checkout. Keep
+personal modules, local build manifests and credentials outside the repository.
+The public runtime check inspects the Git index before a PR and in CI. It also
+runs in the release quality workflow. This check targets known file names and
+integration routes. Review the full outgoing diff for other private material.
+
+For protection before the first push, install a reviewed copy of
+`scripts/check_public_edition.py` as the executable `pre-push` hook. Use
+`git rev-parse --git-path hooks/pre-push` to locate the shared hook when
+`core.hooksPath` is unset. Preserve existing hooks and refresh the copy when
+the policy changes. The hook checks the outgoing tips and newly published
+commits. A CI failure cannot undo an upload to a public branch.
+
 ### Gauntlet review for substantial changes
 
 When developing with Codex, use [Gnosi Gauntlet](pipeline/skills/gnosi-gauntlet/SKILL.md)

@@ -32,13 +32,13 @@ def selected_upstream(profile: dict[str, Any], provider: str, model: str) -> str
     return value
 
 
-def constrain_provider_route(model: Any, provider: str, upstream: str | None) -> Any:
+def constrain_provider_route(model: Any, provider: str, upstream: str | None, *, disable_reasoning: bool = False) -> Any:
     """Preserve existing privacy and capability constraints on a fixed route."""
-    if provider != 'openrouter' or upstream is None:
+    if provider != 'openrouter' or (upstream is None and not disable_reasoning):
         return model
     from backend.agent.json_tool_model import JsonToolModel
     if isinstance(model, JsonToolModel):
-        return JsonToolModel(constrain_provider_route(model.model, provider, upstream), model.schemas)
+        return JsonToolModel(constrain_provider_route(model.model, provider, upstream, disable_reasoning=disable_reasoning), model.schemas)
     if not callable(getattr(model, 'bind', None)):
         raise ValueError('agent_openrouter_provider_transport_unsupported')
     base = getattr(model, 'bound', model)
@@ -46,8 +46,12 @@ def constrain_provider_route(model: Any, provider: str, upstream: str | None) ->
     bound = deepcopy(getattr(model, 'kwargs', {}).get('extra_body') or {})
     preferences = {**extra.get('provider', {}), **bound.get('provider', {})}
     extra.update(bound)
-    extra['provider'] = {**preferences, 'order': [upstream], 'allow_fallbacks': False,
-                         'require_parameters': True}
+    if upstream is not None:
+        preferences.update(order=[upstream], allow_fallbacks=False, require_parameters=True)
+    if preferences:
+        extra['provider'] = preferences
+    if disable_reasoning:
+        extra['reasoning'] = {'enabled': False}
     if not callable(getattr(base, 'model_copy', None)) or not hasattr(base, 'extra_body'):
         raise ValueError('agent_openrouter_provider_transport_unsupported')
     routed = base.model_copy(update={'extra_body': extra})
@@ -79,9 +83,33 @@ def resumed_provider_profile(frozen: dict[str, Any], current: dict[str, Any]) ->
 
 def apply_provider_route(profile: dict[str, Any], model: ModelSetup) -> tuple[ModelSetup, dict[str, Any]]:
     """Apply the explicit upstream and return matching execution metadata."""
-    upstream = selected_upstream(profile, model.provider_name, model.model_name or '')
+    from backend.agent.provider_resilience import ProviderFallbackModel
+
+    routes = [profile]
+    if model.strategy.get("mode") == "ordered":
+        routes.extend(model.strategy["allowed_models"])
+
+    def pin(provider: str, name: str) -> str | None:
+        route = next((r for r in routes if r.get("provider") == provider and r.get("model") == name), {})
+        return selected_upstream(route, provider, name)
+
+    def bind(provider: str, name: str, client: Any) -> Any:
+        # This route accepts the optional reasoning switch even though its
+        # model catalog does not declare any selectable effort levels.
+        disable = (profile.get("id") == "builtin.ai-platform.editor"
+                   and provider == "openrouter" and name == "nvidia/nemotron-3.5-super-vl:free"
+                   and not profile.get("reasoning_effort"))
+        return constrain_provider_route(client, provider, pin(provider, name), disable_reasoning=disable)
+
+    upstream = pin(model.provider_name, model.model_name or "")
+    if isinstance(model.llm, ProviderFallbackModel):
+        routed = replace(model, llm=model.llm.map_candidates(bind))
+    else:
+        client = bind(model.provider_name, model.model_name or "", model.llm)
+        if client is model.llm:
+            return model, {}
+        routed = replace(model, llm=client)
     if upstream is None:
-        return model, {}
-    routed = replace(model, llm=constrain_provider_route(model.llm, model.provider_name, upstream))
+        return routed, {}
     return routed, {'provider_routing': {'order': [upstream], 'allow_fallbacks': False,
                                         'require_parameters': True}}

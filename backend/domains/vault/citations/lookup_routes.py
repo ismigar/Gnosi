@@ -14,6 +14,7 @@ from pydantic import BaseModel
 
 from backend.api import vault_routes as _vault
 from backend.api.vault_routes import router as router
+from backend.domains.vault.citations import apple_books, apple_books_api
 from backend.domains.vault.citations import io_api as citation_io_api
 from backend.domains.vault.citations import keys_api as citation_keys_api
 from backend.domains.vault.citations import metadata_lookup
@@ -43,6 +44,7 @@ from backend.domains.vault.schemas.pages import (
     BulkPageMutationResponse,
 )
 from backend.platform import translation_server as translation_server_transport
+from backend.services.resource_kind import resource_kind
 from backend.services.workspace_service import require_role
 
 _log = get_logger("backend.api.vault_routes")
@@ -275,6 +277,12 @@ def _pubmed_to_recursos(doc: dict[str, object]) -> dict[str, object]:
     return zotero_item_to_recursos(pubmed_to_zotero_item(doc))
 
 
+def _classify_suggestion(metadata: ResourceMetadata) -> ResourceMetadata:
+    if metadata:
+        metadata["Item Type"] = resource_kind(metadata, default="webpage" if metadata.get("URL") else "document")
+    return _vault._normalize_suggested_item_type(metadata)
+
+
 @router.post(
     "/lookup-metadata",
     dependencies=[Depends(require_role("editor"))],
@@ -315,7 +323,7 @@ async def lookup_metadata(
         openlibrary_to_metadata=lambda book: _vault._openlibrary_to_recursos(book),
         html_to_metadata=lambda body, url: _vault._html_meta_to_recursos(body, url),
         inject_citation_key=lambda metadata: _vault._inject_citation_key(metadata),
-        normalize_item_type=lambda metadata: _vault._normalize_suggested_item_type(metadata),
+        normalize_item_type=_classify_suggestion,
     )
     return await metadata_lookup.resolve_metadata(request_payload(payload), dependencies)
 
@@ -414,6 +422,17 @@ async def recognize_pdf(
     Returns metadata suggestions and, when needed, edition candidates. The
     suggestions already carry a citation key. Never writes anything to the Vault.
     """
+    if (file.filename or "").lower().endswith(".epub") or file.content_type == "application/epub+zip":
+        data = await file.read(apple_books.MAX_BYTES + 1)
+        try:
+            book = await asyncio.to_thread(apple_books.uploaded_epub, file.filename or "book.epub", data)
+        except Exception:
+            return {"identifiers": {}, "source": None, "suggested": {}, "error": "Invalid EPUB"}
+        fields = {"Title": book.title, "Item Type": book.item_type, "Authors": book.author,
+                  "ISBN": book.isbn, "Editorial": book.publisher, "Idioma": book.language, "Any": book.year}
+        suggestion = await asyncio.to_thread(_vault._inject_citation_key, {k: v for k, v in fields.items() if v})
+        return {"identifiers": {"isbn": book.isbn} if book.isbn else {}, "source": None,
+                "suggested": _vault._normalize_suggested_item_type(suggestion), "error": None}
     data = await file.read()
     text = await asyncio.to_thread(_extract_text_from_pdf, data)
     ids = _identifiers_from_text(text) if text.strip() else {}
@@ -434,13 +453,15 @@ async def recognize_pdf(
             }
     fallback = await asyncio.to_thread(_pdf_fallback_to_recursos, data, file.filename or "", ids)
     if fallback:
+        kind = resource_kind({**fallback, "arXiv": ids.get("arxiv"), "ISBN": ids.get("isbn")}, opening=text)
+        fallback["Item Type"] = kind
         response: ResourceMetadata = {
             "identifiers": ids,
             "source": "pdf",
             "suggested": _vault._normalize_suggested_item_type(fallback),
             "error": None,
         }
-        if not ids:
+        if not ids and kind in ("document", "Document", "book"):
             search = await asyncio.to_thread(
                 pdf_book_lookup.search_pdf_book_editions,
                 str(fallback.get("Title") or ""),
@@ -523,7 +544,7 @@ async def translate_url(
         ),
         map_zotero_item=lambda item: _zotero_item_to_recursos(item),
         inject_citation_key=lambda metadata: _vault._inject_citation_key(metadata),
-        normalize_item_type=lambda metadata: _vault._normalize_suggested_item_type(metadata),
+        normalize_item_type=_classify_suggestion,
     )
     result = await citation_web_capture.capture_url(request_payload(payload), dependencies)
     suggested = result.get("suggested")
@@ -536,6 +557,14 @@ async def translate_url(
 
 def _build_dedup_indexes(v_str: str) -> dict[str, dict[str, str]]:
     return citation_io_api.build_dedup_indexes(v_str, _vault._REFERENCES_IO_DEPENDENCIES)
+
+
+_book_import_lock = asyncio.Lock()
+
+apple_books_api.register(
+    router, _vault._REFERENCES_IO_DEPENDENCIES, [Depends(require_role("editor"))],
+    lambda: _vault.get_reference_table_id(), _book_import_lock,
+)
 
 
 import_references = citation_io_api.register_import_route(

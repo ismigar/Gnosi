@@ -2,6 +2,10 @@
 status: implemented
 last_verified: 2026-10-17
 source_paths:
+  - backend/domains/vault/citations/apple_books_api.py
+  - backend/domains/vault/citations/apple_reading.py
+  - backend/services/resource_kind.py
+  - backend/tests/test_apple_books.py
   - backend/services/podcast_brief_review.py
   - backend/services/podcast_automatic.py
   - backend/services/podcast_brief_edits.py
@@ -654,3 +658,7 @@ numbered outline with nested bullets, retaining links and citations. Custom
 outlines the visual editor cannot safely represent stay in the preview and can
 still be edited in code view. This changes the index text, not the linked
 reading notes.
+
+### Importing from Apple Books
+
+On macOS, the desktop app can list files and purchases without importing them. Choose a reference or a copy for selected items. Gnosi checks the active Resources table again before writing and applies the template for the detected item type. A protected book cannot be copied. Reading updates require a linked resource. A background check returns an unavailable status when it cannot read the local metadata.

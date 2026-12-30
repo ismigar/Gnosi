@@ -103,3 +103,16 @@ test('renderer abort still reaches a stream after its response headers arrive', 
   assert.equal(upstreamSignal.aborted, true);
   await assert.rejects(response.text(), { name: 'AbortError' });
 });
+
+test('only the Books POST receives the native capability and cannot redirect it', async () => {
+  for (const [path, expected] of [['vault/apple-books', true], ['vault/apple-books/reading', true],
+    ['v1/vaults/a/knowledge/apple-books/reading', true], ['vault/apple-books/reading/other', false], ['v1/vaults/a/knowledge/apple-books', true],
+    ['vault/pages', false], ['vault/other/apple-books', false]]) {
+    const request = new Request('app://gnosi/api/' + path, { method: 'POST', headers: { 'x-gnosi-apple-books': 'renderer' } });
+    await proxyBackendRequest(request, 'http://localhost:5002/api/' + path, async (_, init) => {
+      assert.equal(init.headers.get('x-gnosi-apple-books'), expected ? 'native' : null);
+      assert.equal(init.redirect, expected ? 'error' : 'follow');
+      return new Response(null);
+    }, undefined, 'native');
+  }
+});

@@ -10,6 +10,7 @@ from backend.models.agent_skills import CatalogOrigin, OriginType, SkillActivati
 # Feature gates also define the one-time migration's exact assignment boundary.
 OPERATIONS: dict[str, tuple[str, str, str]] = {
     "writing": ("ai-platform", "Writing and correction", behavior_resource('operations/writing/SKILL.md')),
+    "editing": ("ai-platform", "Article formatting", behavior_resource("operations/editing/SKILL.md")),
     "reader": ("feeds-reader", "Reader analysis", behavior_resource('operations/reader/SKILL.md')),
     "podcast": ("feeds-reader", "Daily podcast", behavior_resource('operations/podcast/SKILL.md')),
     "notebook": ("grounded-notebooks", "Notebook synthesis", behavior_resource('operations/notebook/SKILL.md')),
@@ -39,6 +40,7 @@ EXISTING_SKILLS = {
 }
 
 DESCRIPTIONS = {
+    "editing": "Format an article and highlight key passages while preserving the original text.",
     "writing": "Write, correct, summarize or revise prose and its style. Preserve meaning. Typed record fields and button configuration belong to tables; faithful translation belongs to translation.",
     "translation": "Translate supplied text, instructions, Markdown, Vault pages or rows into the requested language. Preserve conditions, negations, IDs and values.",
     "tables": "Calculate or select typed record field values, including numbers, booleans and options; return the exact value JSON. Configure table buttons with the exact schema and fields.",
@@ -50,6 +52,7 @@ OUTPUT_SIGNATURES = {"knowledge": [["classifications"]],
 
 OPERATION_ROLES: dict[str, str] = {
     "writing": "allrounder",
+    "editing": "worker",
     "reader": "documentalist",
     "podcast": "documentalist",
     "notebook": "documentalist",
@@ -73,6 +76,8 @@ def skill_id(operation: str) -> str:
 
 
 def default_profile_id(operation: str) -> str:
+    if operation == "editing":
+        return "builtin.ai-platform.editor"
     if operation == "reading-review":
         return "builtin.llm-wiki.reviewer"
     return f"builtin.{OPERATIONS[operation][0]}.default"

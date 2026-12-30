@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import unicodedata
 from collections.abc import Callable, Mapping, Sequence
@@ -15,6 +16,7 @@ from pydantic import BaseModel, ConfigDict
 from backend.domains.vault.citations.authors import find_structured_authors
 from backend.domains.vault.citations.state import CitationIndexState
 from backend.platform.files.coordinated import is_cloud_placeholder
+from backend.platform.files.snapshots import revision
 from backend.services.reference_field_names import citation_key_value, with_reference_field_names
 
 
@@ -240,22 +242,38 @@ def _file_citation_entry(
     entry: Mapping[str, object],
     canonical_reference: str | None,
     dependencies: CitationSearchDependencies,
-    key_column: str | None = None,
+    key_column: str | None,
+    previous: dict[tuple[str | None, str | None, str], tuple[int, ...]],
+    keyless: dict[tuple[str | None, str | None, str], tuple[int, ...]],
 ) -> tuple[str, dict[str, object]] | None:
     path_value = entry.get("path")
     if not path_value:
         return None
     path = Path(str(path_value))
-    if not path.exists():
-        return None
     try:
-        if is_cloud_placeholder(path, path.stat()):
+        info = path.stat()
+        if is_cloud_placeholder(path, info):
+            return None
+        key = (canonical_reference, key_column, str(path))
+        stamp = revision(info)
+        if previous.get(key) == stamp:
+            keyless[key] = stamp
             return None
         with path.open("r", encoding="utf-8") as source:
             head = source.read(4096)
+            stable = revision(os.fstat(source.fileno())) == stamp
+        # Both supported table fields contain the literal table_id. YAML can
+        # encode that name with escapes, so use the full parser in that case.
+        # This is a scope miss, not proof of absence in an unscoped vault.
+        if canonical_reference and "table_id" not in head and "\\" not in head:
+            if stable:
+                keyless[key] = stamp
+            return None
         metadata = _bounded_citation_metadata(head)
         citation_key = str(citation_key_value(metadata, key_column) or "").strip()
         if not citation_key:
+            if stable:
+                keyless[key] = stamp
             return None
         table_value = metadata.get("table_id") or metadata.get("database_table_id")
         if not _matches_reference_table(table_value, canonical_reference, dependencies):
@@ -301,6 +319,8 @@ def ensure_citation_index(
         ):
             return state.indexes[vault_key]
         index: dict[str, dict[str, object]] = {}
+        previous = state.keyless.get(vault_key, {})
+        keyless: dict[tuple[str | None, str | None, str], tuple[int, ...]] = {}
         for entry in dependencies.page_entries(vault_key):
             metadata = entry.get("metadata") or {}
             if not isinstance(metadata, dict):
@@ -325,11 +345,12 @@ def ensure_citation_index(
                 if citation_key and citation_key not in index:
                     index[citation_key] = citation
                 continue
-            file_entry = _file_citation_entry(entry, canonical_reference, dependencies, key_column)
+            file_entry = _file_citation_entry(entry, canonical_reference, dependencies, key_column, previous, keyless)
             if file_entry is not None:
                 citation_key, citation = file_entry
                 if citation_key not in index:
                     index[citation_key] = citation
+        state.keyless[vault_key] = keyless
         state.indexes[vault_key] = index
         state.sizes_at_build[vault_key] = current_size
         state.scope_at_build[vault_key] = scope

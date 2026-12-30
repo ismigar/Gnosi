@@ -721,7 +721,7 @@ async def set_model_registry(payload: ModelsPayload, request: Request) -> JsonOb
         from backend.domains.configuration.ai.model_bindings import detach_models
 
         disabled = {(str(row["provider"]), str(row["model_id"])) for row in cleaned if not row["enabled"]}
-        detached, affected, confirmation_revision = detach_models(ai_cfg.get("agents") or [], disabled)
+        detached, affected, confirmation_revision = detach_models(ai_cfg.get("agents") or [], disabled, cleaned)
         if affected:
             if payload.detach_agents_revision != confirmation_revision:
                 raise HTTPException(status_code=409, detail={

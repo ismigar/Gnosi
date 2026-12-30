@@ -56,16 +56,17 @@ describe('AIGenerateModal', () => {
         const onInsert = vi.fn();
         const onClose = vi.fn();
         const anchor = {};
-        act(() => { root.render(<AIGenerateModal request={{ mode: 'free', replacePage: true, context: 'Original article', anchor }} onClose={onClose} onInsert={onInsert} />); });
+        mocks.generateAiContent.mockResolvedValueOnce({ content: JSON.stringify({ passages: ['Original'] }) });
+        act(() => { root.render(<AIGenerateModal request={{ mode: 'free', replacePage: true, context: 'Original article with five words', anchor }} onClose={onClose} onInsert={onInsert} />); });
         expect(document.querySelector('textarea')?.value).toContain('bold');
         expect(mocks.generateAiContent).not.toHaveBeenCalled();
         await act(async () => { [...document.querySelectorAll('button')].find(button => button.textContent === 'Generate')?.click(); await Promise.resolve(); });
         expect(onInsert).not.toHaveBeenCalled();
         const generated = mocks.generateAiContent.mock.calls[0]?.[0] as AiGenerateInput;
-        expect(generated).toMatchObject({ context: 'Original article', mode: 'free' });
-        expect(generated.prompt).toContain('Preserve all wording');
+        expect(generated).toMatchObject({ context: 'Original article with five words', mode: 'bold' });
+        expect(generated.prompt).toContain('Keep every word unchanged');
         await act(async () => { [...document.querySelectorAll('button')].find(button => button.textContent.includes('Apply edit'))?.click(); await Promise.resolve(); });
-        expect(onInsert).toHaveBeenCalledWith('Generated markdown', anchor);
+        expect(onInsert).toHaveBeenCalledWith('**Original** article with five words', anchor, ['Original']);
         expect(onClose).toHaveBeenCalledOnce();
     });
 

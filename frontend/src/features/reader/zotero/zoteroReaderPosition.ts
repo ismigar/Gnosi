@@ -39,8 +39,9 @@ export function readerPosition(src: string, kind: string) {
     jsonStorageCodec((value): value is Position => Boolean(position(kind, value))),
   );
   return {
-    initialOptions() {
+    initialOptions(previous?: string): { primaryViewState?: Position & { scale?: string } } {
       const saved = position(kind, readStorage(key));
+      if (!saved && previous) return readerPosition(previous, kind).initialOptions();
       if (!saved) return {};
       const primaryViewState = 'pageIndex' in saved ? { ...saved, scale: 'page-width' } : saved;
       return { primaryViewState };

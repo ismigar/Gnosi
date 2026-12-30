@@ -1,5 +1,6 @@
 import { createInstance } from 'i18next';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { deriveAgentRuntimeStatus } from '../model/agentRuntimeStatus';
 import { applyChatStreamEvent } from './applyChatStreamEvent';
 import { createChatStreamState, type StreamEventContext } from './streamEventModel';
 import type { StoredChatMessage } from './sessionModel';
@@ -53,6 +54,20 @@ describe('typed stream event processing', () => {
     f.send({ type: 'memory_saved', sequence: 2, memory_id: 'other' });
     expect(f.messages()).toHaveLength(1);
   });
+  it.each([
+    ['local', 'routine', false, 'online'],
+    ['local', 'page_format', false, 'online'],
+    ['local', 'routine', true, 'ready'],
+    ['local', 'agent_default', false, 'model_no_tools'],
+    ['remote', 'agent_default', false, 'model_no_tools'],
+  ] as const)('reports tools for %s / %s (enabled %s)', (provider, mode, enabled, expected) => {
+    const f = fixture();
+    f.send({ type: 'llm_selected', mode, provider, model: 'test' });
+    f.send({ type: 'agent_runtime', active_skill_ids: ['core.gnosi-vault'], supports_tools: enabled, tool_count: enabled ? 1 : 0 });
+    const runtime = vi.mocked(f.context.setAgentRuntime).mock.calls[0]?.[0];
+    expect(deriveAgentRuntimeStatus(runtime, true).kind).toBe(expected);
+  });
+
   it('processes envelope metadata without creating empty assistant bubbles', () => {
     const f = fixture();
     for (const event of [

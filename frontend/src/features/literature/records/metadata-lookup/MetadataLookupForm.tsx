@@ -153,7 +153,7 @@ export function MetadataLookupForm({
                     {t('metadata_lookup.search', { defaultValue: 'Search' })}
                 </button>
                 <input
-                    accept="application/pdf,.pdf"
+                    accept="application/pdf,.pdf,application/epub+zip,.epub"
                     className="hidden"
                     onChange={handlePdfUpload}
                     ref={pdfInputRef}
@@ -168,7 +168,7 @@ export function MetadataLookupForm({
                     type="button"
                 >
                     {t('metadata_lookup.from_pdf', {
-                        defaultValue: 'Detect from a PDF',
+                        defaultValue: 'Detect from a PDF or EPUB',
                     })}
                 </button>
                 {result?.source ? (

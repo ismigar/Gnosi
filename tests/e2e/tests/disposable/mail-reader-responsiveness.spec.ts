@@ -11,7 +11,11 @@ test('reader reuses a Gmail body, preserves its scope, retries failures and canc
   await page.setViewportSize({ width: 1440, height: 900 });
   const audit = await installDisposableNetwork(context);
   await seedDisposableBrowser(context);
-  await context.addInitScript(() => { localStorage.setItem('i18nextLng', 'en'); });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await context.addInitScript(() => {
+    localStorage.setItem('i18nextLng', 'en');
+    if (window === window.top) localStorage.setItem('db-theme', 'system');
+  });
   const account = 'reader@example.test';
   const errors: string[] = [];
   const consoleMessages: { type: string; text: string }[] = [];
@@ -94,7 +98,14 @@ test('reader reuses a Gmail body, preserves its scope, retries failures and canc
       detailGets.push({ id, ...scope });
       if (id === selected.id) return route.fulfill({ json: {
         ...selected, thread_id: 'gmail-thread', gm_thrid: '123', internet_message_id: '<synthetic-delivery@example.test>',
-        body_html: '<p>Synthetic Gmail body stays available</p><img alt="Synthetic logo" src="cid:logo">',
+        body_html: [
+          '<style>.copy { color: #111 !important } .intro { background: white !important }</style>',
+          '<p class="copy">Synthetic Gmail body stays available</p>',
+          '<p class="intro"><strong style="color:black!important">Details</strong></p>',
+          '<table><tr><td style="background:linear-gradient(white,#eee)!important">Newsletter</td></tr></table>',
+          '<a href="https://example.test/visit" style="background:white">Visit</a>',
+          '<img alt="Synthetic logo" src="cid:logo">',
+        ].join(''),
         attachments: [{ attachment_id: 'part', filename: 'synthetic.txt', content_type: 'text/plain', size: 12 }],
       } });
       if (id === unavailable.id) {
@@ -145,6 +156,17 @@ test('reader reuses a Gmail body, preserves its scope, retries failures and canc
     await expect(viewer.getByRole('button', { name: /Alias summary/ })).toBeVisible();
     await expect(viewer.frameLocator('iframe').getByText('Synthetic Gmail body stays available', { exact: true })).toBeVisible();
     await expect(viewer.locator('[data-mail-body-loading]')).toHaveCount(0);
+    const message = viewer.frameLocator('iframe');
+    await expect(message.locator('body')).toHaveCSS('background-color', 'rgb(26, 26, 26)');
+    await expect(message.locator('.copy')).toHaveCSS('color', 'rgb(230, 230, 230)');
+    await expect(message.locator('strong')).toHaveCSS('color', 'rgb(230, 230, 230)');
+    await expect(message.locator('.intro')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(message.locator('td')).toHaveCSS('background-image', 'none');
+    await expect(message.locator('a')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(message.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(message.locator('.copy')).toHaveCSS('color', 'rgb(17, 17, 17)');
+    await expect(message.locator('td')).toHaveCSS('background-image', /linear-gradient/);
     expect(detailGets).toEqual([{ id: selected.id, folder: 'INBOX', email: account }]);
     expect(mutations).toEqual([{ pathname: `/api/mail/messages/${selected.id}/read`, folder: 'INBOX', email: account }]);
     await expect.poll(() => assetGets.length).toBeGreaterThan(0);

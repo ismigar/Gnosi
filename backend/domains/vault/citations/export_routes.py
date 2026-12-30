@@ -441,10 +441,11 @@ def _item_type_catalog_names(
     spaces) so an equivalent column name ('item type') still counts. Passing
     the registry resolves `config.catalog_ref` shared catalogs too.
     """
+    from backend.domains.vault.citations.import_templates import is_kind
     from backend.services.option_catalogs import get_prop_options
 
     for p in (table or {}).get("properties") or []:
-        if str(p.get("name") or "").lower().replace(" ", "") == "itemtype":
+        if is_kind(p):
             return [o["name"] for o in get_prop_options(p, (registry or {}).get("option_catalogs"))]
     return []
 

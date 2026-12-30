@@ -17,6 +17,32 @@ from backend.domains.vault.translation import page_service, row_service
 from backend.tests.translation_open_fixtures import page_fixture, row_fixture
 
 
+@pytest.mark.parametrize("kind", ["row", "page"])
+def test_translation_inherits_appearance_on_create_and_update(tmp_path: Path, kind: str) -> None:
+    appearance: RegistryData = {"icon": "🌳", "cover": "/assets/tree.jpg", "cover_manual": False}
+    if kind == "row":
+        row_deps, fixture = row_fixture(tmp_path)
+    else:
+        page_deps, fixture = page_fixture(tmp_path)
+    fixture.metadata.update(appearance)
+    fixture.metadata["private_note"] = "Source only"
+    fixture.existing["es"] = SimpleNamespace(id="child")
+    if kind == "row":
+        asyncio.run(row_service.translate_row(
+            "origin", ["es", "fr"], translate_fn=fixture.text,
+            detect_fn=lambda _text: "ca", deepl_api_key="synthetic-key",
+            background_tasks=BackgroundTasks(), dependencies=row_deps,
+        ))
+    else:
+        asyncio.run(page_service.translate_page(BackgroundTasks(), {
+            "page_id": "origin", "target_languages": ["es", "fr"],
+        }, page_deps))
+    for request in (fixture.creates[0], fixture.patches[0][1]):
+        assert request.metadata is not None
+        assert {key: request.metadata.get(str(key)) for key in appearance} == appearance
+        assert "private_note" not in request.metadata
+
+
 def test_row_keeps_open_source_and_duplicate_target_behavior(tmp_path: Path) -> None:
     deps, fixture = row_fixture(tmp_path)
     opaque = fixture.metadata[19]

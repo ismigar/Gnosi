@@ -16,6 +16,7 @@ import os
 import stat
 import sys
 import threading
+from contextvars import ContextVar
 from pathlib import Path
 from typing import BinaryIO
 
@@ -136,10 +137,13 @@ async def _run(path: Path, timeout: float, target: BinaryIO | None = None) -> by
             _active_materializations.discard(process)
 
 
-def _skill_snapshot(path: Path, target: BinaryIO) -> bool:
-    if (sys.platform != "darwin" or not path.is_absolute()
-            or path.name not in {"skill.yaml", "SKILL.md"}
-            or path.parts[-5:-2] != (".gnosi", "agent", "skills")):
+# Reuse only the helper process. Every read gets its own coordinated grant and descriptor.
+batch_snapshots = ContextVar("batch_snapshots", default=False)
+
+
+def _worker_snapshot(path: Path, target: BinaryIO) -> bool:
+    skill = path.name in {"skill.yaml", "SKILL.md"} and path.parts[-5:-2] == (".gnosi", "agent", "skills")
+    if sys.platform != "darwin" or not path.is_absolute() or not (skill or batch_snapshots.get()):
         return False
     # An alternate helper can implement its own per-path decision in its CLI.
     configured = os.environ.get("GNOSI_FILE_ACCESS_HELPER")
@@ -152,7 +156,7 @@ def _skill_snapshot(path: Path, target: BinaryIO) -> bool:
 
 
 async def _snapshot_fields(path: Path, target: BinaryIO, timeout: float) -> object:
-    if not _skill_snapshot(path, target):
+    if not _worker_snapshot(path, target):
         return json.loads(await _run(path, timeout, target))
     if _shutdown_requested.is_set():
         raise MetadataUnavailable(path=path)

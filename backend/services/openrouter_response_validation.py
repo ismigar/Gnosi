@@ -36,16 +36,29 @@ def _refused(value: Any) -> bool:
     return any(_refused(item) for item in value.values())
 
 
-def _permanent(value: Any) -> bool:
+def _permanent(value: Any, *, allow_billing: bool = False) -> bool:
     if isinstance(value, list):
-        return any(_permanent(item) for item in value)
+        return any(_permanent(item, allow_billing=allow_billing) for item in value)
     if not isinstance(value, dict):
         return False
-    codes = {"400", "401", "402", "403", "404", "422", "insufficient_quota", "quota_exceeded",
-             "billing_hard_limit_reached", "billing_not_active", "credit_balance_too_low"}
+    codes = {"400", "401", "403", "404", "422"}
+    if not allow_billing:
+        codes.update({"402", "insufficient_quota", "quota_exceeded", "billing_hard_limit_reached",
+                      "billing_not_active", "credit_balance_too_low"})
     if any(str(value.get(key) or "").lower() in codes for key in ("code", "type", "provider_error_code")):
         return True
-    return any(_permanent(item) for item in value.values())
+    return any(_permanent(item, allow_billing=allow_billing) for item in value.values())
+
+
+def _provider_denial(value: Any) -> bool:
+    """Detect access and policy refusals independently from billing limits."""
+    words = str(value or "").lower()
+    return _permanent(value, allow_billing=True) or _refused(value) or any(
+        marker in words for marker in (
+            "content_filter", "content filter", "refusal", "safety", "moderation",
+            "policy", "authentication", "permission denied", "access denied", "invalid api", "unauthorized", "forbidden",
+        )
+    )
 
 
 def terminal_error(value: Any) -> bool:
@@ -76,6 +89,38 @@ def has_usage(value: Any) -> bool:
         return any(has_usage(item) for item in value)
     if isinstance(value, dict):
         return bool(value.get("usage")) or any(has_usage(item) for item in value.values())
+    return False
+
+
+def _blocks_fallback(value: Any, depth: int = 0) -> bool:
+    if depth > 4 or _provider_denial(value) or has_usage(value):
+        return True
+    # OpenRouter can carry an upstream provider's original error as JSON
+    # text. Inspect it like an ordinary structured error, even if the outer
+    # gateway status indicates a temporary failure.
+    error = value.get("error", value) if isinstance(value, dict) else None
+    metadata = error.get("metadata") if isinstance(error, dict) else None
+    raw = metadata.get("raw") if isinstance(metadata, dict) else None
+    if isinstance(raw, str):
+        try:
+            return _blocks_fallback(json.loads(raw), depth + 1)
+        except ValueError:
+            pass
+    return False
+
+
+def provider_fallback_blocked(error: BaseException) -> bool:
+    """Never replay refusals or accounted generations on a second provider."""
+    if _provider_denial(str(error)) or _blocks_fallback(getattr(error, "body", None)):
+        return True
+    # The SDK often exposes only the nested error and drops sibling usage.
+    # Inspect the original response only if it was already buffered.
+    response = getattr(error, "response", None)
+    if response is not None and getattr(response, "is_stream_consumed", False):
+        try:
+            return _blocks_fallback(response.json())
+        except (ValueError, RuntimeError):
+            pass
     return False
 
 
