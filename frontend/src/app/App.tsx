@@ -61,6 +61,7 @@ function Toaster({ floating = false }: { floating?: boolean }) {
   />;
 }
 
+const MailReaderWindow = lazy(() => import('../features/mail').then(mail => mail.loadMailReaderWindow()));
 const NewsReaderWindow = lazy(() => import('../features/reader').then(reader => reader.loadNewsReaderWindow()));
 
 interface ModuleContextOverride {
@@ -214,12 +215,14 @@ function ApplicationShell() {
   // disabled in the new one.
   if (!pluginState.loaded) return <PluginLoadingState state={pluginState} fullPage />;
 
-  const reader = /^#news-reader=([a-f0-9-]{36})$/.exec(location.hash);
-  if (reader?.[1]) {
+  const reader = /^#(news|mail)-reader=([a-f0-9-]{36})$/.exec(location.hash);
+  if (reader?.[2]) {
+    const mail = reader[1] === 'mail';
+    const ReaderWindow = mail ? MailReaderWindow : NewsReaderWindow;
     return (
-      <PluginRoute pluginId="feeds-reader">
+      <PluginRoute pluginId={mail ? 'mail' : 'feeds-reader'}>
         <Suspense fallback={<PageLoadingState viewport>{t('common.loading')}</PageLoadingState>}>
-          <NewsReaderWindow token={reader[1]} />
+          <ReaderWindow token={reader[2]} />
         </Suspense>
         <Toaster />
       </PluginRoute>

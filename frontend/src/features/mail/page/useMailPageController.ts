@@ -1,3 +1,4 @@
+import { focusMailList, subscribeReaderKeys } from '../readerKeyboard';
 import { observeMailRemovals, type MailRemoval } from '../mailChanges';
 import { currentRequestContext } from '../../../shared/api/request-context';
 import { useRequestContext } from '../../../shared/hooks/useRequestContext';
@@ -327,11 +328,20 @@ export function useMailPageController(): MailPageController {
     }
   }), [executeUndo]);
 
-  useEffect(() => subscribeWindowEvent('keydown', (event) => {
-    // A popup can consume Escape during capture. Only a fresh press closes the reader.
-    if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.isComposing) return;
-    if (!isComposing && selectedMail) setSelectedMail(null);
-  }), [isComposing, selectedMail, setSelectedMail]);
+  const restoreListFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!restoreListFocus.current || selectedMail) return;
+    restoreListFocus.current = false;
+    focusMailList();
+  }, [selectedMail]);
+
+  useEffect(() => {
+    if (isComposing || !selectedMail) return;
+    return subscribeReaderKeys(() => {
+      restoreListFocus.current = true;
+      setSelectedMail(null);
+    });
+  }, [isComposing, selectedMail, setSelectedMail]);
 
   const handleMailRead = useCallback((mail: MailIdentityMessage) => {
     setReadMail(mail);

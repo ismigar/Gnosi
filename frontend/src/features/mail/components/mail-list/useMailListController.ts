@@ -178,6 +178,7 @@ export function useMailListController(props: MailListProps) {
       || actions.moveMenu !== null || actions.batchMoveMenu !== null || actions.confirmConfig.isOpen,
     listRef,
     messages: navigationMessages,
+    onOpenMail: props.onOpenMail,
     onSelectMail: props.onSelectMail,
     onAction: (action, message) => {
       void actions.handleInlineAction({ stopPropagation: () => undefined }, action, message);

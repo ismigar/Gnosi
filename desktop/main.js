@@ -463,7 +463,7 @@ function createWindow(readerFragment = null) {
   window.webContents.setWindowOpenHandler(({ url }) => {
     // Never hand the supplied URL to a privileged child. Only the opaque
     // rendezvous ID can select the reader in another ordinary Gnosi window.
-    const reader = /^app:\/\/gnosi\/index\.html#(news-reader=[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/.exec(url);
+    const reader = /^app:\/\/gnosi\/index\.html#((?:news|mail)-reader=[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/.exec(url);
     if (!isDev && reader && canUseMainWindows() && isTrustedRendererUrl(window.webContents.getURL(), false)) {
       createWindow(reader[1]);
     } else if (url.startsWith('http:') || url.startsWith('https:')) {

@@ -7,6 +7,7 @@ import { Inbox, PanelLeft } from 'lucide-react';
 
 import { AppHeader } from '../../../shared/ui/layout/AppHeader';
 import { useCloseActiveSurface } from '../../../shared/platform/close-active-surface';
+import { openMailReaderWindow } from './mailWindowChannel';
 import MailList from '../components/MailList';
 import MailSidebar from '../components/MailSidebar';
 import { MailViewerEmpty } from '../components/MailViewerEmpty';
@@ -20,7 +21,15 @@ import type {
 } from './mailPageModel';
 
 const MailComposer = lazy(() => import('../components/MailComposer'));
-const loadReader = () => import('../components/MailViewer');
+const importReader = () => import('../components/MailViewer');
+let pendingReader: ReturnType<typeof importReader> | undefined;
+function loadReader() {
+  pendingReader ??= importReader().catch((error: unknown) => {
+    pendingReader = undefined;
+    throw error;
+  });
+  return pendingReader;
+}
 const MailViewer = lazy(loadReader);
 
 interface MailSidebarBoundaryProps {
@@ -179,6 +188,13 @@ export function MailPageView({ controller }: MailPageViewProps) {
               activeView={controller.activeView}
               activeTagId={controller.activeTagId}
               onSelectMail={controller.handleMailSelected}
+              onOpenMail={(mail, listHidden) => {
+                if (listHidden) controller.setSelectedMail(null);
+                openMailReaderWindow(mail, controller.activeFolder, () => {
+                  controller.handleMailRead(mail);
+                  controller.refreshCounts();
+                });
+              }}
               selectedMailIdentity={selectedIdentity}
               isComposing={controller.isComposing}
               searchQuery={controller.searchQuery}
@@ -197,7 +213,7 @@ export function MailPageView({ controller }: MailPageViewProps) {
             />
           </div>
 
-          <div className={`mail-workspace__detail ${hasDetail ? 'mail-workspace__detail--active' : ''}`}>
+          <div tabIndex={-1} className={`mail-workspace__detail ${hasDetail ? 'mail-workspace__detail--active' : ''}`}>
             <Suspense fallback={
               <div className="flex flex-1 flex-col items-center justify-center gap-3">
                 <p role="status"><LoadingIndicator announce={false}>{t('mail.loading')}</LoadingIndicator></p>

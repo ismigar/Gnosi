@@ -60,7 +60,9 @@ export function MailMessageRow({
         messagePreview.close();
         controller.onSelectMail(message);
       }}
-      onMouseEnter={(event) => {
+      // A pane closing under a stationary pointer also fires mouseenter.
+      // Only real movement should request a preview and take keyboard focus.
+      onMouseMove={(event) => {
         messagePreview.openHover(message, event.currentTarget.getBoundingClientRect());
       }}
       onMouseLeave={messagePreview.scheduleClose}

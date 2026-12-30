@@ -85,6 +85,7 @@ export type PageMembershipEventDetail =
   | { readonly action: 'reset' };
 
 export interface AppEventMap {
+  readonly 'gnosi-mail-reader-keydown': KeyboardEvent;
   readonly 'resource-annotations-updated': null;
   readonly 'gnosi:open-assistant': { readonly sessionId?: string };
   readonly 'gnosi:assistant-closed': null;

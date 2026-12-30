@@ -31,6 +31,7 @@ export function useMailMessagePreview(accountEmail?: string | null) {
   }, [clearTimers, close]);
 
   const openHover = (message: MailListMessage, rect: DOMRect): void => {
+    if (openTimer.current !== null) return;
     clearTimers();
     openTimer.current = setTimeout(() => { setActive({ message, rect }); }, 350);
   };

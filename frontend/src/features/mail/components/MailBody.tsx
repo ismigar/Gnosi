@@ -6,7 +6,8 @@ import {
   subscribeElementEvent,
   subscribeWindowEvent,
 } from '../../../shared/platform/browser-events';
-import { subscribeAppSignal } from '../../../shared/platform/app-events';
+import { readerScrollKeys } from '../readerKeyboard';
+import { emitAppEvent, subscribeAppSignal } from '../../../shared/platform/app-events';
 import {
   fetchRemoteMailImage,
   RemoteMailImageFetchError,
@@ -282,6 +283,15 @@ export function MailBody({
           for (const event of ['load', 'error', 'toggle'] as const) {
             recoveryCleanups.push(subscribeElementEvent(observedBody, event, measure, true));
           }
+          recoveryCleanups.push(subscribeElementEvent(document.documentElement, 'keydown', event => {
+            if (!iframe.closest('[data-role="mail-viewer-scroll"]')) return;
+            if (event.defaultPrevented || ![...readerScrollKeys, 'Enter', 'Escape'].includes(event.key)) return;
+            if (event.key !== 'Escape' && document.activeElement !== document.body
+              && document.activeElement !== document.documentElement) return;
+            if (document.getSelection()?.isCollapsed === false && !readerScrollKeys.includes(event.key)
+              && event.key !== 'Escape') return;
+            emitAppEvent('gnosi-mail-reader-keydown', event);
+          }));
         }
         for (const anchor of document.querySelectorAll('a')) {
           anchor.target = '_blank';
