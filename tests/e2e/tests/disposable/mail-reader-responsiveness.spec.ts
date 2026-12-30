@@ -14,6 +14,10 @@ async function expectNewsletterLayout(message: FrameLocator) {
   await expect(logo).toHaveCSS('width', '160px');
   await expect(banner).toHaveCSS('width', '280px');
   await expect(message.getByAltText('Small badge')).toHaveCSS('width', '80px');
+  await expect(message.locator('.wide-table')).toHaveCSS('width', '280px');
+  await expect(message.getByAltText('Percentage')).toHaveCSS('width', '280px');
+  await expect(message.getByAltText('Calculated')).toHaveCSS('width', '280px');
+  await expect(message.getByAltText('Variable')).toHaveCSS('width', '280px');
   await expect(message.locator('blockquote')).toHaveCSS('border-left-width', '0px');
   await expect(message.locator('blockquote')).toHaveCSS('line-height', 'normal');
   const bounds = await Promise.all([logo, banner].map(image => image.boundingBox()));
@@ -118,14 +122,19 @@ test('reader reuses a Gmail body, preserves its scope, retries failures and canc
           '<style>.copy { color: #111 !important } .intro { background: white !important }</style>',
           '<p class="copy">Synthetic Gmail body stays available</p>',
           '<p class="intro"><strong style="color:black!important">Details</strong></p>',
-          '<style>.fluid { width:100% !important } @media screen { .wide { max-width:640px } }</style>',
+          '<style>.fluid { width:100% !important } @media screen { .wide { max-width:640px } }',
+          '.variable { max-width:var(--limit) } .wide-table { max-width:none }</style>',
           '<div style="width:280px">',
           '<table align="center" cellpadding="0" style="width:100%;max-width:160px"><tr>',
           '<td style="background:linear-gradient(white,#eee)!important">',
           '<img class="fluid" alt="Synthetic logo" src="cid:logo">',
           '<blockquote>Newsletter</blockquote></td></tr></table>',
           '<img width="640" class="wide" alt="Wide banner" src="cid:logo">',
-          '<img class="fluid" style="max-width:80px" alt="Small badge" src="cid:logo"></div>',
+          '<img class="fluid" style="max-width:80px !important" alt="Small badge" src="cid:logo">',
+          '<table width="640" class="wide-table"><tr><th>Title</th></tr></table>',
+          '<img width="640" alt="Percentage" src="cid:logo" style="max-width:120%">',
+          '<img width="640" alt="Calculated" src="cid:logo" style="max-width:calc(640px - 8px)">',
+          '<img width="640" alt="Variable" src="cid:logo" class="variable" style="--limit:640px"></div>',
           '<a href="https://example.test/visit" style="background:white">Visit</a>',
         ].join(''),
         attachments: [{ attachment_id: 'part', filename: 'synthetic.txt', content_type: 'text/plain', size: 12 }],

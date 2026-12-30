@@ -23,11 +23,15 @@ import { installRemoteMailImageRecovery } from './mailRemoteImageRecovery';
 // Keep the sender's layout responsive as the pane resizes, including rules
 // inside media queries. Never measure a fixed width into the document.
 function fitMailLayout(doc: Document): void {
-  const fit = (style: CSSStyleDeclaration): void => {
-    // Constrain fixed maxima to their container without enlarging small logos.
+  const fit = (style: CSSStyleDeclaration, element?: Element): void => {
+    // Mirror the sender's cascade, including !important and media queries.
+    // Only the image/table rule below consumes the resulting width.
     const maximum = style.maxWidth;
-    if (/^\d+(?:\.\d+)?[a-z]+$/i.test(maximum)) {
-      style.setProperty('max-width', `min(100%, ${maximum})`, style.getPropertyPriority('max-width'));
+    if (maximum && (!element || element.matches('img, table'))) {
+      const priority = style.getPropertyPriority('max-width');
+      style.setProperty('--gnosi-mail-max-width', maximum, priority);
+      // An inline !important would otherwise outrank the reader's layer.
+      if (element && priority) style.setProperty('max-width', maximum);
     }
     // A section cannot size itself from the very frame it is expanding.
     for (const name of ['height', 'min-height', 'block-size', 'min-block-size']) {
@@ -40,9 +44,10 @@ function fitMailLayout(doc: Document): void {
       if ('cssRules' in rule) walk((rule as CSSGroupingRule).cssRules);
     }
   };
-  for (const node of doc.querySelectorAll<HTMLElement>('[style]')) fit(node.style);
+  for (const node of doc.querySelectorAll<HTMLElement>('[style]')) fit(node.style, node);
+  const theme = doc.head.querySelector('style[data-gnosi-mail-theme]');
   for (const sheet of Array.from(doc.styleSheets)) {
-    if (!sheet.href) walk(sheet.cssRules);
+    if (!sheet.href && sheet.ownerNode !== theme) walk(sheet.cssRules);
   }
 }
 
@@ -53,7 +58,16 @@ body { display: flow-root; overflow-wrap: anywhere; height: auto !important; min
 /* Use the reader leading for simple messages. Layout tables often set
    their own font sizes and rely on the font's natural line height. */
 :where(body:not(:has(table))) { line-height: 1.6; }
-:where(img, table) { max-width: 100%; }
+/* Let CSS resolve calc(), variables and percentages. Non-length values like
+   none fall back to the pane width. A table's cap must not reach its images. */
+@property --gnosi-mail-max-width {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
+@layer {
+  img, table { max-width: min(100%, var(--gnosi-mail-max-width, 100%)) !important; }
+}
 :where(img) { height: auto !important; display: inline-block; }
 :where(table) { border-collapse: collapse; }
 body > :first-child { margin-top: 0; }
