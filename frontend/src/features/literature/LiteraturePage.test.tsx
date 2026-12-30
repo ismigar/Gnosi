@@ -1,6 +1,5 @@
 import { MemoryRouter } from 'react-router-dom';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { GnosiApiError } from '../../shared/api/errors';
@@ -32,6 +31,7 @@ import {
     click,
     configurationFixture,
     createdReview,
+    createTestMount,
     emptyImport,
     FakeEventStream,
     labelContaining,
@@ -129,31 +129,24 @@ const reactTestGlobal = globalThis as typeof globalThis & {
     IS_REACT_ACT_ENVIRONMENT?: boolean;
 };
 
-let container: HTMLDivElement | null = null;
-let root: Root | null = null;
+const mount = createTestMount();
+const { requiredContainer } = mount;
 
 beforeAll(() => {
     reactTestGlobal.IS_REACT_ACT_ENVIRONMENT = true;
 });
 
 afterEach(async () => {
-    if (root) {
-        const mountedRoot = root;
-        await act(async () => {
-            mountedRoot.unmount();
-            await Promise.resolve();
-        });
-    }
-    container?.remove();
-    root = null;
-    container = null;
+    await mount.unmount();
     vi.clearAllMocks();
 });
 
-
-function requiredContainer(): HTMLDivElement {
-    if (!container) throw new Error('Literature page container is missing.');
-    return container;
+async function mountPage(): Promise<void> {
+    await mount.render(
+        <TestApiProvider>
+            <MemoryRouter><LiteraturePage /></MemoryRouter>
+        </TestApiProvider>,
+    );
 }
 
 async function renderPage(): Promise<void> {
@@ -166,22 +159,7 @@ async function renderPage(): Promise<void> {
     mockedCreateLiteratureReview.mockResolvedValue(createdReview);
     mockedImportLiteratureWorks.mockResolvedValue(emptyImport);
 
-    const mountedContainer = document.createElement('div');
-    document.body.appendChild(mountedContainer);
-    const mountedRoot = createRoot(mountedContainer);
-    container = mountedContainer;
-    root = mountedRoot;
-    await act(async () => {
-        mountedRoot.render(
-            <TestApiProvider>
-                <MemoryRouter><LiteraturePage /></MemoryRouter>
-            </TestApiProvider>,
-        );
-        await Promise.resolve();
-    });
-    await act(async () => {
-        await Promise.resolve();
-    });
+    await mountPage();
 }
 
 describe('LiteraturePage', () => {
@@ -483,23 +461,8 @@ describe('LiteraturePage', () => {
         mockedFetchLiteratureSearches.mockResolvedValue([]);
         mockedFetchLiteratureReviews.mockResolvedValue([]);
 
-        const mountedContainer = document.createElement('div');
-        document.body.appendChild(mountedContainer);
-        const mountedRoot = createRoot(mountedContainer);
-        container = mountedContainer;
-        root = mountedRoot;
-        await act(async () => {
-            mountedRoot.render(
-                <TestApiProvider>
-                    <MemoryRouter><LiteraturePage /></MemoryRouter>
-                </TestApiProvider>,
-            );
-            await Promise.resolve();
-        });
-        await act(async () => {
-            await Promise.resolve();
-        });
-
+        await mountPage();
+        const mountedContainer = requiredContainer();
         const summary = mountedContainer.querySelector<HTMLElement>('.literature-source-picker summary');
         if (!summary) throw new Error('Missing source summary');
         await click(summary);
