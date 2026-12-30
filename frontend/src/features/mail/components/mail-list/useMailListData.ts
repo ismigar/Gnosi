@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -27,6 +28,7 @@ import {
 } from './mailListModel';
 import { currentRequestContext } from '../../../../shared/api/request-context';
 import { subscribeAppEvent } from '../../../../shared/platform/app-events';
+import { observeMailRemovals, pendingRemovals } from '../../mailChanges';
 import { mailMessageIdentity } from '../../mailIdentity';
 import type { MailIdentityMessage } from '../../mailIdentity';
 import type { MailAccount, MailListMessage } from './mailListTypes';
@@ -108,7 +110,15 @@ export function useMailListData({
     () => mailListCacheKey(emails, folder, category, search),
     [category, emails, folder, search],
   );
-  const [messages, setMessages] = useState<MailListMessage[]>([]);
+  const [rows, setMessages] = useState<MailListMessage[]>([]);
+  // Keep the authoritative rows intact until the provider confirms the action.
+  // A refresh while pending must neither resurrect the row nor destroy rollback data.
+  const removalScope = JSON.stringify(currentRequestContext());
+  const [pending, setPending] = useState(() => pendingRemovals(removalScope));
+  const messages = useMemo(() => pending.reduce(
+    (current, removal) => filterOutMailThread(current, removal.message), rows,
+  ), [rows, pending]);
+  const loadingRemovals = useRef<MailIdentityMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -147,6 +157,8 @@ export function useMailListData({
     fetchAbortRef.current = abortController;
     const confirmedStars = new Map<string, boolean>();
     loadingStars.current = confirmedStars;
+    const confirmedRemovals: MailIdentityMessage[] = [];
+    loadingRemovals.current = confirmedRemovals;
     setPageTokens({});
     setOffsets({});
     setTotals({});
@@ -218,10 +230,10 @@ export function useMailListData({
       setTotals(newTotals);
       setUnavailableAccounts(new Set(unavailableAccountsRef.current));
 
-      const merged = applyStarChanges(deduplicateMailListMessages(
+      const merged = confirmedRemovals.reduce(filterOutMailThread, applyStarChanges(deduplicateMailListMessages(
         visibleMessages,
         { collapseInternetCopies: account === null },
-      ), confirmedStars);
+      ), confirmedStars));
       messageCacheRef.current[cacheKey] = merged;
       writeMailListCache(cacheKey, merged);
       setMessages(merged);
@@ -265,6 +277,8 @@ export function useMailListData({
     loadMoreAbortRef.current = abortController;
     const confirmedStars = new Map<string, boolean>();
     loadingStars.current = confirmedStars;
+    const confirmedRemovals: MailIdentityMessage[] = [];
+    loadingRemovals.current = confirmedRemovals;
     setLoadingMore(true);
     let pending = requestedEmails.length;
     const unavailable = (email: string): void => {
@@ -299,7 +313,9 @@ export function useMailListData({
         setPageTokens(current => ({ ...current, [email]: result.next_page_token }));
         setOffsets(current => ({ ...current, [email]: offset + result.messages.length }));
         setTotals(current => ({ ...current, [email]: result.total }));
-        const incoming = applyStarChanges(result.messages, confirmedStars);
+        const incoming = confirmedRemovals.reduce(
+          filterOutMailThread, applyStarChanges(result.messages, confirmedStars),
+        );
         setMessages(current => {
           const retained = initialRetry ? current.filter(message => (
             (message.account || message.account_email)?.trim().toLocaleLowerCase()
@@ -415,12 +431,18 @@ export function useMailListData({
     });
   }, [listRefreshToken]);
 
-  const purgeMessageFromCaches = useCallback((message: MailListMessage): void => {
-    Object.entries(messageCacheRef.current).forEach(([key, cached]) => {
-      messageCacheRef.current[key] = filterOutMailThread(cached, message);
-    });
-    purgeMailListCacheMessages([message]);
-  }, []);
+  useLayoutEffect(() => observeMailRemovals((removal, status) => {
+    if (removal.scope !== removalScope) return;
+    if (status === 'confirmed') {
+      const target = removal.message;
+      loadingRemovals.current.push(target);
+      for (const [key, cached] of Object.entries(messageCacheRef.current)) {
+        messageCacheRef.current[key] = filterOutMailThread(cached, target);
+      }
+      setMessages(current => filterOutMailThread(current, target));
+    }
+    setPending(pendingRemovals(removalScope));
+  }), [removalScope]);
 
   const purgeMessagesFromCaches = useCallback((targets: readonly MailListMessage[]): void => {
     const selected = new Set(targets.map((message) => mailMessageIdentity(message)));
@@ -447,7 +469,6 @@ export function useMailListData({
     loading,
     loadingMore,
     messages,
-    purgeMessageFromCaches,
     purgeMessagesFromCaches,
     retryUnavailable,
     search,

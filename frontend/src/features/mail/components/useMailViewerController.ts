@@ -1,3 +1,4 @@
+import { removeMail } from '../mailChanges';
 import { addDays, addHours, nextMonday } from 'date-fns';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -54,6 +55,7 @@ function mailAddressValues(
 
 export function useMailViewerController({
   account = null,
+  activeFolder,
   listStarred,
   mail: selectedMail = null,
   onActionDone,
@@ -78,6 +80,7 @@ export function useMailViewerController({
   const mailTags = useMailTags();
   const data = useMailViewerData({
     account,
+    activeFolder,
     mailTags,
     onMailRead,
     selectedMail,
@@ -113,7 +116,7 @@ export function useMailViewerController({
     trapFocus: true,
   });
 
-  const effectiveEmail = account?.email || mailData?.account || '';
+  const effectiveEmail = account?.email || mailData?.account || mailData?.account_email || '';
   const spam = isSpamMail(mailData);
   const formLinks = useMemo(
     () => detectMailFormLinks(mailData?.body_html, mailData?.body_text),
@@ -297,8 +300,10 @@ export function useMailViewerController({
 
   const archive = (): void => {
     if (!mailData || !effectiveEmail) return;
-    void archiveMailMessage(mailData.id, effectiveEmail, mailData.imap_folder || undefined)
-      .then(() => { onActionDone?.(mailData.id, 'archive', effectiveEmail, { imap_uid: mailData.imap_uid, imap_folder: mailData.imap_folder }, mailData); })
+    void removeMail(effectiveEmail, mailData, 'archive', activeFolder, () => (
+      archiveMailMessage(mailData.id, effectiveEmail, mailData.imap_folder || undefined)
+    ))
+      .then(confirmed => { if (confirmed) onActionDone?.(mailData.id, 'archive', effectiveEmail, { imap_uid: mailData.imap_uid, imap_folder: mailData.imap_folder }, mailData); })
       .catch((error: unknown) => {
         logError('mail-viewer.archive', error);
         toast.error(t('mail.archive_error'));
@@ -317,8 +322,10 @@ export function useMailViewerController({
       return;
     }
     if (!effectiveEmail) return;
-    void trashMailMessage(mailData.id, effectiveEmail, mailData.imap_folder || undefined)
-      .then(() => { onActionDone?.(mailData.id, 'trash', effectiveEmail, { imap_uid: mailData.imap_uid, imap_folder: mailData.imap_folder }, mailData); })
+    void removeMail(effectiveEmail, mailData, 'trash', activeFolder, () => (
+      trashMailMessage(mailData.id, effectiveEmail, mailData.imap_folder || undefined)
+    ))
+      .then(confirmed => { if (confirmed) onActionDone?.(mailData.id, 'trash', effectiveEmail, { imap_uid: mailData.imap_uid, imap_folder: mailData.imap_folder }, mailData); })
       .catch((error: unknown) => {
         logError('mail-viewer.trash', error);
         toast.error(t('mail.delete_error'));

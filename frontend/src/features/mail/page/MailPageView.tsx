@@ -207,6 +207,7 @@ export function MailPageView({ controller }: MailPageViewProps) {
                 />
               ) : controller.selectedMail ? (
               <MailViewer
+                  activeFolder={controller.activeFolder}
                   account={controller.selectedAccount}
                   mail={controller.selectedMail}
                   listStarred={selectedRow?.is_starred}

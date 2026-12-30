@@ -218,6 +218,30 @@ describe('MailList message actions', () => {
     expect(mocks.error).toHaveBeenCalled();
   });
 
+  it('keeps a removed row out of a refresh started before confirmation', async () => {
+    let finish!: () => void;
+    let publish!: () => void;
+    const onRecordAction = vi.fn();
+    const rows = [message('one'), message('two')];
+    mocks.fetchMessages.mockResolvedValueOnce(response(rows));
+    mocks.trash.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    await harness.render({ onRecordAction });
+    await harness.click(harness.button('Delete'));
+    expect(harness.container.textContent).not.toContain('Subject one');
+    expect(onRecordAction).not.toHaveBeenCalled();
+    expect(mocks.purgeCache).not.toHaveBeenCalled();
+    mocks.fetchMessages.mockImplementationOnce(() => new Promise(resolve => {
+      publish = () => { resolve(response(rows)); };
+    }));
+    await harness.render({ onRecordAction, listRefreshToken: 1 });
+    await act(async () => { finish(); await Promise.resolve(); });
+    await act(async () => { publish(); await Promise.resolve(); });
+    expect(harness.container.textContent).not.toContain('Subject one');
+    expect(harness.container.textContent).toContain('Subject two');
+    expect(onRecordAction).toHaveBeenCalledTimes(1);
+    expect(mocks.writeCache.mock.lastCall?.[1]).toEqual([rows[1]]);
+  });
+
   for (const action of ['archive', 'trash'] as const) {
     it(`inline ${action} preserves an All Mail row's physical folder`, async () => {
       const row = {

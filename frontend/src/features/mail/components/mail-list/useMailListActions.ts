@@ -18,6 +18,7 @@ import {
   moveMailMessage,
   trashMailMessage,
 } from '../../../../shared/api/mail';
+import { changeMailCounts, removeMail } from '../../mailChanges';
 import { saveMailStar } from '../../mailStars';
 import { filterOutMailThread, mailListMessageIdentity } from './mailListModel';
 import type {
@@ -47,9 +48,6 @@ interface UseMailListActionsOptions {
     email: string,
     extra?: MailUndoExtra,
     mail?: MailListMessage,
-  ) => void;
-  readonly purgeMessageFromCaches: (
-    message: MailListMessage,
   ) => void;
   readonly purgeMessagesFromCaches: (messages: readonly MailListMessage[]) => void;
   readonly selectedIds: ReadonlySet<string>;
@@ -113,7 +111,6 @@ export function useMailListActions({
   messages,
   onBatchDone,
   onRecordAction,
-  purgeMessageFromCaches,
   purgeMessagesFromCaches,
   selectedIds,
   setLoading,
@@ -146,7 +143,7 @@ export function useMailListActions({
     message: MailListMessage,
   ): Promise<void> => {
     event.stopPropagation();
-    const email = account?.email || message.account;
+    const email = account?.email || message.account || message.account_email;
     if (!email) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const folders = await getFolders(email);
@@ -159,7 +156,7 @@ export function useMailListActions({
     if (!moveMenu) return;
     const { msg: message } = moveMenu;
     setMoveMenu(null);
-    const email = account?.email || message.account;
+    const email = account?.email || message.account || message.account_email;
     if (!email) return;
     setMessages((current) => filterOutMailThread(current, message));
     try {
@@ -247,7 +244,7 @@ export function useMailListActions({
     message: MailListMessage,
   ): Promise<void> => {
     event.stopPropagation();
-    const email = account?.email || message.account;
+    const email = account?.email || message.account || message.account_email;
     if (!email) return;
     if (action === 'archive' && message.source === 'vault') return;
     if (action === 'star') {
@@ -263,12 +260,15 @@ export function useMailListActions({
       }
     } else if (action === 'archive' || action === 'trash') {
       try {
-        if (action === 'archive') {
-          await archiveMailMessage(message.id, email, message.imap_folder || undefined);
-        } else if (message.source === 'vault') {
+        if (message.source === 'vault') {
           await deleteMailDraft(message.id);
+          setMessages(current => filterOutMailThread(current, message));
+          purgeMessagesFromCaches([message]);
         } else {
-          await trashMailMessage(message.id, email, message.imap_folder || undefined);
+          const mutation = action === 'archive' ? archiveMailMessage : trashMailMessage;
+          if (!await removeMail(email, message, action, folder, () => (
+            mutation(message.id, email, message.imap_folder || undefined)
+          ))) return;
         }
       } catch (error: unknown) {
         toast.error(errorMessage(error) || t('mail.batch_action_error', {
@@ -277,15 +277,13 @@ export function useMailListActions({
         }));
         return;
       }
-      setMessages((current) => filterOutMailThread(current, message));
-      purgeMessageFromCaches(message);
       onRecordAction?.(action, message.id, email, {
         imap_folder: message.imap_folder,
         imap_uid: message.imap_uid,
       }, message);
       if (message.source === 'vault') onBatchDone?.();
     }
-  }, [account, onBatchDone, onRecordAction, purgeMessageFromCaches, setMessages, t]);
+  }, [account, folder, onBatchDone, onRecordAction, purgeMessagesFromCaches, setMessages, t]);
 
   const handleBatchAction = useCallback(async (
     action: MailListAction,
@@ -329,7 +327,9 @@ export function useMailListActions({
             const identities = [mailListMessageIdentity(message)];
             try {
               const mutation = action === 'archive' ? archiveMailMessage : trashMailMessage;
-              await mutation(message.id, group.email, message.imap_folder || undefined);
+              await changeMailCounts(group.email, message, action, () => (
+                mutation(message.id, group.email, message.imap_folder || undefined)
+              ), folder);
               return { identities, ok: true };
             } catch {
               return { identities, ok: false };
@@ -368,7 +368,7 @@ export function useMailListActions({
       }));
     }
     onBatchDone?.();
-  }, [account, messages, onBatchDone, purgeMessagesFromCaches, selectedIds, setMessages, setSelectedIds, t]);
+  }, [account, folder, messages, onBatchDone, purgeMessagesFromCaches, selectedIds, setMessages, setSelectedIds, t]);
 
   const handleBatchActionWithConfirm = useCallback((action: MailListAction): void => {
     if (selectedIds.size === 0) return;

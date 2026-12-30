@@ -1,3 +1,4 @@
+import { queryClient } from '../../../shared/api/query-client';
 import { act, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -15,7 +16,6 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 vi.mock('../../../shared/api/integrations', () => ({ fetchIntegrations: () => Promise.resolve(fixtures.disabledSelection
   ? { mail_accounts: [{ ...fixtures.accounts[0], enabled: false }], default_mail: fixtures.accounts[0].email }
   : { mail_accounts: fixtures.accounts }) }));
-vi.mock('../../../shared/api/query-client', () => ({ queryClient: { query: ({ queryFn }: { queryFn: (options: {signal: AbortSignal}) => unknown }) => queryFn({signal: new AbortController().signal}) } }));
 vi.mock('../../../shared/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }));
 vi.mock('../../../shared/api/mail', () => ({ fetchMailCounts: () => Promise.resolve({ INBOX: { unread: 2, total: 3 } }), moveMailMessage: vi.fn() }));
 vi.mock('../../../shared/ui/layout/AppHeader', () => ({ AppHeader: () => <header /> }));
@@ -34,9 +34,10 @@ function Harness() {
 }
 async function update(operation: () => void) {
   await act(async () => { operation(); await Promise.resolve(); });
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
 }
 const visibilityKey = defineStorageKey('mail.hiddenAccounts', stringStorageCodec);
-afterEach(() => { removeStorage(visibilityKey); fixtures.lists.length = 0; fixtures.disabledSelection = false; });
+afterEach(() => { queryClient.clear(); removeStorage(visibilityKey); fixtures.lists.length = 0; fixtures.disabledSelection = false; });
 
 it('applies persistent visibility to every list scope, counts and detail, including all accounts off', async () => {
   window.matchMedia = vi.fn().mockReturnValue({ matches: false });

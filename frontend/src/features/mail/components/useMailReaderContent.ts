@@ -1,3 +1,4 @@
+import { changeMailCounts, refreshMailCounts } from '../mailChanges';
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type SetStateAction } from 'react';
 
 import { fetchMailMessage, fetchMailThread, markMailRead } from '../../../shared/api/mail';
@@ -16,6 +17,7 @@ import type { MailViewerAccount, MailViewerMessage } from './mailViewerTypes';
 
 
 interface ReaderInput {
+  readonly activeFolder?: string | null;
   readonly account: MailViewerAccount | null;
   readonly onMailRead?: (mail: MailViewerMessage) => void;
   readonly selectedMail: MailViewerMessage | null;
@@ -52,7 +54,7 @@ function cachedContentFor(cache: ReturnType<typeof createMailContentCache>, key:
 }
 
 
-export function useMailReaderContent({ account, onMailRead, selectedMail }: ReaderInput) {
+export function useMailReaderContent({ account, activeFolder, onMailRead, selectedMail }: ReaderInput) {
   const requestContext = useRequestContext();
   const requestScope = JSON.stringify(requestContext);
   const [selected, setSelected] = useState<SelectedContent | null>(null);
@@ -87,13 +89,15 @@ export function useMailReaderContent({ account, onMailRead, selectedMail }: Read
     : localThreadMessages.length > 0 ? localThreadMessages : selectedMail ? [selectedMail] : [];
   // Effect Events read current headers/callbacks without turning a read-flag update
   // or parent callback replacement into a new network request.
-  const selectionSnapshot = useEffectEvent(() => ({ selectedMail, fallbackEmail: account?.email }));
-  const reportRead = useEffectEvent((message: MailViewerMessage) => { onMailRead?.(message); });
+  const selectionSnapshot = useEffectEvent(() => ({ selectedMail, fallbackEmail: account?.email, folder: activeFolder }));
+  const reportRead = useEffectEvent((message: MailViewerMessage, origin: string) => {
+    if (origin === requestScope) onMailRead?.(message);
+  });
 
   useEffect(() => { cache.current.clear(); }, [requestScope]);
 
   useEffect(() => {
-    const { selectedMail: message, fallbackEmail } = selectionSnapshot();
+    const { selectedMail: message, fallbackEmail, folder } = selectionSnapshot();
     if (!message?.id || !selectionKey || !selectionScope) return undefined;
     const abort = new AbortController();
     const email = message.account || message.account_email || fallbackEmail || '';
@@ -111,9 +115,18 @@ export function useMailReaderContent({ account, onMailRead, selectedMail }: Read
       if (contentIdentity && !cached) cache.current.set(contentIdentity, data);
       setSelected({ key: selectionKey, scope: selectionScope, version: selectionVersion, data, status: 'ready' });
       if (!data.is_read && email) {
-        void markMailRead(message.id, email, data.imap_folder || message.imap_folder || undefined)
-          .then(() => { if (!abort.signal.aborted) reportRead(message); })
-          .catch((error: unknown) => { logError('mail-viewer.mark-read', error); });
+        void changeMailCounts(email, data, 'read', () => (
+          markMailRead(message.id, email, data.imap_folder || message.imap_folder || undefined)
+        ), folder, requestContext).then(() => {
+          if (!abort.signal.aborted) {
+            setSelected(current => current?.key === selectionKey && current.data
+              ? { ...current, data: { ...current.data, is_read: true } } : current);
+          }
+          reportRead(message, requestScope);
+        }).catch((error: unknown) => { logError('mail-viewer.mark-read', error); });
+      } else if (data.is_read && message.is_read === false) {
+        void refreshMailCounts(requestContext, email);
+        reportRead(message, requestScope);
       }
     };
     if (cached) {
@@ -132,7 +145,7 @@ export function useMailReaderContent({ account, onMailRead, selectedMail }: Read
       });
     }
     return () => { abort.abort(); };
-  }, [selectionKey, selectionScope, selectionVersion, selectedAttempt]);
+  }, [requestContext, requestScope, selectionKey, selectionScope, selectionVersion, selectedAttempt]);
 
   const threadSnapshot = useEffectEvent(() => ({ threadId, threadEmail }));
   useEffect(() => {

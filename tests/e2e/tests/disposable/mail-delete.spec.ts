@@ -1,0 +1,88 @@
+import { expect, test } from '@playwright/test';
+import { integrationsDocumentRoute, mailApiPath } from '../../support/api-routes.ts';
+import { installDisposableNetwork, seedDisposableBrowser } from '../../support/disposable-web.ts';
+
+for (const trigger of ['row', 'reader', 'reader after navigation', 'keyboard'] as const) {
+  test('mail deletion from ' + trigger + ' updates before the provider responds', async ({ context, page }, testInfo) => {
+    const audit = await installDisposableNetwork(context);
+    await seedDisposableBrowser(context);
+    await context.addInitScript(() => { localStorage.setItem('i18nextLng', 'en'); });
+    const account = 'mail@example.test';
+    const rows = ['First letter', 'Another letter', 'Last letter'].map((subject, index) => ({
+      account, subject, id: 'imap_' + (index + 1), thread_id: 'imap_' + (index + 1),
+      imap_uid: String(index + 1), imap_folder: 'INBOX', source: 'imap', type: 'Received',
+      sender: 'Ada <ada@example.test>', recipient: account, date: '2026-10-17T08:00:00Z',
+      timestamp: 1_792_224_000 - index, is_read: index !== 0 || trigger !== 'row',
+      is_starred: false, has_attachments: false, snippet: 'Summary',
+    }));
+    let finish!: () => void;
+    const pending = new Promise<void>(resolve => { finish = resolve; });
+    const requests: string[] = [];
+    let completed = false;
+    await page.route(integrationsDocumentRoute, route => route.fulfill({ json: {
+      mail_accounts: [{ email: account, provider: 'imap', enabled: true }], default_mail: account,
+    } }));
+    await page.route(url => mailApiPath(url) !== null, async route => {
+      const url = new URL(route.request().url());
+      const path = mailApiPath(url)!;
+      const reply = (json: unknown) => route.fulfill({ json });
+      if (path === '/api/mail/messages') return reply({ messages: rows, total: rows.length });
+      if (path === '/api/mail/counts') return reply({ INBOX: { total: 10, unread: 2 }, all: { total: 20, unread: 11 } });
+      if (path.endsWith('/trash')) {
+        requests.push(path);
+        await pending;
+        completed = true;
+        if (trigger !== 'keyboard') return route.fulfill({ status: 403, json: { detail: 'Refused' } });
+        rows.shift();
+        return reply({ status: 'success' });
+      }
+      const row = rows.find(item => path.endsWith('/' + item.id));
+      if (row) return reply({ ...row, body_text: 'Message ' + row.subject, attachments: [] });
+      if (path.endsWith('/events')) return route.fulfill({ contentType: 'text/event-stream', body: 'event: ready\ndata: {}\n\n' });
+      if (path.endsWith('/tags') || path.endsWith('/views')) return reply([]);
+      return reply({});
+    });
+    await page.goto('/@synthetic/mail', { waitUntil: 'domcontentloaded' });
+    const list = page.locator('[data-role="mail-list-scroll"]');
+    const first = list.getByText('First letter', { exact: true });
+    const detail = page.locator('.mail-workspace__detail');
+    const folder = (name: string) => page.locator('.mail-workspace__mailboxes button').filter({ hasText: name }).last();
+    await expect(first).toBeVisible({ timeout: 20_000 });
+    const close = page.getByRole('button', { name: 'Close release notes' });
+    if (await close.count()) await close.click();
+    await expect(folder('Inbox')).toContainText('2');
+    try {
+      if (trigger === 'row') {
+        await first.hover();
+        await list.locator('[data-mail-index="0"]').getByRole('button', { name: 'Delete', exact: true }).click();
+      } else {
+        await first.click();
+        await expect(detail).toContainText('First letter');
+        if (trigger !== 'keyboard') await detail.getByRole('button', { name: 'Delete', exact: true }).click();
+        else await page.keyboard.press('Backspace');
+      }
+      await expect.poll(() => requests).toEqual(['/api/mail/messages/imap_1/trash']);
+      await expect(first).toHaveCount(0);
+      if (trigger !== 'row') await expect(detail).toContainText('Another letter');
+      await expect(folder('Inbox')).toContainText(trigger === 'row' ? '1' : '2');
+      await expect(folder('All mail')).toContainText(trigger === 'row' ? '10' : '11');
+      expect(completed).toBe(false);
+      await page.screenshot({ path: testInfo.outputPath('pending.png') });
+      if (trigger === 'reader after navigation') await list.getByText('Last letter', { exact: true }).click();
+    } finally { finish(); }
+    await expect.poll(() => completed).toBe(true);
+    if (trigger === 'keyboard') {
+      await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
+      await expect(first).toHaveCount(0);
+    } else {
+      await expect(first).toBeVisible();
+      await expect(folder('Inbox')).toContainText('2');
+      await expect(folder('All mail')).toContainText('11');
+      await expect(page.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
+      if (trigger === 'reader') await expect(detail).toContainText('First letter');
+      if (trigger === 'reader after navigation') await expect(detail).toContainText('Last letter');
+    }
+    expect(requests).toHaveLength(1);
+    expect(audit.externalRequests).toEqual([]);
+  });
+}

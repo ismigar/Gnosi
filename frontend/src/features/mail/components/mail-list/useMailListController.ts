@@ -73,7 +73,6 @@ export function useMailListController(props: MailListProps) {
     messages: data.messages,
     onBatchDone: props.onBatchDone,
     onRecordAction: props.onRecordAction,
-    purgeMessageFromCaches: data.purgeMessageFromCaches,
     purgeMessagesFromCaches: data.purgeMessagesFromCaches,
     selectedIds,
     setLoading: data.setLoading,

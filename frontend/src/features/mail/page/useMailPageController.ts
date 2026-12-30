@@ -1,5 +1,8 @@
+import { observeMailRemovals, type MailRemoval } from '../mailChanges';
+import { currentRequestContext } from '../../../shared/api/request-context';
+import { useRequestContext } from '../../../shared/hooks/useRequestContext';
 import { useVisitState } from '../../../shared/routing/visits';
-import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { defineStorageKey, jsonStorageCodec, readStorage, writeStorage } from '../../../shared/platform/browser-storage';
@@ -129,7 +132,9 @@ export function useMailPageController(): MailPageController {
   const isCompact = useMediaQuery('(max-width: 768px)');
   const [messageKey, setMessageKey] = useVisitState<string | null>('mail.selection', null);
   const [openedMail, setOpenedMail] = useState<MailPageMessage | null>(null);
+  const selectionVersion = useRef(0);
   const setSelectedMail = useCallback((mail: MailPageMessage | null) => {
+    selectionVersion.current++;
     setMessageKey(mail ? mailMessageIdentity(mail) : null);
     setOpenedMail(mail);
   }, [setMessageKey]);
@@ -138,6 +143,7 @@ export function useMailPageController(): MailPageController {
   const setSelectedAccount = useCallback((account: MailAccount | null) => {
     setAccountId(account ? accountKey(account) : null);
   }, [setAccountId]);
+  const scope = useRequestContext();
   const [accounts, setAccounts] = useState<MailAccount[]>([]);
   const selectedAccount = accountId === undefined ? fallbackAccount
     : accounts.find(account => accountKey(account) === accountId) ?? null;
@@ -151,6 +157,37 @@ export function useMailPageController(): MailPageController {
   const [searchQuery, setSearchQuery] = useVisitState('mail.searchQuery', '');
   const [messages, setMessagesState] = useState<readonly MailPageMessage[]>([]);
   const selectedMail = openedMail ?? (messageKey ? messages.find(mail => mailMessageIdentity(mail) === messageKey) ?? null : null);
+  const viewKey = JSON.stringify([scope, accountId, activeFolder, activeCategory, activeTagId, activeView?.id, searchQuery]);
+  const liveView = useRef({ viewKey, messages, selectedMail });
+  useLayoutEffect(() => {
+    liveView.current = { viewKey, messages, selectedMail };
+  }, [viewKey, messages, selectedMail]);
+  const advanceIfSelected = useCallback((mail: MailIdentityMessage) => {
+    const current = liveView.current;
+    if (viewKey !== current.viewKey || !isSameMailMessage(mail, current.selectedMail)) return;
+    setSelectedMail(adjacentMail(current.messages, mail));
+  }, [setSelectedMail, viewKey]);
+  // Advance on the initiating click. A refusal may restore that selection
+  // only if the user has not navigated elsewhere in the meantime.
+  useLayoutEffect(() => {
+    const origin = JSON.stringify(currentRequestContext());
+    const previous = new Map<MailRemoval, { mail: MailPageMessage; version: number }>();
+    return observeMailRemovals((removal, status) => {
+      if (removal.scope !== origin || liveView.current.viewKey !== viewKey) return;
+      if (status === 'pending') {
+        const { selectedMail: mail, messages: visible } = liveView.current;
+        if (!mail || !isSameMailMessage(mail, removal.message)) return;
+        setSelectedMail(adjacentMail(visible, mail));
+        previous.set(removal, { mail, version: selectionVersion.current });
+      } else {
+        const entry = previous.get(removal);
+        previous.delete(removal);
+        if (status === 'failed' && entry && entry.version === selectionVersion.current) {
+          setSelectedMail(entry.mail);
+        }
+      }
+    });
+  }, [setSelectedMail, viewKey]);
   const [hiddenAccounts, setHiddenAccounts] = useState<string[]>(() => readStorage(hiddenAccountsKey) ?? []);
   const visibleAccounts = useMemo(() => accounts.filter(account =>
     !hiddenAccounts.includes(accountKey(account))
@@ -295,8 +332,7 @@ export function useMailPageController(): MailPageController {
 
   const handleMailRead = useCallback((mail: MailIdentityMessage) => {
     setReadMail(mail);
-    refreshCounts();
-  }, [refreshCounts]);
+  }, []);
   const handleMailMoved = useCallback((mail: MailIdentityMessage) => {
     setRemovedMail(mail);
     setSelectedMail(null);
@@ -309,9 +345,10 @@ export function useMailPageController(): MailPageController {
     extra: MailUndoExtra = {},
     mail?: MailPageMessage,
   ) => {
-    refreshCounts();
-    if (mail) {
-      setSelectedMail(adjacentMail(messages, mail));
+    const removed = actionType === 'trash' || actionType === 'archive';
+    if (!removed) refreshCounts();
+    if (mail && (!removed || (viewKey === liveView.current.viewKey && isSameMailMessage(mail, liveView.current.selectedMail)))) {
+      advanceIfSelected(mail);
       setRemovedMail(mail);
     }
     if (
@@ -319,7 +356,7 @@ export function useMailPageController(): MailPageController {
       && email
       && (actionType === 'trash' || actionType === 'archive')
     ) recordUndo(actionType, mailId, email, extra, mail);
-  }, [refreshCounts, messages, recordUndo, setSelectedMail]);
+  }, [advanceIfSelected, refreshCounts, recordUndo, viewKey]);
 
   const closeSidebarOnCompact = useCallback(() => {
     if (isCompact) setShowMailboxSidebar(false);
@@ -388,14 +425,8 @@ export function useMailPageController(): MailPageController {
     mail?: MailPageMessage,
   ) => {
     recordUndo(type, mailId, email, extra, mail);
-    if (
-      (type === 'trash' || type === 'archive')
-      && mail
-      && isSameMailMessage(mail, selectedMail)
-    ) {
-      setSelectedMail(adjacentMail(messages, mail));
-    }
-  }, [messages, recordUndo, selectedMail, setSelectedMail]);
+    if ((type === 'trash' || type === 'archive') && mail) advanceIfSelected(mail);
+  }, [advanceIfSelected, recordUndo]);
 
   return {
     accounts,
