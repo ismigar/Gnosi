@@ -184,7 +184,7 @@ export function MailSmartSuggestions({ controller }: { readonly controller: Mail
                   <div className="flex items-center gap-2"><Clock className="opacity-60" size={12} />{event.start ? format(new Date(event.start), 'd MMM, HH:mm', { locale: ca }) : t('mail.event_date_unspecified', 'Date not specified')}</div>
                   {event.location && <div className="flex items-center gap-2"><MapPin className="opacity-60" size={12} />{event.location}</div>}
                 </div>
-                <button className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-[var(--sidebar-item-active)] hover:bg-[var(--gnosi-blue)] text-[var(--gnosi-blue)] hover:text-white rounded-xl text-xs font-bold transition-all" onClick={() => { void controller.openCalendarPicker(event); }} type="button"><CalendarCheck size={14} /> {t('mail.add_to_calendar_button', 'Add to calendar')}</button>
+                <button className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-[var(--sidebar-item-active)] hover:bg-[var(--gnosi-action-bg)] text-[var(--gnosi-blue)] hover:text-white rounded-xl text-xs font-bold transition-all" onClick={() => { void controller.openCalendarPicker(event); }} type="button"><CalendarCheck size={14} /> {t('mail.add_to_calendar_button', 'Add to calendar')}</button>
               </div>
             ))}
           </div>

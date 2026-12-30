@@ -46,7 +46,7 @@ export function MediaPickerHeader({
                 const active = root.key === activeRoot;
                 return (
                     <button
-                        className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${active ? 'bg-[var(--gnosi-primary)] text-white shadow-sm' : 'bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] border border-[var(--border-primary)]'}`}
+                        className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${active ? 'bg-[var(--gnosi-action-bg)] text-white shadow-sm' : 'bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] border border-[var(--border-primary)]'}`}
                         key={root.key}
                         onClick={() => {
                             onRootChange(root.key);

@@ -84,7 +84,7 @@ return <><aside className={`media-library__sidebar ${sidebarOpen ? 'is-open' : '
 
           <button
             onClick={() => { setActiveAlbum(''); }}
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all ${activeAlbum === '' ? 'bg-[var(--gnosi-primary)]/10 text-blue-700 dark:text-blue-300 shadow-sm' : 'hover:bg-[var(--bg-secondary)] text-[var(--text-primary)]'}`}
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all ${activeAlbum === '' ? 'bg-[var(--sidebar-item-active)] text-[var(--sidebar-item-active-text)]' : 'hover:bg-[var(--bg-secondary)] text-[var(--text-primary)]'}`}
             title={t('media.all_root_title')}
           >
             <ImageIcon size={18} />

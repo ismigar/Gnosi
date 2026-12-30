@@ -10,11 +10,12 @@ import i18n from '../../../shared/i18n/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ConfigurationDocument } from '../../../shared/api/configuration';
 
-import type { MinimapRenderer } from '../../../shared/graph/minimap/minimapRuntime';
+import type { ViewerRenderer } from '../../../shared/graph/viewer/types';
 import { useConfigChanged } from '../../../shared/platform/configEvents';
 import { logError, notifyError } from '../../../shared/notifications/notifyError';
 import type { VaultGlobalIndex, VaultRegistryRecord } from '../../../shared/api/vaults';
 import { subscribeWindowEvent } from '../../../shared/platform/browser-events';
+import { isSmallGraph } from '../../../shared/graph/model/smallGraph';
 import { applyFilters } from '../../../shared/graph/filtering/graphFilters';
 import { getConnectionTypeCounts } from '../model/graphLegend';
 import {
@@ -89,7 +90,7 @@ export function useGraphPageController() {
   const refetchConfiguration = configurationQuery.refetch;
   const refetchGraph = graphQuery.refetch;
   const [graphInstance, setGraphInstance] = useState<GraphPageGraph | null>(null);
-  const [rendererInstance, setRendererInstance] = useState<MinimapRenderer | null>(null);
+  const [rendererInstance, setRendererInstance] = useState<ViewerRenderer | null>(null);
   const [isDarkMode, setIsDarkMode] = useState(
     () => document.documentElement.classList.contains('dark'),
   );
@@ -110,9 +111,6 @@ export function useGraphPageController() {
   const [activeMediaTags, setActiveMediaTags] = useState<Set<string>>(() => new Set());
   const [fieldFilters, setFieldFilters] = useState<FieldFilters>({});
   const [showArrows, setShowArrowsState] = useState(true);
-  const [labelThreshold, setLabelThreshold] = useState(14);
-  const [nodeSize, setNodeSize] = useState(0.4);
-  const [edgeThickness, setEdgeThickness] = useState(0.05);
   const [gravityUI, setGravityUI] = useState(0.1);
   const [repulsionUI, setRepulsionUI] = useState(1000);
   const [frictionUI, setFrictionUI] = useState(10);
@@ -193,6 +191,10 @@ export function useGraphPageController() {
   }, [edgeInfluenceUI]);
 
   const graphData = graphQuery.data ?? (graphQuery.isError ? EMPTY_GRAPH : null);
+  const small = isSmallGraph(graphData?.nodes.length ?? 0);
+  const [labelThreshold = small ? 1 : 14, setLabelThreshold] = useState<number>();
+  const [nodeSize = small ? 3 : 0.4, setNodeSize] = useState<number>();
+  const [edgeThickness = small ? 3 : 0.05, setEdgeThickness] = useState<number>();
   const config = configurationQuery.data ?? null;
   const availableTables = tablesQuery.data ?? EMPTY_TABLES;
   const idTitleMap = globalIndexQuery.data ?? EMPTY_GLOBAL_INDEX;

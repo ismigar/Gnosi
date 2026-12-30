@@ -87,7 +87,7 @@ export default function SharedPage() {
                 <h1 className="text-3xl font-bold text-[var(--text-primary)] mb-6">
                     {page.title || t('common.untitled', "Untitled")}
                 </h1>
-                <div className="prose prose-sm max-w-none text-[var(--text-primary)]">
+                <div className="prose prose-sm [&_p+p]:mt-3 max-w-none text-[var(--text-primary)]">
                     <VaultMarkdown md={page.content || ''} vaultId={page.vault_id} />
                 </div>
             </div>

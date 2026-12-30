@@ -13,10 +13,14 @@ test('complete conversation opens the newest sent body and refreshes after a rep
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   let replySent = false;
+  let replyPayload = '';
   let listReads = 0;
+  let confirmInlineStar!: () => void;
+  const inlineStar = new Promise<void>((resolve) => { confirmInlineStar = resolve; });
+  const starRequests: boolean[] = [];
   const selected = {
     id: 'imap_42', imap_uid: '42', source: 'imap', account, imap_folder: 'INBOX',
-    thread_id: 'imap_42', subject: 'Synthetic complete conversation',
+    thread_id: 'imap_42', subject: 'Synthetic complete conversation with a long subject that fills the split inbox row',
     sender: 'Ada <ada@example.test>', recipient: account, type: 'Received',
     is_read: true, is_starred: false, timestamp: 1789034400, snippet: 'Latest received message',
   };
@@ -31,9 +35,18 @@ test('complete conversation opens the newest sent body and refreshes after a rep
     mail_accounts: [{ email: account, provider: 'imap', display_name: 'Synthetic account', enabled: true }],
     default_mail: account,
   } }));
-  await page.route(url => mailApiPath(url) !== null, route => {
+  await page.route(url => mailApiPath(url) !== null, async route => {
     const url = new URL(route.request().url());
     const path = mailApiPath(url)!;
+    if (path === '/api/mail/messages/imap_42/star') {
+      expect(route.request().method()).toBe('POST');
+      expect(url.searchParams.get('email')).toBe(account);
+      const starred = Boolean(route.request().postDataJSON().starred);
+      starRequests.push(starred);
+      if (starRequests.length === 1) await inlineStar;
+      selected.is_starred = starred;
+      return route.fulfill({ json: { status: 'success' } });
+    }
     if (path === '/api/mail/messages') {
       listReads += 1;
       return route.fulfill({ json: { messages: [selected], total: 1 } });
@@ -45,6 +58,7 @@ test('complete conversation opens the newest sent body and refreshes after a rep
     }
     if (path.endsWith('/reply')) {
       expect(route.request().method()).toBe('POST');
+      replyPayload = route.request().postDataBuffer()?.toString('utf8') ?? '';
       replySent = true;
       return route.fulfill({ json: { status: 'success' } });
     }
@@ -57,6 +71,10 @@ test('complete conversation opens the newest sent body and refreshes after a rep
       expect(url.searchParams.get('folder')).toBe(id === selected.id ? 'INBOX' : folder);
       return route.fulfill({ json: {
         ...summary, attachments: [],
+        body_html: id === 'imap_104'
+          ? '<div style="min-height:100vh">Hello</div><p>footer</p>'
+            + '<p>One conversation with multiple messages and a lengthy reply that reflows when the reader narrows.</p>'.repeat(36)
+          : undefined,
         body_text: id === 'imap_106' ? 'Reply just sent from the composer'
           : id === 'imap_105' ? 'My latest sent reply is visible' : `Body for ${id}`,
       } });
@@ -64,10 +82,16 @@ test('complete conversation opens the newest sent body and refreshes after a rep
     if (path === '/api/mail/events') return route.fulfill({
       contentType: 'text/event-stream', body: 'event: ready\ndata: {}\n\n',
     });
-    if (path === '/api/mail/views' || path === '/api/mail/tags' || path.endsWith('/tags')) {
+    if (path === '/api/mail/tags') return route.fulfill({ json: [
+      { id: 'one', name: 'Research', color: '#0369A1' },
+      { id: 'two', name: 'Other', color: '#A21CAF' },
+    ] });
+    if (path === '/api/mail/views' || path.endsWith('/tags')) {
       return route.fulfill({ json: [] });
     }
-    if (path === '/api/mail/folders') return route.fulfill({ json: { folders: [] } });
+    if (path === '/api/mail/folders') return route.fulfill({ json: { folders: [
+      { name: 'Research', type: 'CUSTOM' }, { name: 'Personal', type: 'CUSTOM' },
+    ] } });
     if (path === '/api/mail/recipients/suggest') return route.fulfill({ json: { suggestions: [] } });
     if (path === '/api/mail/drafts') return route.fulfill({ json: { draft_id: 'synthetic-draft' } });
     return route.fulfill({ json: {} });
@@ -76,23 +100,187 @@ test('complete conversation opens the newest sent body and refreshes after a rep
   await page.goto('/@synthetic/mail', { waitUntil: 'domcontentloaded', timeout: 60_000 });
   const closeNotes = page.getByRole('button', { name: 'Close release notes' });
   await closeNotes.waitFor({ state: 'visible', timeout: 2_000 }).then(() => closeNotes.click()).catch(() => {});
+  await expect(page.locator('.mail-message-row').first()).toBeVisible({ timeout: 30_000 });
+  const listHeader = page.locator('.mail-list-header');
+  const compose = page.getByRole('button', { name: 'Compose', exact: true });
+  await expect(compose).toHaveCount(1);
+  await listHeader.getByRole('button', { name: 'Hide mailbox' }).click();
+  await expect(listHeader.getByRole('button', { name: 'Compose', exact: true })).toBeVisible();
+  await expect(compose).toHaveCSS('background-color', 'rgb(0, 102, 255)');
+  await listHeader.getByRole('button', { name: 'Show mailbox' }).click();
+  // Open the reader before the inline star request finishes. Its detail still has the old flag.
+  const row = page.locator('.mail-message-row').first();
+  await row.hover();
+  await row.locator('button:has(.lucide-star)').click();
+  await expect.poll(() => starRequests).toEqual([true]);
   await page.getByText(selected.subject, { exact: true }).first().click({ timeout: 30_000 });
+  const original = page.viewportSize()!;
   const viewer = page.locator('[data-role="mail-viewer-scroll"]');
   await expect(viewer.getByText('My latest sent reply is visible', { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(viewer.getByText('5 messages', { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 1224, height: 838 });
+  const readerStar = page.locator('.mail-reader__bar button:has(.lucide-star)');
+  const rowStar = page.locator('.mail-message-row__star');
+  await expect(readerStar).toHaveAttribute('aria-pressed', 'false');
+  confirmInlineStar();
+  await page.mouse.move(1, 1);
+  await expect(rowStar).toBeVisible();
+  await expect(readerStar).toHaveAttribute('aria-pressed', 'true');
+  await readerStar.click();
+  await expect(readerStar).toHaveAttribute('aria-pressed', 'false');
+  await expect(rowStar).toHaveCount(0);
+  expect(starRequests).toEqual([true, false]);
+  await page.keyboard.press('Escape');
+  await expect(viewer).toBeHidden();
+  await expect(rowStar).toHaveCount(0);
+  await page.getByText(selected.subject, { exact: true }).first().click();
+  await expect(readerStar).toHaveAttribute('aria-pressed', 'false');
+  await readerStar.click();
+  await expect(readerStar).toHaveAttribute('aria-pressed', 'true');
+  await expect(rowStar).toBeVisible();
+  await expect(page.locator('.mail-list-header')).toHaveCSS('height', '56px');
+  await expect(page.locator('.mail-reader__bar')).toHaveCSS('height', '56px');
+  const subject = page.locator('.mail-message-row__subject').filter({ hasText: selected.subject }).first();
+  await expect.poll(() => subject.evaluate(node => node.clientWidth / node.parentElement!.clientWidth)).toBeGreaterThan(0.95);
+  const more = page.locator('.mail-reader__more');
+  await expect(more).toBeVisible();
+  // The split layout gives the reader a fractional width just below 560px.
+  await page.setViewportSize({ width: 1182, height: 838 });
+  await expect.poll(() => page.locator('.mail-reader__bar').evaluate(el => el.getBoundingClientRect().width))
+    .toBeCloseTo(559.4, 0);
+  await more.click();
+  const secondary = page.locator('.mail-reader__actions button');
+  await expect(secondary.first()).toBeVisible();
+  await expect(secondary.first()).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(secondary.last()).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(secondary.first()).toBeFocused();
+  for (const action of await secondary.all()) await action.click({ trial: true });
+  await page.keyboard.press('Escape');
+  await expect(secondary.first()).toBeHidden();
+  await expect(more).toBeFocused();
+  await expect(viewer).toBeVisible();
+  await page.setViewportSize({ width: 1224, height: 838 });
+  for (const name of ['Labels', 'Move to folder', 'Snooze']) {
+    await more.click();
+    const anchor = (await more.boundingBox())!;
+    const action = page.locator('.mail-reader__actions').getByRole('button', { name, exact: true });
+    await action.click();
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+    const panel = name === 'Labels' ? page.locator('.mail-tag-picker') : page.locator('.mail-reader__popup');
+    await expect(panel).toBeVisible();
+    await expect.poll(async () => (await panel.boundingBox())!.x).toBeGreaterThanOrEqual(anchor.x - 1);
+    expect((await panel.boundingBox())!.y).toBeGreaterThan(anchor.y);
+    await page.mouse.click(700, 720);
+    await expect(panel).toBeHidden();
+
+    await more.click();
+    await action.focus();
+    await page.keyboard.press('Enter');
+    await expect(panel).toBeVisible();
+    const options = panel.getByRole('button');
+    await expect(options.first()).toBeFocused();
+    if (name === 'Move to folder') {
+      await expect(panel).toContainText('Personal');
+      await expect(panel).not.toContainText('CUSTOM');
+    }
+    await page.keyboard.press('ArrowDown');
+    await expect(options.nth(1)).toBeFocused();
+    await page.keyboard.press('Home');
+    await expect(options.first()).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(options.last()).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(options.first()).toBeFocused();
+    await page.keyboard.down('Escape');
+    await expect(panel).toBeHidden();
+    await expect(more).toBeFocused();
+    // Holding the same key must not also dismiss the conversation.
+    await page.keyboard.down('Escape');
+    await page.keyboard.up('Escape');
+    await expect(viewer.getByText('My latest sent reply is visible', { exact: true })).toBeVisible();
+  }
   await viewer.getByRole('button', { name: /Participant 1/ }).click();
   await expect(viewer.getByText('Body for imap_102', { exact: true })).toBeVisible();
+  await viewer.getByRole('button', { name: /Participant 3/ }).click();
+  const frame = viewer.locator('iframe').first();
+  await expect(frame.contentFrame().getByText(/One conversation/).first()).toBeVisible();
+  const geometry = () => frame.evaluate((node: HTMLIFrameElement) => {
+    const doc = node.contentDocument!;
+    const panel = node.closest('[data-role="mail-viewer-scroll"]')!;
+    return {
+      excess: doc.documentElement.scrollHeight - node.clientHeight,
+      margin: doc.body.getBoundingClientRect().left + node.getBoundingClientRect().left - panel.getBoundingClientRect().left,
+      height: node.clientHeight,
+    };
+  });
+  await page.setViewportSize({ width: 1440, height: 838 });
+  await expect.poll(async () => (await geometry()).height).toBeGreaterThan(800);
+  // At this width Snooze is a direct toolbar action, outside More.
+  await page.locator('.mail-reader__actions').getByRole('button', { name: 'Snooze', exact: true }).click();
+  const snooze = page.locator('.mail-reader__popup');
+  await expect(snooze).toBeVisible();
+  await expect(snooze.getByRole('button').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(snooze).toBeHidden();
+  await expect(page.locator('.mail-reader__actions').getByRole('button', { name: 'Snooze', exact: true })).toBeFocused();
+  await expect(frame).toBeVisible();
+  const wide = await geometry();
+  expect(wide.excess).toBeLessThanOrEqual(1);
+  await expect(frame.contentFrame().getByText('footer', { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 1100, height: 838 });
+  await expect.poll(async () => (await geometry()).height).toBeGreaterThan(wide.height);
+  await expect.poll(async () => (await geometry()).excess).toBeLessThanOrEqual(1);
+  expect((await geometry()).margin).toBeLessThanOrEqual(40);
+  await frame.evaluate(node => node.scrollIntoView({ block: 'start' }));
+  const before = await viewer.evaluate(node => node.scrollTop);
+  await frame.hover({ position: { x: 45, y: 125 } });
+  await page.mouse.wheel(0, 360);
+  await expect.poll(() => viewer.evaluate(node => node.scrollTop)).toBeGreaterThan(before);
+  // The floating chat control must not intercept the last disclosure.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await viewer.evaluate(node => { node.scrollTop = node.scrollHeight; });
+  const lastArrow = viewer.locator('.mail-thread > div:last-child > button .ms-auto svg');
+  await expect.poll(() => lastArrow.evaluate(icon => {
+    const rect = icon.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    return hit?.closest('button') === icon.closest('button');
+  })).toBe(true);
+  await page.setViewportSize(original);
+  await viewer.getByRole('button', { name: /Participant 3/ }).click();
   const readsBeforeReply = listReads;
   await page.getByRole('button', { name: 'Reply', exact: true }).first().click();
   const editor = page.locator('.mail-block-editor [contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 60_000 });
   await editor.press('ControlOrMeta+Home');
-  await page.keyboard.type('Synthetic reply');
+  await page.keyboard.type('Synthetic reply ');
+  await page.keyboard.type('contact+test@example.com');
+  await page.keyboard.press('Space');
+  await page.keyboard.type('example.cat/info');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('www.example.com');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('info@example.org');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('End');
+  const links = editor.locator('a');
+  await expect(links).toHaveCount(4);
+  expect(await links.evaluateAll(nodes => nodes.map(node => node.getAttribute('href')))).toEqual([
+    'mailto:contact+test@example.com', 'https://example.cat/info', 'https://www.example.com', 'mailto:info@example.org',
+  ]);
+  await expect(editor.locator('.bn-block-content').filter({ hasText: /^End$/ })).toHaveCount(1);
   await page.getByRole('button', { name: 'Send email', exact: true }).click();
   await expect(viewer.getByText('Reply just sent from the composer', { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(viewer.getByText('6 messages', { exact: true })).toBeVisible();
   expect(replySent).toBe(true);
+  expect(replyPayload).toContain('href="mailto:contact+test@example.com"');
+  expect(replyPayload).toContain('href="https://example.cat/info"');
+  expect(replyPayload).toContain('<blockquote type="cite"');
+  expect(replyPayload).toMatch(/<strong>From:<\/strong>.*?<br><strong>Date:<\/strong>.*?<br><strong>Subject:<\/strong>/);
   expect(listReads).toBeGreaterThan(readsBeforeReply);
+  await page.keyboard.press('Escape');
+  await expect(viewer).toBeHidden();
   expect(errors).toEqual([]);
   expect(audit.externalRequests).toEqual([]);
   expect(audit.unknownApiRequests).toEqual([]);

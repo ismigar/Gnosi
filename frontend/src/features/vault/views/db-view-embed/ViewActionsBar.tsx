@@ -6,7 +6,7 @@ import { NewRecordMenu } from './NewRecordMenu';
 import type { ViewActionsProps } from './types';
 import { ViewSearchScopeSelect } from '../ViewSearchScope';
 export function ViewActionsBar(props: ViewActionsProps) {
-    const { onAddView, onOpenConfig, searchTerm, setSearchTerm, showSearch, setShowSearch, density, onToggleDensity, activeFilterCount = 0, resultCount = 0, totalCount = 0, presets = [], onSavePreset, onApplyPreset } = props;
+    const { onAddView, onOpenConfig, searchTerm, setSearchTerm, showSearch, setShowSearch, density, onToggleDensity, activeFilterCount = 0, presets = [], onSavePreset, onApplyPreset } = props;
     const { t } = useTranslation();
     const ref = useRef<HTMLDivElement>(null);
     const [compact, setCompact] = useState(true);
@@ -22,7 +22,7 @@ export function ViewActionsBar(props: ViewActionsProps) {
     return (
         <div ref={ref} className="vault-view-actions flex items-center gap-1">
             {(activeFilterCount > 0 || searchTerm) && (
-                <div className="vault-view-filter-status" role="status">
+                <div className="vault-view-filter-status">
                     {activeFilterCount > 0 && (
                         <button type="button" onClick={onOpenConfig ?? undefined} className="vault-view-filter-chip">
                             {t('views_header.active_filters', { count: activeFilterCount })}
@@ -38,9 +38,6 @@ export function ViewActionsBar(props: ViewActionsProps) {
                             “{searchTerm}” <X size={11} />
                         </button>
                     )}
-                    <span className="vault-view-result-count">
-                        {t('views_header.filtered_records_count', { count: resultCount, total: totalCount })}
-                    </span>
                 </div>
             )}
             {showSearch ? (

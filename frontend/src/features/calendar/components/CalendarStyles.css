@@ -105,3 +105,47 @@
     font-size: 0.7rem;
     color: var(--text-secondary);
 }
+
+/* Let the date wrap before truncating a long localized period. */
+@media (min-width: 1024px) {
+    .calendar-page .app-header__title-row {
+        flex-wrap: wrap;
+        row-gap: 4px;
+    }
+
+    .calendar-page .app-header__title {
+        white-space: normal;
+    }
+
+    .calendar-page .app-header__actions {
+        flex-shrink: 0;
+        max-width: 68%;
+    }
+}
+
+/* Keep busy days, short windows and the other calendar views compact. */
+@media (min-height: 700px) {
+    .calendar-page .fc-dayGridMonth-view .fc-daygrid-day-events:not(:has(> .fc-daygrid-event-harness:nth-child(3), .fc-daygrid-more-link)) .fc-event-start.fc-event-end {
+        & .fc-event-main-frame {
+            height: auto;
+            flex-direction: column;
+            align-items: stretch;
+            box-shadow: none;
+        }
+
+        & .fc-event-time {
+            font-weight: 500;
+            line-height: 1.15;
+            padding-top: 3px;
+        }
+
+        & .fc-event-title {
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            line-height: 1.2;
+        }
+    }
+}

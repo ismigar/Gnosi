@@ -47,7 +47,17 @@
 .literature-ai-button {
     padding: 8px 10px;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--gnosi-blue) 8%, transparent);
+    background: var(--bg-primary);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gnosi-action-bg) 26%, var(--border-primary));
+    justify-content: center;
+}
+
+.literature-page .bookshop button.bookshop-primary {
+    background: var(--gnosi-action-bg);
+}
+
+.literature-page .bookshop button.bookshop-primary:hover {
+    background: color-mix(in srgb, var(--gnosi-action-bg) 92%, black);
 }
 
 .literature-ai-agent {

@@ -21,7 +21,7 @@ export function createNewSubitemRenderer(model: TableController) {
       key={virtualItem ? model.rowKeys[virtualItem.index] : `new-sub-${parentNote.id}`}
       data-index={virtualItem?.index}
       ref={virtualItem ? rowVirtualizer.measureElement : undefined}
-      className="border-b border-[var(--border-primary)] bg-indigo-500/5"
+      className="border-b border-[var(--border-primary)] bg-[var(--gnosi-action-bg)]/5"
     >
       <td className="vault-table-row-gutter sticky left-0 z-20 bg-[var(--bg-primary)]" />
       <td
@@ -44,11 +44,11 @@ export function createNewSubitemRenderer(model: TableController) {
                 setNewSubitemTitle('');
               }
             }}
-            className="flex-1 px-2 py-1 text-sm border border-[var(--border-primary)] rounded focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-[var(--bg-primary)] text-[var(--text-primary)] shadow-sm"
+            className="flex-1 px-2 py-1 text-sm border border-[var(--border-primary)] rounded focus:outline-none focus:ring-1 focus:ring-[var(--gnosi-link)] bg-[var(--bg-primary)] text-[var(--text-primary)] shadow-sm"
           />
           <button
             onClick={() => { void handleCreateSubitem(parentNote.id); }}
-            className="px-2 py-1 text-xs bg-indigo-600 text-white rounded hover:bg-indigo-700 transition-colors shrink-0 font-medium"
+            className="px-2 py-1 text-xs bg-[var(--gnosi-action-bg)] text-white rounded hover:brightness-95 transition-colors shrink-0 font-medium"
           >
             {t('common.create')}
           </button>

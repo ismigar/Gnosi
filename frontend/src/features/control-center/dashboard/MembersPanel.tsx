@@ -13,7 +13,7 @@ return <>{selectedControlTab === 'admin' && isAdmin && gnosiMode === 'org' && (
                             </div>
                             <button
                                 onClick={() => { setIsAddMemberModalOpen(true); }}
-                                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg flex items-center gap-2 transition-colors font-medium shadow-lg shadow-blue-900/20"
+                                className="px-4 py-2 bg-[var(--gnosi-action-bg)] hover:brightness-95 text-white rounded-lg flex items-center gap-2 transition-colors font-medium shadow-lg shadow-blue-900/20"
                             >
                                 <i className="pi pi-user-plus text-sm"></i>
                                 {t('dashboard.add_member')}
@@ -45,7 +45,7 @@ return <>{selectedControlTab === 'admin' && isAdmin && gnosiMode === 'org' && (
                                     ) : members.map(m => (
                                         <tr key={m.user_id} className="hover:bg-[var(--bg-tertiary)] transition-colors group">
                                             <td className="px-6 py-4 flex items-center gap-3">
-                                                <div className="w-8 h-8 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center font-bold text-xs ring-1 ring-blue-500/30">
+                                                <div className="w-8 h-8 rounded-full bg-[var(--gnosi-action-bg)]/20 text-[var(--gnosi-link)] flex items-center justify-center font-bold text-xs ring-1 ring-[var(--gnosi-primary)]/30">
                                                     {m.name?.[0]?.toUpperCase() || 'U'}
                                                 </div>
                                                 <span className="text-[var(--text-primary)] font-medium">{m.name || t('dashboard.unnamed_user')}</span>
@@ -58,7 +58,7 @@ return <>{selectedControlTab === 'admin' && isAdmin && gnosiMode === 'org' && (
                                                 <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wide border ${
                                                     m.role === 'owner' ? 'bg-purple-500/10 text-purple-400 border-purple-500/20' :
                                                     m.role === 'admin' ? 'bg-red-500/10 text-red-400 border-red-500/20' :
-                                                    m.role === 'editor' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' :
+                                                    m.role === 'editor' ? 'bg-[var(--gnosi-action-bg)]/10 text-[var(--gnosi-link)] border-[var(--gnosi-primary)]/20' :
                                                     'bg-gray-500/10 text-gray-400 border-gray-500/20'
                                                 }`}>
                                                     {m.role}
@@ -71,7 +71,7 @@ return <>{selectedControlTab === 'admin' && isAdmin && gnosiMode === 'org' && (
                                                             setSelectedMember(m);
                                                             setIsPermissionsModalOpen(true);
                                                         }}
-                                                        className="px-3 py-1.5 bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 rounded-lg transition-all text-xs font-bold flex items-center gap-2 border border-blue-500/20"
+                                                        className="px-3 py-1.5 bg-[var(--gnosi-action-bg)]/10 text-[var(--gnosi-link)] hover:bg-[var(--gnosi-action-bg)]/20 rounded-lg transition-all text-xs font-bold flex items-center gap-2 border border-[var(--gnosi-primary)]/20"
                                                     >
                                                         <i className="pi pi-cog"></i>
                                                         {t('dashboard.manage')}

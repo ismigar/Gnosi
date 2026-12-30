@@ -17,7 +17,6 @@ type Inputs = Pick<ReturnType<typeof useTableState>,
   'activeCellRef'
   | 'anchorCellRef'
   | 'visibleRowsCount'
-  | 'columnWidthsRef'
   | 'setAnchorCell'
   | 'setActiveCell'
   | 'setSelectedColumn'
@@ -44,6 +43,22 @@ type Inputs = Pick<ReturnType<typeof useTableState>,
   & Pick<ReturnType<typeof useTableMedia>, 'isImageField' | 'openMediaPicker'>
   & Pick<ReturnType<typeof useTableSave>, 'handleCellSave'>;
 
+// Any mounted data row has the same column geometry, even when the target row
+// is still virtualized. Measure the rendered widths, including the row actions.
+function revealColumn(container: HTMLElement, index: number) {
+  const title = container.querySelector<HTMLTableCellElement>('td[data-title-cell]');
+  const gutter = title?.previousElementSibling;
+  const target = title?.parentElement?.children[index + 1];
+  if (!title || !gutter || !target) return;
+  const pinned = getComputedStyle(title).position === 'sticky';
+  if (pinned && index === 0) return;
+  const left = (pinned ? title : gutter).getBoundingClientRect().right;
+  const right = container.getBoundingClientRect().left + container.clientWidth;
+  const bounds = target.getBoundingClientRect();
+  if (bounds.left < left || bounds.width > right - left) container.scrollLeft += bounds.left - left;
+  else if (bounds.right > right) container.scrollLeft += bounds.right - right;
+}
+
 export function useTableCursor({
   activeCellRef,
   anchorCellRef,
@@ -56,7 +71,6 @@ export function useTableCursor({
   handleLoadMoreRows,
   rowVirtualizer,
   tableContainerRef,
-  columnWidthsRef,
   setAnchorCell,
   setActiveCell,
   setSelectedColumn,
@@ -105,25 +119,12 @@ export function useTableCursor({
       rowVirtualizer.scrollToIndex(target.descriptorIndex, { align: 'auto' });
     }
     const container = tableContainerRef.current;
-    if (container && nc > 0) {
-      const widths = columnWidthsRef.current;
-      const stickyW = 40 + (widths['title'] || 250);
-      let colLeft = stickyW;
-      for (let i = 1;i < nc;i++) colLeft += (widths[cols[i]?.key ?? ''] || 180);
-      const colRight = colLeft + (widths[col.key] || 180);
-      const visLeft = container.scrollLeft + stickyW;
-      const visRight = container.scrollLeft + container.clientWidth;
-      if (colLeft < visLeft) {
-        container.scrollLeft = colLeft - stickyW;
-      } else if (colRight > visRight) {
-        container.scrollLeft = colRight - container.clientWidth + 4;
-      }
-    }
+    if (container) revealColumn(container, nc);
     if (extend) { if (!currentAnchor && prev) setAnchorCell(prev); }
     else setAnchorCell(null);
     setActiveCell({ rowId: target.id, field: col.key });
     tableContainerRef.current?.focus({ preventScroll: true });
-  }, [activeCellRef, anchorCellRef, navRowsRef, gridColumnsRef, navRowIndexByIdRef, colIndexByKeyRef, sortedNotes.length, visibleRowsCount, handleLoadMoreRows, tableContainerRef, setAnchorCell, setActiveCell, rowVirtualizer, columnWidthsRef]);
+  }, [activeCellRef, anchorCellRef, navRowsRef, gridColumnsRef, navRowIndexByIdRef, colIndexByKeyRef, sortedNotes.length, visibleRowsCount, handleLoadMoreRows, tableContainerRef, setAnchorCell, setActiveCell, rowVirtualizer]);
   const beginEditActive = useCallback((initialChar: string | null = null) => {
     const cell = activeCellRef.current;
     if (!cell) return;

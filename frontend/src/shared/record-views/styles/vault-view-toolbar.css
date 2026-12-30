@@ -300,8 +300,8 @@
   border: 1px solid color-mix(in srgb, var(--gnosi-primary) 35%, var(--border-primary));
   border-radius: 999px;
   padding-inline: 0.5rem;
-  background: color-mix(in srgb, var(--gnosi-primary) 8%, var(--bg-primary));
-  color: var(--gnosi-primary);
+  background: var(--sidebar-item-active);
+  color: var(--gnosi-link);
   font-size: 0.6875rem;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -309,8 +309,8 @@
 }
 
 .vault-view-result-count {
-  color: var(--text-tertiary);
-  font-size: 0.6875rem;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
   white-space: nowrap;
 }
 

@@ -60,7 +60,7 @@ const VaultDrawings = ({ onDrawingSelect }: VaultDrawingsProps) => {
 
     if (loading) {
         return (
-            <div className="flex flex-col items-center justify-center h-64 text-slate-400">
+            <div className="flex flex-col items-center justify-center h-64 text-[var(--text-secondary)]">
                 <BusySpinner className="mb-4" size={32} />
                 <p>{t('drawings.searching', "Searching for drawings...")}</p>
             </div>
@@ -69,7 +69,7 @@ const VaultDrawings = ({ onDrawingSelect }: VaultDrawingsProps) => {
 
     if (drawings.length === 0) {
         return (
-            <div className="flex flex-col items-center justify-center h-64 text-slate-400 border-2 border-dashed border-slate-100 rounded-xl m-6">
+            <div className="flex flex-col items-center justify-center h-64 text-[var(--text-secondary)] border-2 border-dashed border-[var(--border-primary)] rounded-xl m-6">
                 <Palette size={48} className="mb-4 opacity-20" />
                 <p>{t('drawings.empty_title', "There are no drawings yet.")}</p>
                 <p className="text-sm">{t('drawings.empty_hint', "Create one from the sidebar!")}</p>
@@ -86,10 +86,10 @@ const VaultDrawings = ({ onDrawingSelect }: VaultDrawingsProps) => {
                         onClick={() => {
                             onDrawingSelect(drawing.id, drawing.title);
                         }}
-                        className="group relative bg-white border border-slate-200 rounded-xl overflow-hidden hover:shadow-xl hover:border-indigo-200 transition-all cursor-pointer flex flex-col"
+                        className="group relative bg-[var(--bg-primary)] border border-[var(--border-primary)] rounded-xl overflow-hidden hover:shadow-xl hover:border-[var(--gnosi-link)] transition-all cursor-pointer flex flex-col"
                     >
-                        <div className="aspect-video bg-slate-50 flex items-center justify-center border-b border-slate-100 overflow-hidden relative">
-                            <Palette size={40} className="text-slate-200 group-hover:text-indigo-100 transition-colors" />
+                        <div className="aspect-video bg-[var(--bg-secondary)] flex items-center justify-center border-b border-[var(--border-primary)] overflow-hidden relative">
+                            <Palette size={40} className="text-[var(--text-tertiary)] group-hover:text-[var(--gnosi-link)] transition-colors" />
                             {/* Aquí aniria la thumbnail SVG a la Fase 1.5 */}
                             <div className="absolute inset-0 bg-indigo-500/0 group-hover:bg-indigo-500/5 transition-colors flex items-center justify-center">
                                 <ExternalLink size={24} className="text-white opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -97,8 +97,8 @@ const VaultDrawings = ({ onDrawingSelect }: VaultDrawingsProps) => {
                         </div>
 
                         <div className="p-4">
-                            <h3 className="font-semibold text-slate-800 truncate mb-1">{drawing.title}</h3>
-                            <div className="flex items-center gap-3 text-[11px] text-slate-400 font-medium">
+                            <h3 className="font-semibold text-[var(--text-primary)] truncate mb-1">{drawing.title}</h3>
+                            <div className="flex items-center gap-3 text-[11px] text-[var(--text-secondary)] font-medium">
                                 <span className="flex items-center gap-1">
                                     <Calendar size={12} />
                                     {drawing.last_modified ? new Date(drawing.last_modified).toLocaleDateString() : '—'}
@@ -114,7 +114,7 @@ const VaultDrawings = ({ onDrawingSelect }: VaultDrawingsProps) => {
                             onClick={(e) => {
                                 handleDeleteClick(e, drawing.id);
                             }}
-                            className="absolute top-2 right-2 p-2 bg-white/80 backdrop-blur shadow-sm rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-all"
+                            className="absolute top-2 right-2 p-2 bg-[var(--bg-primary)]/90 backdrop-blur shadow-sm rounded-lg text-[var(--text-secondary)] hover:text-red-500 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-all"
                         >
                             <Trash2 size={14} />
                         </button>

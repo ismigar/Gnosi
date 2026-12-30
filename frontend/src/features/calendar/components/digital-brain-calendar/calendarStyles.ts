@@ -124,18 +124,9 @@ export const DIGITAL_BRAIN_CALENDAR_STYLES = `
     box-shadow: 0 2px 4px rgba(0,0,0,0.2);
 }
 
-/* Weekend Backgrounds */
-.fc .fc-daygrid-day.fc-day-sat {
-    background-color: rgba(0, 0, 0, 0.05) !important;
-}
-.dark .fc .fc-daygrid-day.fc-day-sat {
-    background-color: rgba(255, 255, 255, 0.06) !important;
-}
-.fc .fc-daygrid-day.fc-day-sun {
-    background-color: rgba(0, 0, 0, 0.1) !important;
-}
-.dark .fc .fc-daygrid-day.fc-day-sun {
-    background-color: rgba(255, 255, 255, 0.12) !important;
+/* Keep the weekend tint subtle on both light and dark calendars. */
+.fc .fc-daygrid-day:is(.fc-day-sat, .fc-day-sun) {
+    background-color: color-mix(in srgb, var(--text-primary) 3%, var(--bg-primary)) !important;
 }
 
 .fc-list-day-cushion {

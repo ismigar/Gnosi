@@ -53,7 +53,7 @@ export function AiActionDialog({ model }: { model: SchemaConfigModel }) {
                             type="button"
                             disabled={!aiActionPrompt.trim() || aiActionLoading}
                             onClick={() => { void handleGenerateAiAction(); }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-[var(--gnosi-primary)] hover:opacity-90 text-white disabled:opacity-50 transition-colors shadow-sm cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-[var(--gnosi-action-bg)] hover:opacity-90 text-white disabled:opacity-50 transition-colors shadow-sm cursor-pointer"
                         >
                             {aiActionLoading ? (
                                 <>

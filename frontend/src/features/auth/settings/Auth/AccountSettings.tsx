@@ -1,5 +1,5 @@
 import { BusySpinner } from '../../../../shared/ui/loading/ActivityIndicator';
-import { useState, type CSSProperties, type SyntheticEvent } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { KeyRound, Save, UserCog } from 'lucide-react';
 
@@ -9,24 +9,6 @@ import { FormGroup, Section } from '../../../../shared/ui/settings/SettingsPrimi
 
 function errorMessage(error: unknown, fallback: string): string {
     return error instanceof Error && error.message ? error.message : fallback;
-}
-
-function buttonStyle(disabled: boolean): CSSProperties {
-    return {
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '8px',
-        padding: '10px 18px',
-        borderRadius: '12px',
-        border: 'none',
-        background: 'var(--gnosi-blue, #3b82f6)',
-        color: '#fff',
-        fontWeight: 600,
-        fontSize: '0.9rem',
-        cursor: disabled ? 'default' : 'pointer',
-        opacity: disabled ? 0.5 : 1,
-        transition: 'opacity 0.2s ease',
-    };
 }
 
 export default function AccountSettings() {
@@ -150,7 +132,7 @@ export default function AccountSettings() {
             >
                 <form
                     onSubmit={(event) => void handleSaveProfile(event)}
-                    style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}
+                    className="flex flex-col"
                 >
                     <FormGroup
                         label={translateAccount('name_label', 'Name')}
@@ -199,11 +181,11 @@ export default function AccountSettings() {
                             />
                         </FormGroup>
                     )}
-                    <div>
+                    <div className="flex justify-end">
                         <button
                             type="submit"
                             disabled={!profileDirty || savingProfile}
-                            style={buttonStyle(!profileDirty || savingProfile)}
+                            className="btn-gnosi btn-gnosi-primary"
                         >
                             {savingProfile
                                 ? <BusySpinner size={15} />
@@ -221,7 +203,7 @@ export default function AccountSettings() {
             >
                 <form
                     onSubmit={(event) => void handleChangePassword(event)}
-                    style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}
+                    className="flex flex-col"
                 >
                     <FormGroup
                         label={translateAccount('current_password_label', 'Current password')}
@@ -268,11 +250,11 @@ export default function AccountSettings() {
                             autoComplete="new-password"
                         />
                     </FormGroup>
-                    <div>
+                    <div className="flex justify-end">
                         <button
                             type="submit"
                             disabled={savingPassword}
-                            style={buttonStyle(savingPassword)}
+                            className="btn-gnosi btn-gnosi-primary"
                         >
                             {savingPassword
                                 ? <BusySpinner size={15} />

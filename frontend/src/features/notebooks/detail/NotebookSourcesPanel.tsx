@@ -3,11 +3,13 @@ import type { NotebookController } from './useNotebookController';
 import { CheckCheck, ChevronDown, ChevronLeft, ChevronRight, Folder, FolderPlus, Pencil, Plus, Trash2 } from 'lucide-react';
 import { NotebookRecommendations } from './NotebookRecommendations';
 import NotebookResourceCard from './NotebookResourceCard';
+import { isEmptyNotebook } from './notebookModel';
 
 export default function NotebookSourcesPanel({ controller }: { controller: NotebookController }) {
     const { t } = useTranslation();
     const { notebook, mobileTab, useResponsiveTabs, chatOptions, sources, load, selectedSourceIds, collapsedGroupIds, allSourcesSelected, toggleAllSources, toggleCollapse, toggleGroupSources, getGroupSourceIds, setEditingGroup, setShowGroupModal, setShowAdd, handleDeleteGroup } = controller;
     const sourcePageCount = Math.max(1, Math.ceil((sources.total || 0) / (sources.page_size || 50)));
+    const empty = isEmptyNotebook(notebook);
     const customGroups = notebook.groups || [];
     const groupedResourceIds = new Set(customGroups.flatMap((g) => g.resource_ids));
     const ungroupedResources = sources.items.filter((r) => !groupedResourceIds.has(r.resource_id));
@@ -47,7 +49,7 @@ export default function NotebookSourcesPanel({ controller }: { controller: Noteb
                                     >
                                         <FolderPlus size={17} />
                                     </button>
-                                    <button
+                                    {!empty && <button
                                         type="button"
                                         className="notebook-icon-button"
                                         onClick={() => { setShowAdd(true); }}
@@ -55,7 +57,7 @@ export default function NotebookSourcesPanel({ controller }: { controller: Noteb
                                         aria-label={t('notebooks.add_resources', 'Add Resources')}
                                     >
                                         <Plus size={17} />
-                                    </button>
+                                    </button>}
                                 </>
                             )}
                         </div>
@@ -64,6 +66,19 @@ export default function NotebookSourcesPanel({ controller }: { controller: Noteb
                         <NotebookRecommendations key={notebook.id} notebookId={notebook.id} onImport={() => load()} />
                     )}
                     <div className="notebook-source-list">
+                        {empty && (
+                            <div className="flex flex-col items-center gap-3 px-3 py-6 text-center">
+                                <p className="text-sm text-[var(--text-secondary)]">
+                                    {t('notebooks.empty_sources', 'This notebook has no sources yet.')}
+                                </p>
+                                {notebook.can_manage && (
+                                    <button type="button" className="gnosi-button gnosi-button--primary" onClick={() => { setShowAdd(true); }}>
+                                        <Plus size={17} aria-hidden="true" />
+                                        {t('notebooks.add_first_source', 'Add the first source')}
+                                    </button>
+                                )}
+                            </div>
+                        )}
                         {customGroups.map((group) => {
                             const grpSourceIds = getGroupSourceIds(group);
                             const selectedCount = grpSourceIds.filter((id) => selectedSourceIds.has(id)).length;

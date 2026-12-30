@@ -369,7 +369,7 @@ export function VaultMarkdown({
                 if (mediaLabel.startsWith('video: ')) return <video className="max-w-full rounded-md" controls preload="metadata" src={mediaUrl} aria-label={mediaLabel} />;
                 return <a className="text-[var(--gnosi-primary)] hover:underline" href={mediaUrl}>{children}</a>;
             }
-            return <a className="text-[var(--gnosi-primary)] hover:underline" href={href} {...rest}>{children}</a>;
+            return <a className="gnosi-content-link text-[var(--gnosi-primary)] hover:underline" href={href} {...rest}>{children}</a>;
         },
         code: ({ className, children, node: _node, ...props }) => {
             if (canQueryVault && /(?:^|\s)language-(?:query|search)(?:\s|$)/u.test(className ?? '')) {

@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 
 import { GnosiToggle } from '../../../shared/ui/settings/SettingsPrimitives';
 import '../../settings/styles/settings-controls.css';
+import { MailComposeButton } from './MailComposeButton';
 import { useMailTags } from '../hooks/useMailTags';
 import { useMailViews } from '../hooks/useMailViews';
 import type {
@@ -132,16 +133,17 @@ export default function MailSidebar({
 
   return (
     <>
-      <div className="flex flex-col h-full w-64 bg-[var(--sidebar-bg)] border-r border-[var(--sidebar-border)] shrink-0">
-        <div className="px-3 pt-3 pb-2 flex items-center justify-between gap-2 relative">
+      <div className="flex flex-col h-full w-[13.5rem] bg-[var(--sidebar-bg)] border-r border-[var(--sidebar-border)] shrink-0">
+        <div className="px-2 pt-3 pb-2 flex items-center justify-between gap-1 relative">
           <button
             aria-expanded={showAccountSelector}
+            title={accountLabel}
             className="flex items-center gap-2 flex-1 min-w-0 px-2 py-1.5 rounded-lg hover:bg-[var(--bg-secondary)] transition-colors"
             onClick={() => {
               setShowAccountSelector((visible) => !visible);
             }}
           >
-            <div className="w-5 h-5 rounded bg-[var(--gnosi-blue)] flex items-center justify-center text-white text-[10px] font-bold shrink-0">
+            <div className="w-5 h-5 rounded bg-[var(--gnosi-action-bg)] flex items-center justify-center text-white text-[10px] font-bold shrink-0">
               {accountInitial}
             </div>
             <span className="text-[13px] font-medium text-[var(--text-primary)] truncate">
@@ -152,13 +154,7 @@ export default function MailSidebar({
               size={13}
             />
           </button>
-          <button
-            className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors shrink-0"
-            onClick={onCompose}
-            title={t('mail.compose', 'Compose')}
-          >
-            <Plus size={18} />
-          </button>
+          <MailComposeButton onCompose={onCompose} />
           {showAccountSelector && (
             <div className="absolute top-14 left-2 right-2 z-[var(--z-modal-dropdown)] max-h-[60vh] overflow-y-auto bg-[var(--bg-primary)] border border-[var(--border-primary)] rounded-xl shadow-lg py-1 animate-in fade-in zoom-in-95 duration-150">
               <div className="px-3 py-1.5 text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
@@ -174,7 +170,7 @@ export default function MailSidebar({
                   setShowAccountSelector(false);
                 }}
               >
-                <div className={`w-2 h-2 rounded-full ${selectedAccount === null ? 'bg-[var(--gnosi-blue)]' : 'bg-[var(--border-primary)]'}`} />
+                <div className={`w-2 h-2 rounded-full ${selectedAccount === null ? 'bg-[var(--gnosi-action-bg)]' : 'bg-[var(--border-primary)]'}`} />
                 {t('mail.all_accounts')}
               </button>
               {accounts.map((account) => {
@@ -195,7 +191,7 @@ export default function MailSidebar({
                         setShowAccountSelector(false);
                       }}
                     >
-                      <div className={`w-2 h-2 rounded-full shrink-0 ${isSelected ? 'bg-[var(--gnosi-blue)]' : 'bg-[var(--border-primary)]'}`} />
+                      <div className={`w-2 h-2 rounded-full shrink-0 ${isSelected ? 'bg-[var(--gnosi-action-bg)]' : 'bg-[var(--border-primary)]'}`} />
                       <span className="truncate" title={address}>{address}</span>
                     </button>
                     {onToggleAccountVisibility && (
@@ -214,12 +210,12 @@ export default function MailSidebar({
           )}
         </div>
         <div className="px-3 pb-3">
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]" size={13} />
+          <div className="workspace-list-search">
+            <Search size={14} aria-hidden="true" />
             <input
-              className="w-full bg-[var(--bg-secondary)] border border-transparent focus:border-[var(--border-primary)] focus:bg-[var(--bg-primary)] text-[13px] text-[var(--text-primary)] placeholder-[var(--text-secondary)] pl-7 pr-3 py-1.5 rounded-lg outline-none transition-all"
               onChange={handleSearchChange}
               placeholder={t('mail.search')}
+              aria-label={t('mail.search')}
               type="text"
               value={searchValue}
             />

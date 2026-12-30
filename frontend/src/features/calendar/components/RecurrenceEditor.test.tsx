@@ -53,7 +53,7 @@ describe('RecurrenceEditor', () => {
 
         const monday = [...document.body.querySelectorAll('button')]
             .find((button) => button.textContent === 'Mon');
-        expect(monday?.className).toContain('bg-[var(--gnosi-primary)]');
+        expect(monday?.className).toContain('bg-[var(--gnosi-action-bg)]');
         act(() => { monday?.click(); });
         expect(onChange).toHaveBeenCalledWith('FREQ=WEEKLY;BYDAY=WE');
     });

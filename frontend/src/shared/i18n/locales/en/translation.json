@@ -155,9 +155,9 @@
   "vault_add_local_property": "Add local property",
   "vault_manage_fields": "Manage fields",
   "vault_welcome_title": "Welcome",
-  "vault_welcome_subtitle": "Select a knowledge page or",
+  "vault_welcome_subtitle": "Select a page or create one",
   "vault_welcome_create_page": "Create a page",
-  "vault_welcome_create_db": "Create a DB",
+  "vault_welcome_create_db": "Create a database",
   "vault": {
     "history": {
       "title": "Version History",
@@ -214,6 +214,7 @@
     "add_author": "Add author"
   },
   "common": {
+    "copied": "Copied",
     "knowledge": "Knowledge",
     "vault_label": "Vault",
     "gallery_content_preview": "Page content preview",
@@ -563,7 +564,9 @@
     "close_panel": "Close panel",
     "calendar_color_updated_success": "Calendar color updated",
     "calendar_color_update_error": "Could not update the calendar color",
-    "error_deleting_event": "Could not delete the event"
+    "error_deleting_event": "Could not delete the event",
+    "choose_view": "Calendar view",
+    "more_controls": "More calendar options"
   },
   "sidebar": {
     "main_navigation": "Main navigation",
@@ -1662,6 +1665,7 @@
       "alias_name_placeholder": "Name (optional)",
       "signature": "Signature",
       "sig_abbr": "Sig",
+      "signature_notice": "Email signature privacy notice",
       "alias_signature": "Alias signature",
       "add_alias": "+ Add alias",
       "certificate_placeholder": "/path/to/certificate.crt"
@@ -2029,8 +2033,8 @@
       "ai": "Artificial Intelligence",
       "notion": "Import Notion",
       "translate": "Translation",
-      "profile": "Profile",
-      "account": "Account",
+      "profile": "Assistant profile",
+      "account": "Account details",
       "hotkeys": "Keyboard shortcuts",
       "notifications": "Notifications"
     },
@@ -2062,6 +2066,8 @@
     "general": {
       "sections_label": "General settings sections",
       "system_title": "System Settings",
+      "system_short": "System",
+      "files_short": "Files",
       "workspace_name_desc": "Identifier of your digital brain.",
       "workspace_name_placeholder": "My Digital Knowledge",
       "workspace_type": "Workspace Type",
@@ -2107,7 +2113,7 @@
     },
     "profile": {
       "sections_label": "Profile sections",
-      "title": "User Profile",
+      "title": "Assistant profile",
       "desc": "Your digital identity and contact information.",
       "assistant_section": "Assistant Configuration",
       "ai_username_label": "Username (AI)",
@@ -3693,7 +3699,7 @@
     "account": {
       "title": "Account",
       "no_session": "There is no active session: this section is only available with authentication enabled.",
-      "profile_section": "Account profile",
+      "profile_section": "Account details",
       "name_label": "Name",
       "email_label": "Email",
       "email_desc": "This is your sign-in identifier. Changing it requires your current password.",
@@ -4148,6 +4154,7 @@
     "availability_inserted": "Availability inserted",
     "sent_ok": "Sent successfully!",
     "send_error": "The message could not be sent.",
+    "send_partial": "The server accepted the message for only some recipients. Your draft is still here. Check the recipients before sending again to avoid duplicates.",
     "send_unknown": "Delivery could not be confirmed. Your message and attachments are still here. Check Sent before trying again to avoid sending a duplicate.",
     "send_in_progress": "This account is still sending a message. Wait and check Sent before trying again.",
     "archive_ok": "Email archived",
@@ -4168,7 +4175,9 @@
     "reply_all_title": "Reply all",
     "forward_title": "Forward",
     "send_btn": "Send email",
-    "ai_draft": "AI Assist",
+    "ai_draft": "AI help",
+    "smart_analysis": "Smart analysis",
+    "editor_hint": "Write a message or press / for commands.",
     "ai_draft_ok": "Draft generated with AI",
     "ai_draft_error": "Error generating draft",
     "select_mail": "Select an email",
@@ -4331,6 +4340,18 @@
     "undo_error": "Could not undo",
     "undo_label_trashed": "Deleted",
     "undo_label_archived": "Archived",
+    "manage_tags": "Manage",
+    "no_destinations": "No other folders",
+    "tag_colors": [
+      "Red",
+      "Orange",
+      "Yellow",
+      "Green",
+      "Blue",
+      "Violet",
+      "Pink",
+      "Grey"
+    ],
     "tag_name_placeholder": "Tag name...",
     "no_tags": "No tags",
     "delete_tag_tooltip": "Delete tag",
@@ -5265,7 +5286,8 @@
     "no_src": "There is no PDF to display",
     "open_external": "Open with the system app",
     "open_external_error": "Could not open externally: {{message}}",
-    "cite_no_doc": "The resource has no document to open at the citation."
+    "cite_no_doc": "The resource has no document to open at the citation.",
+    "more_tools": "More reader tools"
   },
   "pdf_quotes": {
     "copied": "Quote copied to the clipboard. Paste it into the document.",
@@ -5337,8 +5359,12 @@
     "schedule_button": "Schedule",
     "publishing": "Publishing...",
     "confirm_schedule": "Confirm Schedule",
-    "publish_now": "Publish Now",
-    "scheduler_title": "Schedule Post",
+    "publish_now": "Publish now",
+    "schedule_hour": "+1 hour",
+    "schedule_three_hours": "+3 hours",
+    "schedule_morning": "Tomorrow 9:00",
+    "schedule_evening": "Tomorrow 18:00",
+    "scheduler_title": "Schedule post",
     "scheduler_will_publish": "It will publish on:",
     "scheduler_confirm": "Confirm",
     "column_empty": "No recent posts",
@@ -5373,7 +5399,8 @@
         "label": "Hashtag",
         "desc": "Track specific tags"
       }
-    }
+    },
+    "stream_error": "This stream could not be loaded."
   },
   "tags": {
     "empty": "No tags yet. Add some via the \"tags\" property.",
@@ -5444,6 +5471,8 @@
   },
   "content_calendar": {
     "loading": "Loading calendar...",
+    "previous_week": "Previous week",
+    "next_week": "Next week",
     "cancel_post_button": "Cancel",
     "post_cancelled": "Post canceled",
     "cancel_post_error": "Error cancelling post",
@@ -5594,6 +5623,7 @@
       "show_semantic_hint": "Pending Knowledge proposals; they do not modify notes."
     },
     "controls": {
+      "minimap": "Minimap",
       "fullscreen": "Fullscreen",
       "recenter": "Recenter",
       "zoom_in": "Zoom in",
@@ -6200,7 +6230,8 @@
     "search_failed": "Could not search the Vault. Please try again.",
     "searching": "Searching notes…",
     "load_more": "More results",
-    "result_count": "{{count}} notes"
+    "result_count_one": "{{count}} note",
+    "result_count_other": "{{count}} notes"
   },
   "chat": {
     "current_source_context": "{{source}} context",
@@ -6391,6 +6422,8 @@
     "runtime_unavailable_tools_help_other": "{{count}} assigned tools are unavailable in this runtime.",
     "runtime_review_settings": "Review settings",
     "expand_chat": "Expand chat",
+    "dock": "Dock assistant to the side",
+    "undock": "Float assistant",
     "minimize_chat": "Minimize chat",
     "close_chat": "Close chat",
     "sessions": "Sessions",
@@ -6676,7 +6709,8 @@
     "new_workspace": "New Workspace",
     "workspaces_save_placeholder": "Save the {{count}} open tabs as…",
     "workspaces_empty": "No saved workspaces yet.",
-    "workspace_restore_error": "The workspace could not be restored. A document may be unavailable. Your open tabs are kept."
+    "workspace_restore_error": "The workspace could not be restored. A document may be unavailable. Your open tabs are kept.",
+    "open_tabs": "Open tabs"
   },
   "drawings": {
     "load_error": "Error loading drawings",
@@ -7698,7 +7732,8 @@
     "no_resources": "No Resources found.",
     "resources_error": "Resources could not be loaded.",
     "search_notebooks": "Search notebooks...",
-    "notebook_count": "{{count}} notebook(s)",
+    "notebook_count_one": "{{count}} notebook",
+    "notebook_count_other": "{{count}} notebooks",
     "library_error": "The notebook library could not be loaded.",
     "empty_title": "Create your first grounded notebook",
     "empty_description": "Choose one or more Resources. Gnosi will index only their attachment and URL fields.",
@@ -7777,7 +7812,10 @@
     "group_name_placeholder": "e.g. Primary sources",
     "move_to_group": "Move to group...",
     "ungrouped": "Ungrouped",
-    "group_empty": "No sources in this group."
+    "group_empty": "No sources in this group.",
+    "empty_sources": "This notebook has no sources yet.",
+    "add_first_source": "Add the first source",
+    "chat_unavailable_title": "No sources are available yet"
   },
   "release_notes": {
     "title": "What's new in Gnosi",

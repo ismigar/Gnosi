@@ -156,7 +156,7 @@ function PublishingSession({ onClose, onBack, context, invalidate }: PublishingP
                         <button className={`${button} mt-2`} type="button" disabled={busy || !selected.length} onClick={() => { setSelected([]); setPreview(null); }}>{t('publishing.clear_selection', 'Clear selection')}</button>
                     </section>
                     <div className="flex flex-wrap gap-2"><button className={button} type="button" disabled={busy || !valid} onClick={() => { void review(); }}>{t('publishing.preview', 'Preview selected notes')}</button>
-                        <button className="rounded-lg bg-[var(--gnosi-blue)] px-4 py-2 text-sm font-medium text-white disabled:opacity-50" type="button" disabled={busy || !preview} onClick={() => { void publish(); }}>{editing ? t('publishing.update', 'Publish update') : t('publishing.publish', 'Publish this preview')}</button>
+                        <button className="rounded-lg bg-[var(--gnosi-action-bg)] px-4 py-2 text-sm font-medium text-white disabled:opacity-50" type="button" disabled={busy || !preview} onClick={() => { void publish(); }}>{editing ? t('publishing.update', 'Publish update') : t('publishing.publish', 'Publish this preview')}</button>
                         <button className={button} type="button" disabled={busy} onClick={onBack}>{t('publishing.back', 'Back to share links')}</button></div>
                     {preview && shown && <section className="rounded-xl border border-[var(--border-primary)] p-4" aria-label={t('publishing.preview_content', 'Publication preview')}>
                         <p className="mb-3 text-sm text-[var(--text-secondary)]">{t('publishing.preview_exact', 'Publishing will use this exact snapshot. This preview expires in 15 minutes.')}</p>

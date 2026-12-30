@@ -28,7 +28,7 @@
 }
 
 .gnosi-toggle.active {
-    background: var(--gnosi-primary);
+    background: var(--gnosi-action-bg);
 }
 
 /* Anell de focus visible per a navegació amb teclat (role="switch"). */

@@ -101,6 +101,7 @@
     "add_author": "Ajouter un auteur"
   },
   "common": {
+    "copied": "Copié",
     "knowledge": "Connaissance",
     "vault_label": "Vault",
     "gallery_content_preview": "Aperçu du contenu de la page",
@@ -317,9 +318,9 @@
   "vault_add_local_property": "Ajouter une propriété locale",
   "vault_manage_fields": "Gérer les champs",
   "vault_welcome_title": "Bienvenue",
-  "vault_welcome_subtitle": "Sélectionne une page de connaissance ou",
+  "vault_welcome_subtitle": "Sélectionnez une page ou créez-en une",
   "vault_welcome_create_page": "Crée une page",
-  "vault_welcome_create_db": "Crée une BD",
+  "vault_welcome_create_db": "Créer une base de données",
   "fs_picker": {
     "title_any": "Sélectionner un fichier ou un dossier",
     "title_file": "Sélectionner un fichier",
@@ -1749,6 +1750,7 @@
       "alias_name_placeholder": "Nom (facultatif)",
       "signature": "Signature",
       "sig_abbr": "Sig",
+      "signature_notice": "Confidentialité de la signature e-mail",
       "alias_signature": "Signature de l'alias",
       "add_alias": "+ Ajouter un alias",
       "certificate_placeholder": "/chemin/vers/certificat.crt"
@@ -2099,7 +2101,7 @@
     "tabs": {
       "social": "Social",
       "general": "Général",
-      "profile": "Profil",
+      "profile": "Profil de l’assistant",
       "workspace": "Espace de travail",
       "references": "Références",
       "api": "API et jetons",
@@ -2116,7 +2118,7 @@
       "ai": "Intelligence Artificielle",
       "notion": "Importer Notion",
       "translate": "Traduction",
-      "account": "Compte",
+      "account": "Informations du compte",
       "hotkeys": "Raccourcis clavier",
       "notifications": "Notifications"
     },
@@ -2149,6 +2151,8 @@
       "sections_label": "Sections des paramètres généraux",
       "workspace_name": "Nom de l'espace de travail",
       "system_title": "Configuration du Système",
+      "system_short": "Système",
+      "files_short": "Fichiers",
       "workspace_name_desc": "Identifiant de ton cerveau numérique.",
       "workspace_name_placeholder": "Mon Connaissance Numérique",
       "workspace_type": "Type d'espace de travail",
@@ -2350,7 +2354,7 @@
     },
     "profile": {
       "sections_label": "Sections du profil",
-      "title": "Profil utilisateur",
+      "title": "Profil de l’assistant",
       "desc": "Votre identité numérique et vos coordonnées.",
       "assistant_section": "Configuration de l'Assistant",
       "ai_username_label": "Nom d'utilisateur (IA)",
@@ -2482,7 +2486,7 @@
     "account": {
       "title": "Compte",
       "no_session": "Aucune session active : cette section n'est disponible qu'avec l'authentification activée.",
-      "profile_section": "Profil du compte",
+      "profile_section": "Informations du compte",
       "name_label": "Nom",
       "email_label": "Email",
       "email_desc": "C'est votre identifiant de connexion. Le changer demande le mot de passe actuel.",
@@ -2874,6 +2878,7 @@
     "availability_inserted": "Disponibilité insérée",
     "sent_ok": "Envoyé avec succès !",
     "send_error": "Erreur lors de l'envoi",
+    "send_partial": "Le serveur a accepté le message pour certains destinataires seulement. Le brouillon est conservé. Vérifiez les destinataires avant un nouvel envoi pour éviter les doublons.",
     "send_unknown": "L’envoi n’a pas pu être confirmé. Le message et les pièces jointes sont conservés ici. Vérifiez les messages envoyés avant de réessayer pour éviter un doublon.",
     "send_in_progress": "Ce compte envoie encore un message. Patientez et vérifiez les messages envoyés avant de réessayer.",
     "archive_ok": "Email archivé",
@@ -2882,7 +2887,7 @@
     "delete_error": "Erreur lors de la suppression",
     "starred_added": "Ajouté aux favoris",
     "starred_removed": "Retiré des favoris",
-    "snooze": "Rappel (Snooze)",
+    "snooze": "Reporter",
     "snooze_1h": "Dans 1 heure",
     "snooze_tomorrow": "Demain matin",
     "snooze_next_week": "La semaine prochaine",
@@ -2894,7 +2899,9 @@
     "reply_all_title": "Répondre à tous",
     "forward_title": "Transférer",
     "send_btn": "Envoyer l'email",
-    "ai_draft": "IA Assist",
+    "ai_draft": "Aide IA",
+    "smart_analysis": "Analyse intelligente",
+    "editor_hint": "Écrivez un message ou tapez « / » pour voir les commandes.",
     "ai_draft_ok": "Brouillon généré avec l'IA",
     "ai_draft_error": "Erreur lors de la génération du brouillon",
     "select_mail": "Sélectionnez un email",
@@ -3059,6 +3066,18 @@
     "undo_error": "Impossible d'annuler",
     "undo_label_trashed": "Supprimé",
     "undo_label_archived": "Archivé",
+    "manage_tags": "Gérer",
+    "no_destinations": "Aucun autre dossier",
+    "tag_colors": [
+      "Rouge",
+      "Orange",
+      "Jaune",
+      "Vert",
+      "Bleu",
+      "Violet",
+      "Rose",
+      "Gris"
+    ],
     "tag_name_placeholder": "Nom de l'étiquette...",
     "no_tags": "Aucune étiquette",
     "delete_tag_tooltip": "Supprimer l'étiquette",
@@ -3844,7 +3863,9 @@
     "close_panel": "Fermer le panneau",
     "calendar_color_updated_success": "Couleur du calendrier mise à jour",
     "calendar_color_update_error": "Impossible de mettre à jour la couleur du calendrier",
-    "error_deleting_event": "Impossible de supprimer l'événement"
+    "error_deleting_event": "Impossible de supprimer l'événement",
+    "choose_view": "Vue du calendrier",
+    "more_controls": "Plus d’options du calendrier"
   },
   "share": {
     "title": "Partager par lien…",
@@ -5298,7 +5319,8 @@
     "no_src": "Aucun PDF à afficher",
     "open_external": "Ouvrir avec l'application système",
     "open_external_error": "Impossible d'ouvrir en externe : {{message}}",
-    "cite_no_doc": "La ressource ne contient aucun document à ouvrir pour la citation."
+    "cite_no_doc": "La ressource ne contient aucun document à ouvrir pour la citation.",
+    "more_tools": "Autres outils de lecture"
   },
   "pdf_quotes": {
     "copied": "Citation copiée dans le presse-papiers. Collez-la dans le document.",
@@ -5371,7 +5393,11 @@
     "schedule_button": "Planifier",
     "publishing": "Publication...",
     "confirm_schedule": "Confirmer la programmation",
-    "publish_now": "Publier Maintenant",
+    "publish_now": "Publier maintenant",
+    "schedule_hour": "+1 heure",
+    "schedule_three_hours": "+3 heures",
+    "schedule_morning": "Demain à 9 h",
+    "schedule_evening": "Demain à 18 h",
     "scheduler_title": "Programmer la publication",
     "scheduler_will_publish": "Sera publié le :",
     "scheduler_confirm": "Confirmer",
@@ -5407,7 +5433,8 @@
         "label": "Hashtag",
         "desc": "Suivre des tags spécifiques"
       }
-    }
+    },
+    "stream_error": "Impossible de charger cette colonne."
   },
   "model_comparison": {
     "additional_offers_one": "{{count}} offre supplémentaire",
@@ -5989,6 +6016,8 @@
   },
   "content_calendar": {
     "loading": "Chargement du calendrier...",
+    "previous_week": "Semaine précédente",
+    "next_week": "Semaine suivante",
     "cancel_post_button": "Annuler",
     "post_cancelled": "Publication annulée",
     "cancel_post_error": "Erreur lors de l'annulation de la publication",
@@ -6141,6 +6170,7 @@
       "show_semantic_hint": "Propositions en attente du Connaissance ; elles ne modifient pas les notes."
     },
     "controls": {
+      "minimap": "Mini-carte",
       "fullscreen": "Plein écran",
       "recenter": "Recentrer",
       "zoom_in": "Zoom avant",
@@ -6477,7 +6507,7 @@
   "composer": {
     "title": "Combiner et extraire des notes",
     "subtitle": "Créez et planifiez du contenu pour vos réseaux sociaux.",
-    "social_dashboard_title": "Tableau de bord social",
+    "social_dashboard_title": "Tableau de bord des réseaux sociaux",
     "social_dashboard_desc": "Gérez vos flux et streams de réseaux sociaux.",
     "save_error": "Enregistrez les modifications en attente avant de combiner ou d’extraire des notes.",
     "preview_error": "L’aperçu n’a pas pu être préparé. Enregistrez les modifications en attente et réessayez.",
@@ -6753,7 +6783,10 @@
     "search_failed": "La recherche dans le Vault a échoué. Réessayez.",
     "searching": "Recherche dans les notes…",
     "load_more": "Plus de résultats",
-    "result_count": "{{count}} notes"
+    "result_count_one": "{{count}} note",
+    "result_count_other": "{{count}} notes",
+    "result_count_many": "{{count}} notes",
+    "result_count_zero": "{{count}} notes"
   },
   "chat": {
     "current_source_context": "Contexte de {{source}}",
@@ -6946,6 +6979,8 @@
     "runtime_unavailable_tools_help_many": "{{count}} outils attribués sont indisponibles dans cet environnement.",
     "runtime_review_settings": "Vérifier les paramètres",
     "expand_chat": "Agrandir le chat",
+    "dock": "Ancrer l’assistant sur le côté",
+    "undock": "Afficher l’assistant dans une fenêtre flottante",
     "minimize_chat": "Réduire le chat",
     "close_chat": "Fermer le chat",
     "sessions": "Sessions",
@@ -7238,7 +7273,8 @@
     "new_workspace": "Nouvel espace de travail",
     "workspaces_save_placeholder": "Enregistrer les {{count}} onglets ouverts sous…",
     "workspaces_empty": "Aucun espace enregistré pour l'instant.",
-    "workspace_restore_error": "Impossible de restaurer l'espace de travail. Un document est peut-être indisponible. Vos onglets ouverts sont conservés."
+    "workspace_restore_error": "Impossible de restaurer l'espace de travail. Un document est peut-être indisponible. Vos onglets ouverts sont conservés.",
+    "open_tabs": "Onglets ouverts"
   },
   "drawings": {
     "load_error": "Erreur lors du chargement des dessins",
@@ -7759,7 +7795,9 @@
     "no_resources": "Aucune Ressource trouvée.",
     "resources_error": "Les Ressources n'ont pas pu être chargées.",
     "search_notebooks": "Rechercher des carnets...",
-    "notebook_count": "{{count}} carnet(s)",
+    "notebook_count_one": "{{count}} carnet",
+    "notebook_count_many": "{{count}} carnets",
+    "notebook_count_other": "{{count}} carnets",
     "library_error": "La bibliothèque de carnets n'a pas pu être chargée.",
     "empty_title": "Créez votre premier carnet fondé",
     "empty_description": "Choisissez une ou plusieurs Ressources. Gnosi n'indexera que leurs champs de pièces jointes et d'URL.",
@@ -7838,7 +7876,10 @@
     "group_name_placeholder": "Ex: Sources principales",
     "move_to_group": "Déplacer vers le groupe...",
     "ungrouped": "Non groupé",
-    "group_empty": "Aucune source dans ce groupe."
+    "group_empty": "Aucune source dans ce groupe.",
+    "empty_sources": "Ce carnet ne contient encore aucune source.",
+    "add_first_source": "Ajouter la première source",
+    "chat_unavailable_title": "Aucune source n’est disponible pour le moment"
   },
   "release_notes": {
     "title": "Nouveautés de Gnosi",

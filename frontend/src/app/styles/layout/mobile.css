@@ -16,10 +16,6 @@
     padding-top: 5.25rem;
   }
 
-  .vault-page-overview--bare.vault-page-overview--without-icon {
-    padding-top: 3.75rem;
-  }
-
   .vault-page-overview,
   .vault-page-body {
     padding-inline: 1rem !important;
@@ -97,10 +93,6 @@
     overflow-x: auto;
   }
 
-  .vault-view-result-count {
-    display: none;
-  }
-
   .vault-feed-card__open {
     display: none;
   }
@@ -154,7 +146,10 @@
   }
 
   .vault-page-summary-meta {
-    display: none;
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
   }
 
   .vault-page-summary-badges {
@@ -483,5 +478,17 @@
 
   .gnosi-route-skeleton__panel {
     display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  .app-header .app-header__icon,
+  .app-header .app-header__title-row .gnosi-vault-badge,
+  .app-header .app-header__subtitle { display: none; }
+
+  .app-header .app-header__title {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }

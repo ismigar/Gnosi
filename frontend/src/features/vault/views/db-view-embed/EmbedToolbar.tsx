@@ -11,10 +11,12 @@ export function EmbedToolbar({ model }: { model: EmbedModel ;}) {
     const [addingView, setAddingView] = useState(false);
     const availableViews = model.tableViews.filter(view => view.id && !model.visibleTabs.some(tab => tab.id === view.id));
     return (<><div className="vault-view-toolbar flex items-center justify-between gap-3 mb-2">
-        <div className="flex items-baseline gap-2 min-w-0">
+        <div className="flex flex-wrap items-baseline gap-2 min-w-0">
             {displayHeading && <Heading level={displayLevel}>{displayHeading}</Heading>}
-            <span className="text-[11px] text-[var(--text-tertiary)] font-medium whitespace-nowrap">
-                {t('views_header.records_count', { count: rows.length })}
+            <span role="status" className="vault-view-result-count">
+                {activeFilterCount || searchTerm
+                    ? t('views_header.filtered_records_count', { count: rows.length, total: model.totalCount })
+                    : t('views_header.records_count', { count: rows.length })}
             </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -40,8 +42,6 @@ export function EmbedToolbar({ model }: { model: EmbedModel ;}) {
                 density={feedDensity}
                 onToggleDensity={viewType === 'feed' ? toggleFeedDensity : null}
                 activeFilterCount={activeFilterCount}
-                resultCount={rows.length}
-                totalCount={model.totalCount}
                 presets={quickPresets}
                 onSavePreset={saveQuickPreset}
                 onApplyPreset={applyQuickPreset}

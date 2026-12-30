@@ -27,7 +27,7 @@ export function VaultKanbanColumn({
 }: VaultKanbanColumnProps) {
     const { color, label, notes, status } = column;
     return <div
-        className={`flex w-80 flex-col rounded-xl border bg-[var(--bg-tertiary)]/50 p-3 shadow-sm transition-colors ${dragOverStatus === status ? 'border-[var(--gnosi-primary)] bg-[var(--gnosi-primary)]/5 ring-2 ring-[var(--gnosi-primary)]/20' : 'border-[var(--border-primary)]'}`}
+        className={`flex w-80 flex-col rounded-xl p-2 transition-colors ${dragOverStatus === status ? 'bg-[var(--gnosi-primary)]/5 ring-2 ring-[var(--gnosi-primary)]/40' : 'bg-[var(--bg-secondary)]'}`}
         onDragLeave={canDrag ? (event) => {
             if (!event.currentTarget.contains(event.relatedTarget as Node)) {
                 onDragOverStatus(dragOverStatus === status ? null : dragOverStatus);
@@ -40,21 +40,21 @@ export function VaultKanbanColumn({
         } : undefined}
         onDrop={canDrag ? (event) => { onDrop(event, status); } : undefined}
     >
-        <div className="mb-4 flex items-center justify-between px-1">
-            <h3 className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)] shadow-sm">
+        <div className="mb-3 flex items-center justify-between gap-2 px-2 pt-1">
+            <h3 className="inline-flex min-w-0 items-center gap-2 text-sm font-semibold text-[var(--text-primary)] [overflow-wrap:anywhere]">
                 {color ? <span
                     className="h-2 w-2 shrink-0 rounded-full"
                     style={{ backgroundColor: color }}
                 /> : null}
                 {status === EMPTY_KANBAN_BUCKET ? emptyGroupLabel : label}
             </h3>
-            <span className="rounded-md border border-[var(--border-primary)]/50 bg-[var(--bg-secondary)] px-2 py-0.5 text-[10px] font-bold text-[var(--text-tertiary)]">
+            <span className="text-xs tabular-nums text-[var(--text-secondary)]">
                 {String(notes.length)}
             </span>
         </div>
         <div className="flex flex-col gap-3">
             {renderCards()}
-            {notes.length === 0 ? <div className="rounded-xl border-2 border-dashed border-[var(--border-primary)]/50 bg-[var(--bg-secondary)]/30 py-8 text-center text-[10px] text-[var(--text-tertiary)]">
+            {notes.length === 0 ? <div className="py-8 text-center text-xs text-[var(--text-secondary)]">
                 {noRecordsLabel}
             </div> : null}
         </div>

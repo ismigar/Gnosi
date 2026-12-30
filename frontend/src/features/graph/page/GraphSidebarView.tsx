@@ -47,6 +47,7 @@ export function GraphSidebarView({ controller }: GraphSidebarViewProps) {
       }}
       pathResult={controller.pathResult}
       getNodeLabel={getNodeLabel}
+      filters={<GraphFilterSections controller={controller} />}
       afterWidgets={(
         <div className="graph-sidebar-widgets">
           <VisualizationSection
@@ -78,7 +79,6 @@ export function GraphSidebarView({ controller }: GraphSidebarViewProps) {
         </div>
       )}
     >
-      <GraphFilterSections controller={controller} />
       {controller.selectedNode && (
         <div className="section">
           <div id="depth-controls" className="depth-controls" style={{ display: 'block' }}>

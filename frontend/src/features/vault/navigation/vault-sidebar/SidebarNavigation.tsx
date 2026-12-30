@@ -7,7 +7,9 @@ export function SidebarNavigation({ view }: { view: SidebarController; }) {
         <div className="vault-sidebar__identity px-3 pt-4 mb-2 flex items-center justify-between group cursor-pointer hover:bg-[var(--bg-secondary)] rounded mx-2 py-1.5 transition-colors">
             <div className="flex min-w-0 items-center gap-2">
                 <div className="w-5 h-5 bg-gnosi/10 rounded flex items-center justify-center text-gnosi font-bold text-[10px]">G</div>
-                <span className="vault-sidebar__navigation-row truncate font-semibold text-[var(--text-primary)]">{t('common.vault_label', 'Vault')}: {activeVaultName || '…'}</span>
+                <span title={activeVaultName} className="truncate font-semibold text-[var(--text-primary)]">
+                    <span className="sr-only">{t('common.vault_label', 'Vault')}: </span>{activeVaultName || '…'}
+                </span>
             </div>
             <button
                 type="button"

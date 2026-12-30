@@ -1,0 +1,50 @@
+.settings-theme-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(0.375rem, 1vw, 0.875rem);
+  margin-bottom: 1.5rem;
+}
+
+.settings-theme-option {
+  padding: 0.5rem;
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-md);
+}
+
+.settings-theme-option:hover { background: var(--sidebar-item-hover); }
+.settings-theme-option[aria-pressed="true"] {
+  color: var(--sidebar-item-active-text);
+  border-color: currentColor;
+  background: var(--sidebar-item-active);
+  font-weight: 650;
+}
+
+.settings-theme-sample {
+  display: grid;
+  place-items: center;
+  height: 3.75rem;
+  margin-bottom: 0.5rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-primary);
+}
+
+.settings-preference-row,
+.settings-preference-row + .customization-section {
+  margin: 0;
+  padding-block: 1.25rem;
+  border-top: 1px solid var(--settings-border);
+}
+
+.settings-preference-row {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.settings-preference-row .gnosi-toggle { flex-shrink: 0; }
+.settings-preference-row .settings-label { font-weight: 600; font-size: 0.9375rem; }
+.settings-preference-row .settings-desc { margin-bottom: 0; max-width: 36rem; }

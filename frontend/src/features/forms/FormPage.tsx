@@ -1,3 +1,4 @@
+import '../../shared/ui/public-form.css';
 import { LoadingIndicator } from '../../shared/ui/loading/ActivityIndicator';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
@@ -55,8 +56,8 @@ function PublicFormView({ token }: { token: string }) {
         : t('forms.retry_error', 'We could not confirm your response. Retry to check the same submission; it will not be sent twice.'));
     } finally { setBusy(false); }
   }
-  return <main className="min-h-screen bg-[var(--bg-secondary)] px-4 py-10 text-[var(--text-primary)]">
-    <div className="mx-auto max-w-2xl rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-primary)] p-6 sm:p-8">
+  return <main className="gnosi-public-form">
+    <div className="gnosi-public-form__content">
       {loading ? <p role="status"><LoadingIndicator announce={false}>{t('common.loading', 'Loading...')}</LoadingIndicator></p> : submitted ? <div role="status">
         <h1 className="text-2xl font-semibold">{t('forms.received_title', 'Response received')}</h1>
         <p className="mt-3">{t('forms.received', 'Thank you. Your response has been saved.')}</p>

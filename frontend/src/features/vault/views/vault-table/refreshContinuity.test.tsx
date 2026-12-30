@@ -4,6 +4,7 @@ import { patchVaultTablePage } from '../../../../shared/api/vault-table';
 import { transportFetch } from '../../../../shared/api/transports';
 import { subscribeWindowEvent } from '../../../../shared/platform/browser-events';
 import { PaneVisibilityContext } from '../../../../shared/ui/PaneVisibility';
+import { OPTION_COLOR_PALETTE } from '../../../../shared/records/model/optionCatalogUtils';
 import { act, useLayoutEffect, type Key } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mountTestComponent } from '../../../../../tests/mount-react';
@@ -64,6 +65,41 @@ function viewport(container: HTMLElement) {
   const found = container.querySelector<HTMLElement>('[data-vault-table-scroll]');
   if (!found) throw new Error('Missing table viewport'); return found;
 }
+it.each([false, true])('keeps every catalog status legible independently of its color (list=%s)', isListView => {
+  const options = OPTION_COLOR_PALETTE.map((color, i) => ({ name: `State ${String(i)}`, color }));
+  const table = mountTable({
+    isListView,
+    notes: options.map(({ name }) => ({ id: name, title: name, metadata: { Text: name } })),
+    schema: { Text: 'status', Text_config: { options } },
+  });
+  const cells = [...table.container.querySelectorAll('td[data-grid-field="Text"]')];
+  expect(cells.map(cell => cell.textContent).sort()).toEqual(options.map(option => option.name).sort());
+  const colors = cells.map(cell => cell.querySelector<HTMLElement>('[aria-hidden=true]')?.style.backgroundColor);
+  expect(colors.every(Boolean)).toBe(true);
+  expect(new Set(colors).size).toBe(options.length);
+  expect(cells.every(cell => !cell.querySelector('[style*="color"]:not([aria-hidden=true])'))).toBe(true);
+});
+it('reveals the active cell and returns to a scrolling title in a narrow pane', () => {
+  const table = mountTable();
+  const scroll = viewport(table.container);
+  const title = scroll.querySelector<HTMLElement>('td[data-title-cell]');
+  const gutter = title?.previousElementSibling;
+  const text = title?.nextElementSibling;
+  if (!title || !gutter || !text) throw new Error('Missing first data row');
+  Object.defineProperty(scroll, 'clientWidth', { value: 390 });
+  title.style.position = 'relative';
+  vi.spyOn(gutter, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 112, 48));
+  vi.spyOn(title, 'getBoundingClientRect').mockImplementation(() => new DOMRect(112 - scroll.scrollLeft, 0, 250, 48));
+  vi.spyOn(text, 'getBoundingClientRect').mockImplementation(() => new DOMRect(362 - scroll.scrollLeft, 0, 180, 48));
+  act(() => { table.model().moveCursor(0, 1, false); });
+  expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(scroll.clientWidth);
+  expect(text.getAttribute('data-active-cell')).toBe('true');
+  expect(table.container.querySelector<HTMLInputElement>('[aria-label="table.formula_input"]')?.value).toBe(text.textContent);
+  act(() => { table.model().moveCursor(0, -1, true); });
+  expect(scroll.scrollLeft).toBe(0);
+  expect(title.getAttribute('data-active-cell')).toBe('true');
+  expect(text.getAttribute('aria-selected')).toBe('true');
+});
 it('keeps the loaded window, selected column and scroll when unrelated records are inserted', () => {
   const original = Array.from({ length: 160 }, (_, index) => row(`row-${String(index)}`));
   const table = mountTable({ notes: original });

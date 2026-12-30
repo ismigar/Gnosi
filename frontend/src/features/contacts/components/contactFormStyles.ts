@@ -26,14 +26,13 @@ export const labelStyle: CSSProperties = {
     gap: '8px',
     fontSize: '12px',
     fontWeight: '600',
-    color: 'var(--text-tertiary)',
-    opacity: 0.8,
+    color: 'var(--text-secondary)',
 };
 
 export const sectionTitleStyle: CSSProperties = {
     fontSize: '11px',
     fontWeight: '700',
-    color: 'var(--text-tertiary)',
+    color: 'var(--text-secondary)',
     textTransform: 'uppercase',
     letterSpacing: '0.05em',
     marginBottom: '16px',

@@ -260,6 +260,7 @@ export const Minimap = ({
     return (
         <div
             ref={containerRef}
+            className="graph-minimap"
             data-testid="graph-minimap"
             style={{
                 position: 'absolute',

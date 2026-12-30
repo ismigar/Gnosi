@@ -155,9 +155,9 @@
   "vault_add_local_property": "Añadir propiedad local",
   "vault_manage_fields": "Gestionar campos",
   "vault_welcome_title": "Hola",
-  "vault_welcome_subtitle": "Selecciona una página o",
+  "vault_welcome_subtitle": "Selecciona una página o crea una nueva",
   "vault_welcome_create_page": "Crea una página",
-  "vault_welcome_create_db": "Crea una DB",
+  "vault_welcome_create_db": "Crear una base de datos",
   "autoria": {
     "first_name": "Nombre",
     "surname1": "Apellido 1",
@@ -165,6 +165,7 @@
     "add_author": "Añadir autor"
   },
   "common": {
+    "copied": "Copiado",
     "knowledge": "Conocimiento",
     "vault_label": "Vault",
     "gallery_content_preview": "Vista previa del contenido de la página",
@@ -514,7 +515,9 @@
     "close_panel": "Cerrar panel",
     "calendar_color_updated_success": "Color del calendario actualizado",
     "calendar_color_update_error": "No se pudo actualizar el color del calendario",
-    "error_deleting_event": "No se pudo eliminar el evento"
+    "error_deleting_event": "No se pudo eliminar el evento",
+    "choose_view": "Vista del calendario",
+    "more_controls": "Más opciones del calendario"
   },
   "sidebar": {
     "main_navigation": "Navegación principal",
@@ -1622,6 +1625,7 @@
       "alias_name_placeholder": "Nombre (opcional)",
       "signature": "Firma",
       "sig_abbr": "Sig",
+      "signature_notice": "LOPD firma de correo",
       "alias_signature": "Firma del alias",
       "add_alias": "+ Añadir alias",
       "certificate_placeholder": "/ruta/al/certificado.crt"
@@ -1989,8 +1993,8 @@
       "ai": "Inteligencia Artificial",
       "notion": "Importar Notion",
       "translate": "Traducción",
-      "profile": "Perfil",
-      "account": "Cuenta",
+      "profile": "Perfil del asistente",
+      "account": "Datos de la cuenta",
       "hotkeys": "Atajos de teclado",
       "notifications": "Notificaciones"
     },
@@ -2022,6 +2026,8 @@
     "general": {
       "sections_label": "Secciones de configuración general",
       "system_title": "Configuración del Sistema",
+      "system_short": "Sistema",
+      "files_short": "Archivos",
       "workspace_name_desc": "Identificador de tu cerebro digital.",
       "workspace_name_placeholder": "Mi Conocimiento Digital",
       "workspace_type": "Tipo de Workspace",
@@ -2067,7 +2073,7 @@
     },
     "profile": {
       "sections_label": "Secciones del perfil",
-      "title": "Perfil de Usuario",
+      "title": "Perfil del asistente",
       "desc": "Tu identidad digital y datos de contacto.",
       "assistant_section": "Configuración del Asistente",
       "ai_username_label": "Nombre de usuario (IA)",
@@ -3659,7 +3665,7 @@
     "account": {
       "title": "Cuenta",
       "no_session": "No hay ninguna sesión activa: esta sección solo está disponible con la autenticación activada.",
-      "profile_section": "Perfil de la cuenta",
+      "profile_section": "Datos de la cuenta",
       "name_label": "Nombre",
       "email_label": "Email",
       "email_desc": "Es tu identificador de inicio de sesión. Cambiarlo requiere la contraseña actual.",
@@ -4116,6 +4122,7 @@
     "availability_inserted": "Disponibilidad insertada",
     "sent_ok": "¡Enviado correctamente!",
     "send_error": "No se ha podido enviar el mensaje.",
+    "send_partial": "El servidor solo ha aceptado el mensaje para algunos destinatarios. Se conserva el borrador. Comprueba los destinatarios antes de volver a enviarlo para evitar duplicados.",
     "send_unknown": "No se ha podido confirmar el envío. El mensaje y los adjuntos se conservan aquí. Comprueba Enviados antes de volver a intentarlo para evitar duplicados.",
     "send_in_progress": "Esta cuenta todavía está enviando un mensaje. Espera y comprueba Enviados antes de volver a intentarlo.",
     "archive_ok": "Correo archivado",
@@ -4124,7 +4131,7 @@
     "delete_error": "Error al eliminar",
     "starred_added": "Añadido a favoritos",
     "starred_removed": "Eliminado de favoritos",
-    "snooze": "Recordatorio (Snooze)",
+    "snooze": "Posponer",
     "snooze_1h": "En 1 hora",
     "snooze_tomorrow": "Mañana por la mañana",
     "snooze_next_week": "La semana que viene",
@@ -4136,7 +4143,9 @@
     "reply_all_title": "Responder a todos",
     "forward_title": "Reenviar",
     "send_btn": "Enviar correo",
-    "ai_draft": "IA Assist",
+    "ai_draft": "Ayuda IA",
+    "smart_analysis": "Análisis inteligente",
+    "editor_hint": "Escribe un mensaje o pulsa «/» para ver los comandos.",
     "ai_draft_ok": "Borrador generado con IA",
     "ai_draft_error": "Error generando el borrador",
     "select_mail": "Selecciona un correo",
@@ -4301,6 +4310,18 @@
     "undo_error": "No se ha podido deshacer",
     "undo_label_trashed": "Eliminado",
     "undo_label_archived": "Archivado",
+    "manage_tags": "Gestionar",
+    "no_destinations": "No hay otras carpetas",
+    "tag_colors": [
+      "Rojo",
+      "Naranja",
+      "Amarillo",
+      "Verde",
+      "Azul",
+      "Violeta",
+      "Rosa",
+      "Gris"
+    ],
     "tag_name_placeholder": "Nombre de la etiqueta...",
     "no_tags": "Sin etiquetas",
     "delete_tag_tooltip": "Eliminar etiqueta",
@@ -5298,7 +5319,8 @@
     "no_src": "No hay ningún PDF para mostrar",
     "open_external": "Abrir con la app del sistema",
     "open_external_error": "No se ha podido abrir externamente: {{message}}",
-    "cite_no_doc": "El recurso no tiene ningún documento que abrir en la cita."
+    "cite_no_doc": "El recurso no tiene ningún documento que abrir en la cita.",
+    "more_tools": "Más herramientas del lector"
   },
   "pdf_quotes": {
     "copied": "Cita copiada al portapapeles. Pégala en el documento.",
@@ -5371,8 +5393,12 @@
     "schedule_button": "Programar",
     "publishing": "Publicando...",
     "confirm_schedule": "Confirmar Programación",
-    "publish_now": "Publicar Ahora",
-    "scheduler_title": "Programar Post",
+    "publish_now": "Publicar ahora",
+    "schedule_hour": "+1 hora",
+    "schedule_three_hours": "+3 horas",
+    "schedule_morning": "Mañana a las 9:00",
+    "schedule_evening": "Mañana a las 18:00",
+    "scheduler_title": "Programar publicación",
     "scheduler_will_publish": "Se publicará el:",
     "scheduler_confirm": "Confirmar",
     "column_empty": "No hay publicaciones recientes",
@@ -5407,7 +5433,8 @@
         "label": "Etiqueta",
         "desc": "Sigue etiquetas concretas"
       }
-    }
+    },
+    "stream_error": "No se ha podido cargar esta columna."
   },
   "model_comparison": {
     "additional_offers_one": "{{count}} oferta más",
@@ -5989,6 +6016,8 @@
   },
   "content_calendar": {
     "loading": "Cargando calendario...",
+    "previous_week": "Semana anterior",
+    "next_week": "Semana siguiente",
     "cancel_post_button": "Cancelar",
     "post_cancelled": "Publicación cancelada",
     "cancel_post_error": "Error al cancelar la publicación",
@@ -6141,6 +6170,7 @@
       "show_semantic_hint": "Propuestas pendientes del Conocimiento; no modifican las notas."
     },
     "controls": {
+      "minimap": "Minimapa",
       "fullscreen": "Pantalla Completa",
       "recenter": "Recentrar",
       "zoom_in": "Acercar",
@@ -6477,7 +6507,7 @@
   "composer": {
     "title": "Combina y extrae notas",
     "subtitle": "Crea y programa contenido para tus redes sociales.",
-    "social_dashboard_title": "Panel Social",
+    "social_dashboard_title": "Panel de redes sociales",
     "social_dashboard_desc": "Gestiona tus streams y feeds de redes sociales.",
     "save_error": "Guarda correctamente los cambios pendientes antes de combinar o extraer notas.",
     "preview_error": "No se pudo preparar la vista previa. Guarda los cambios pendientes e inténtalo de nuevo.",
@@ -6753,7 +6783,9 @@
     "search_failed": "No se ha podido buscar en el Vault. Inténtalo de nuevo.",
     "searching": "Buscando en las notas…",
     "load_more": "Más resultados",
-    "result_count": "{{count}} notas"
+    "result_count_one": "{{count}} nota",
+    "result_count_other": "{{count}} notas",
+    "result_count_many": "{{count}} notas"
   },
   "chat": {
     "current_source_context": "Contexto de {{source}}",
@@ -6946,6 +6978,8 @@
     "runtime_unavailable_tools_help_many": "Hay {{count}} herramientas asignadas no disponibles en este entorno.",
     "runtime_review_settings": "Revisar configuración",
     "expand_chat": "Expandir chat",
+    "dock": "Acoplar el asistente a un lado",
+    "undock": "Mostrar el asistente en una ventana flotante",
     "minimize_chat": "Minimizar chat",
     "close_chat": "Cerrar chat",
     "sessions": "Sesiones",
@@ -7238,7 +7272,8 @@
     "new_workspace": "Nuevo Workspace",
     "workspaces_save_placeholder": "Guardar las {{count}} pestañas abiertas como…",
     "workspaces_empty": "Aún no hay espacios guardados.",
-    "workspace_restore_error": "No se ha podido restaurar el espacio de trabajo. Puede que algún documento no esté disponible. Se conservan las pestañas abiertas."
+    "workspace_restore_error": "No se ha podido restaurar el espacio de trabajo. Puede que algún documento no esté disponible. Se conservan las pestañas abiertas.",
+    "open_tabs": "Pestañas abiertas"
   },
   "drawings": {
     "load_error": "Error al cargar dibujos",
@@ -7759,7 +7794,9 @@
     "no_resources": "No se han encontrado Recursos.",
     "resources_error": "No se han podido cargar los Recursos.",
     "search_notebooks": "Buscar cuadernos...",
-    "notebook_count": "{{count}} cuaderno(s)",
+    "notebook_count_one": "{{count}} cuaderno",
+    "notebook_count_many": "{{count}} cuadernos",
+    "notebook_count_other": "{{count}} cuadernos",
     "library_error": "No se ha podido cargar la biblioteca de cuadernos.",
     "empty_title": "Crea tu primer cuaderno fundamentado",
     "empty_description": "Elige uno o más Recursos. Gnosi solo indexará sus campos de adjuntos y URL.",
@@ -7838,7 +7875,10 @@
     "group_name_placeholder": "Ej: Fuentes principales",
     "move_to_group": "Mover al grupo...",
     "ungrouped": "Sin grupo",
-    "group_empty": "No hay fuentes en este grupo."
+    "group_empty": "No hay fuentes en este grupo.",
+    "empty_sources": "Este cuaderno todavía no tiene fuentes.",
+    "add_first_source": "Añade la primera fuente",
+    "chat_unavailable_title": "Todavía no hay fuentes disponibles"
   },
   "release_notes": {
     "title": "Novedades de Gnosi",

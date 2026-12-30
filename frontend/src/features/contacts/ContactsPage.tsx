@@ -152,7 +152,7 @@ export default function ContactsPage() {
         <button
           type="button"
           onClick={handleCreateNew}
-          className="flex items-center gap-1.5 h-7 px-3 bg-[var(--gnosi-action-bg)] hover:opacity-90 text-white rounded-md border-none font-bold text-[11px] uppercase tracking-tight cursor-pointer transition-all shadow-sm"
+          className="gnosi-button gnosi-button--primary hover:opacity-90"
         >
           <Plus size={14} />
           {t('contacts.new_contact', 'New Contact')}

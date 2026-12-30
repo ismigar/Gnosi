@@ -96,7 +96,7 @@ export default function WorkspacesModal({
                             placeholder={t('doc_tabs.workspaces_save_placeholder', "Save the {{count}} open tabs as…", { count: saveable.length })}
                             className="flex-1 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--gnosi-primary)]"
                         />
-                        <button onClick={saveCurrent} disabled={!name.trim() || saveable.length === 0} className="flex items-center gap-1 rounded-lg bg-[var(--gnosi-primary)] px-3 py-2 text-sm font-medium text-white disabled:opacity-50">
+                        <button onClick={saveCurrent} disabled={!name.trim() || saveable.length === 0} className="flex items-center gap-1 rounded-lg bg-[var(--gnosi-action-bg)] px-3 py-2 text-sm font-medium text-white disabled:opacity-50">
                             <Plus size={15} /> {t('common.save', "Save")}
                         </button>
                     </div>

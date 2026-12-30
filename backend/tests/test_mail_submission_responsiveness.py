@@ -320,3 +320,43 @@ def test_gmail_api_submission_distinguishes_lost_transport_from_rejection(monkey
     else:
         assert asyncio.run(submission.submit_mail("fixture@example.test", deliver)) is False
     execute.assert_called_once()
+
+
+@pytest.mark.parametrize("kind", ["plain", "attachment", "reply"])
+@pytest.mark.parametrize("result", ["sent", "wrong_id", "missing_label", "unavailable"])
+def test_gmail_api_confirms_sent_copy(monkeypatch, kind, result):
+    from backend.services import google_mail_service as gmail
+    from backend.domains.mail.services import sent_confirmation
+
+    service = Mock()
+    messages = service.users.return_value.messages.return_value
+    messages.send.return_value.execute.return_value = {"id": "fresh"}
+    service.users.return_value.threads.return_value.get.return_value.execute.return_value = {
+        "messages": [{"id": "original", "payload": {"headers": []}}]
+    }
+    check = messages.get.return_value.execute
+    check.return_value = {
+        "id": "other" if result == "wrong_id" else "fresh",
+        "labelIds": [] if result == "missing_label" else ["SENT"],
+    }
+    if result == "unavailable":
+        check.side_effect = TimeoutError()
+    monkeypatch.setattr(sent_confirmation, "time", Mock())
+    monkeypatch.setattr(gmail, "get_gmail_service", lambda _: service)
+    monkeypatch.setattr(submission, "_account_key", lambda _: ("store", "gmail"))
+    email = "test@example.test"
+
+    async def deliver():
+        if kind == "reply":
+            return gmail.send_reply(email, "thread", "Hi")
+        send = gmail.send_new_message if kind == "plain" else gmail.send_new_message_with_attachments
+        return send(email, "to@example.test", "Hi", "Hello")
+
+    if result == "sent":
+        assert asyncio.run(submission.submit_mail(email, deliver))
+    else:
+        with pytest.raises(HTTPException) as exc:
+            asyncio.run(submission.submit_mail(email, deliver))
+        assert exc.value.detail == {"code": "mail_delivery_unknown"}
+    assert messages.get.call_args.kwargs["id"] == "fresh"
+    messages.send.return_value.execute.assert_called_once()

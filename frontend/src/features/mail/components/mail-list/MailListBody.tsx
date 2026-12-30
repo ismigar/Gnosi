@@ -55,7 +55,7 @@ export function MailListBody({
         ref={listElementRef}
         data-role="mail-list-scroll"
         onScroll={messagePreview.close}
-        className={`flex-1 overflow-y-auto ${controller.selectedIds.size ? 'pb-28 md:pb-20' : ''}`}
+        className={`mail-message-list flex-1 overflow-y-auto ${controller.selectedIds.size ? 'pb-28 md:pb-20' : ''}`}
         tabIndex={0}
         style={{ outline: 'none' }}
       >
@@ -74,7 +74,7 @@ export function MailListBody({
         ) : Object.entries(controller.groupedMessages).map(([title, messages]) => (
           <div key={title} className="mb-2">
             {title && (
-              <h3 className="px-6 py-2 text-[12px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
+              <h3 className="px-6 py-2 text-[12px] font-bold text-[var(--text-secondary)] uppercase tracking-wider truncate">
                 {title}
               </h3>
             )}

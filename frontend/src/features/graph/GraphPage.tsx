@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { useMediaQuery } from '../../shared/hooks/useMediaQuery';
 import { ConnectionList } from './panels/ConnectionList';
 import { Controls } from './panels/Controls';
 import { GraphLoadingState } from '../../shared/ui/loading/GraphLoadingState';
@@ -14,6 +16,8 @@ import {
 
 export default function GraphPage() {
   const { controller, graphViewerRef } = useGraphPageController();
+  const compact = useMediaQuery('(max-width: 767px)');
+  const [mobileMapOpen, setMobileMapOpen] = useState(false);
   if (controller.loading) {
     return <GraphLoadingState />;
   }
@@ -22,6 +26,10 @@ export default function GraphPage() {
       sidebar={<GraphSidebarView controller={controller} />}
       controls={(
         <Controls
+          minimap={compact ? {
+            open: mobileMapOpen,
+            toggle: () => { setMobileMapOpen(open => !open); },
+          } : undefined}
           onZoomIn={() => { graphViewerRef.current?.zoomIn(); }}
           onZoomOut={() => { graphViewerRef.current?.zoomOut(); }}
           onCenter={() => { graphViewerRef.current?.center(); }}
@@ -51,7 +59,7 @@ export default function GraphPage() {
       )}
       containerStyle={{ display: 'block' }}
     >
-      <GraphCanvasView controller={controller} graphViewerRef={graphViewerRef} />
+      <GraphCanvasView showMinimap={!compact || mobileMapOpen} controller={controller} graphViewerRef={graphViewerRef} />
     </Layout>
   );
 }

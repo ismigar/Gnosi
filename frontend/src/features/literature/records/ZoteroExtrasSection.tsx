@@ -206,7 +206,7 @@ export function ZoteroExtrasSection({
                                 value={promoting.columnName}
                             />
                             <button
-                                className="rounded bg-[var(--gnosi-primary)] px-2 py-0.5 text-[11px] text-white hover:opacity-90"
+                                className="rounded bg-[var(--gnosi-action-bg)] px-2 py-0.5 text-[11px] text-white hover:opacity-90"
                                 onClick={() => { void handlePromote(); }}
                                 type="button"
                             >{t('zotero_extras.promote_apply', { defaultValue: 'Apply' })}</button>

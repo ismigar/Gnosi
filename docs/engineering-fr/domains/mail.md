@@ -27,6 +27,7 @@ tests:
   - backend/tests/test_mail_ordered_header_listing.py
   - backend/tests/test_mail_detail_responsiveness.py
   - backend/tests/test_mail_submission_responsiveness.py
+  - backend/tests/test_mail_composer_delivery.py
   - frontend/src/shared/api/mail-specialized.test.ts
   - backend/tests/test_mail_read_negative_contract.py
   - frontend/src/features/mail/components/MailViewer.loading.test.tsx
@@ -290,6 +291,10 @@ en générant un nouveau Content-ID.
 L'éditeur de blocs crée un brouillon converti en HTML et texte adaptés au courrier. L'identité de l'expéditeur, les destinataires, les en-têtes de réponse, les citations, les pièces jointes et le compte du fournisseur sont validés côté serveur. Enregistrer un brouillon et envoyer sont des effets distincts ; l'envoi franchit une frontière externe et renvoie les diagnostics du fournisseur en cas d'échec.
 
 La préparation de l’envoi et les appels au fournisseur s’exécutent hors de la boucle événementielle du serveur. Le serveur limite sa réponse à 90 secondes et le client limite les en-têtes et le corps complet de la réponse à 95 secondes. Un résultat incertain conserve le brouillon actif et les pièces jointes et demande de vérifier les messages envoyés avant de renvoyer ; aucune nouvelle tentative n’est automatique. Le même compte ne peut pas lancer un autre envoi tant que son traitement reste actif, même après expiration de la requête. Cette exclusion est locale au backend en cours, sans déduplication persistante des livraisons. L’acceptation de DATA par SMTP est conservée même si la fermeture de connexion échoue.
+
+Pour une réponse depuis un compte IMAP, Gnosi recherche le message original dans son dossier avant d’envoyer la réponse par SMTP. L’enveloppe SMTP contient uniquement des adresses. Si le serveur accepte le message mais refuse certains destinataires, l’éditeur signale un envoi partiel et conserve le brouillon et les pièces jointes.
+
+Avec Gmail, Gnosi vérifie la copie envoyée à partir de l’identifiant renvoyé par l’API et du libellé `SENT`. Après un envoi par SMTP, Gnosi recherche le `Message-ID` généré dans le dossier IMAP marqué `\Sent`. Seule la recherche peut être répétée. En cas d’échec, l’envoi reste sans confirmation.
 
 Les lectures de l’historique des destinataires s’exécutent hors de la boucle événementielle et partagent une exploration en attente par compte et magasin. Après deux secondes, les suggestions renvoient les contacts disponibles sans attendre un historique bloqué. Les champs développés CC et CCI précèdent Objet.
 

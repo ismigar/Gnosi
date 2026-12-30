@@ -1,3 +1,4 @@
+import { createLabelLayout, fitGraphLabel, labelViewport } from '../model/smallGraph';
 import type { Settings } from 'sigma/settings';
 import type { NodeDisplayData } from 'sigma/types';
 import type { OptionsRef, ViewerNode, ViewerOptions, ViewerGraph } from './types';
@@ -72,12 +73,17 @@ export function createSettings(options: OptionsRef, hover: HoverState, initial: 
             context.arc(data.x, data.y, data.size + 2, 0, Math.PI * 2, true);
             context.fill();
             if (data.label) {
-                const labelText = data.label;
+                const view = labelViewport(context.canvas);
+                const labels = createLabelLayout();
+                labels.reset(view.obstacles);
+                const labelText = fitGraphLabel(context, data.label, view.width - 16);
                 const width = context.measureText(labelText).width;
+                const point = labels.place(data, width, size, view);
+                if (!point) return;
                 context.fillStyle = labelBgColor;
-                context.fillRect(data.x + data.size - 3, data.y - size - 3, width + 12, size + 9);
+                context.fillRect(point.x - 4, point.y - size / 2 - 3, width + 8, size + 6);
                 context.fillStyle = textColor;
-                context.fillText(labelText, data.x + data.size + 3, data.y + size / 3);
+                context.fillText(labelText, point.x, point.y + size / 3);
             }
         }
     };

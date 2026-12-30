@@ -93,8 +93,6 @@ export interface ViewActionsProps {
     density: string;
     onToggleDensity?: (() => void) | null;
     activeFilterCount?: number;
-    resultCount?: number;
-    totalCount?: number;
     presets?: readonly QuickPreset[];
     onSavePreset?: () => void;
     onApplyPreset?: (id: string) => void;

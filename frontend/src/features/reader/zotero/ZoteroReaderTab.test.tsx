@@ -250,6 +250,7 @@ describe('ZoteroReaderTab', () => {
         kind: 'epub',
         language: 'ca-AD',
         location: { pageNumber: '5' },
+        moreToolsLabel: 'More reader tools',
         options: { authorName: 'User', readOnly: false },
         pdfUrl: '/api/vault/local-file/token-1',
       },

@@ -219,7 +219,7 @@ export function VaultKanban({
             totalCount={visibleNotes.length}
         /> : null}
         <div className={`custom-scrollbar min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-auto ${isEmbedded ? '' : 'px-4 pb-4 pt-vault-header-top md:px-6 md:pb-6'}`}>
-            {!isEmbedded ? <h1 className="sticky left-0 mb-6 flex items-center gap-3 text-2xl font-bold text-[var(--text-primary)]">
+            {!isEmbedded && externalSearchTerm === undefined ? <h1 className="sticky left-0 mb-6 flex items-center gap-3 text-2xl font-bold text-[var(--text-primary)]">
                 <Columns className="text-[var(--gnosi-primary)]" size={24} />
                 {typeof activeView.name === 'string'
                     ? activeView.name
@@ -231,7 +231,7 @@ export function VaultKanban({
                     })}
                 </span>
             </h1> : null}
-            <div className="flex min-w-max items-start gap-6 pb-8">
+            <div className="flex min-w-max items-start gap-4 pb-8">
                 {columns.map((column) => <VaultKanbanColumn
                     canDrag={canDrag}
                     column={column}

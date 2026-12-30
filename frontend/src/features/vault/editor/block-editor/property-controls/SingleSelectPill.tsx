@@ -25,7 +25,7 @@ export const SingleSelectPill = ({ value, onChange, options, idToTitle, placehol
                 onClick={() => { setIsOpen(!isOpen); }}
                 className="flex items-center gap-2 px-3 py-1.5 bg-[var(--bg-primary)] border border-[var(--border-primary)] rounded-lg cursor-pointer hover:border-[var(--gnosi-primary)]/50 transition-all shadow-sm"
             >
-                <div className="w-2 h-2 rounded-full bg-[var(--gnosi-primary)]/60"></div>
+                <div className="w-2 h-2 rounded-full bg-[var(--gnosi-action-bg)]/60"></div>
                 <span className="text-xs font-semibold text-[var(--text-primary)]">{value ? pageReferenceTitle(value, idToTitle) : placeholder}</span>
                 <ChevronDown size={14} className={`text-[var(--text-tertiary)]/60 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
             </div>
@@ -38,7 +38,7 @@ export const SingleSelectPill = ({ value, onChange, options, idToTitle, placehol
                             onClick={() => { onChange(opt); setIsOpen(false); }}
                             className={`p-2.5 text-sm rounded-lg cursor-pointer transition-colors flex items-center gap-3 ${value === opt ? 'bg-[var(--gnosi-primary)]/10 text-[var(--gnosi-primary)] font-medium' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]'}`}
                         >
-                            <div className={`w-1.5 h-1.5 rounded-full ${value === opt ? 'bg-[var(--gnosi-primary)]' : 'bg-[var(--text-tertiary)]/30'}`}></div>
+                            <div className={`w-1.5 h-1.5 rounded-full ${value === opt ? 'bg-[var(--gnosi-action-bg)]' : 'bg-[var(--text-tertiary)]/30'}`}></div>
                             {pageReferenceTitle(opt, idToTitle)}
                         </div>
                     ))}
