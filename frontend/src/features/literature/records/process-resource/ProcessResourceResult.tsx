@@ -89,6 +89,10 @@ export function ProcessResourceResult({ job, historical = false }: { readonly hi
     const created = job?.created ?? [];
     const updated = job?.updated ?? [];
     const warnings = [...new Set(job?.warnings ?? [])].map(warning => {
+        // The service also persists this text in historical publication reports.
+        if (warning === 'Replacement incomplete. Existing notes were retained for review.') {
+            return translate('replacement_incomplete', 'Replacement incomplete. Gnosi kept the original notes for review.');
+        }
         const reason = pdfCheckReason(warning, t);
         return reason ? [reason, ...warning.split(' · ').slice(1)].join(' · ') : warning;
     });
