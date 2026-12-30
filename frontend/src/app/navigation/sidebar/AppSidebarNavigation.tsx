@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState, type RefObject } from 'react';
+import type { SidebarCounts } from './sidebarCounts';
+import type { RefObject } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
     Gauge,
@@ -18,9 +19,14 @@ import {
 } from './appSidebarModel';
 
 
-const MailInboxBadge = lazy(() => import('../../../features/mail').then(mail => mail.loadMailInboxBadge()));
+function appBadge(pending: SidebarCounts, route: string) {
+    const count = pending[route];
+    if (!count || !Number.isSafeInteger(count) || count < 0) return null;
+    return <span aria-hidden="true" className="app-sidebar__badge">{count > 999 ? '999+' : count}</span>;
+}
 
 interface SidebarRailProps {
+    readonly pending: SidebarCounts;
     readonly items: readonly SidebarNavItem[];
     readonly onSelect: () => void;
     readonly onToggleQuickAccess: () => void;
@@ -31,7 +37,7 @@ interface SidebarRailProps {
 
 
 export function SidebarRail({
-    items,
+    items, pending,
     onSelect,
     onToggleQuickAccess,
     quickAccessOpen,
@@ -39,15 +45,14 @@ export function SidebarRail({
     showQuickAccess,
 }: SidebarRailProps) {
     const { t } = useTranslation();
-    const [unread, setUnread] = useState<number>();
     return <div
         className="app-sidebar__nav"
         aria-label={t('sidebar.pinned_applications', 'Pinned applications')}
     >
         {items.map(({ to, icon: Icon, labelKey, shortcut }) => {
+            const count = pending[to];
             const label = t(labelKey);
-            const description = to === '/mail' && unread
-                ? t('sidebar.notifications.unread_count', '{{count}} unread', { count: unread }) : undefined;
+            const description = count ? t('sidebar.notifications.unread_count', '{{count}} unread', { count }) : undefined;
             return <NavLink
                 key={to}
                 to={legacyBrowserPathToCanonical(to)}
@@ -65,7 +70,7 @@ export function SidebarRail({
                 )}
             >
                 <Icon size={16} strokeWidth={1.5} />
-                {to === '/mail' && <Suspense fallback={null}><MailInboxBadge onChange={setUnread} /></Suspense>}
+                {appBadge(pending, to)}
             </NavLink>;
         })}
         {showQuickAccess ? <button
@@ -151,15 +156,15 @@ export function SidebarFooter({
 
 
 interface QuickAccessMenuProps {
+    readonly pending: SidebarCounts;
     readonly items: readonly SidebarNavItem[];
     readonly navigationRef: RefObject<HTMLElement | null>;
     readonly onSelect: () => void;
 }
 
 
-export function QuickAccessMenu({ items, navigationRef, onSelect }: QuickAccessMenuProps) {
+export function QuickAccessMenu({ items, pending, navigationRef, onSelect }: QuickAccessMenuProps) {
     const { t } = useTranslation();
-    const [unread, setUnread] = useState<number>();
     return <nav
         ref={navigationRef}
         className="app-quick-access"
@@ -168,9 +173,9 @@ export function QuickAccessMenu({ items, navigationRef, onSelect }: QuickAccessM
         aria-label={t('sidebar.quick_access', 'Quick access')}
     >
         {items.map(({ to, icon: Icon, labelKey }) => {
+            const count = pending[to];
             const label = t(labelKey);
-            const description = to === '/mail' && unread
-                ? t('sidebar.notifications.unread_count', '{{count}} unread', { count: unread }) : undefined;
+            const description = count ? t('sidebar.notifications.unread_count', '{{count}} unread', { count }) : undefined;
             return <NavLink
                 key={to}
                 to={legacyBrowserPathToCanonical(to)}
@@ -187,7 +192,7 @@ export function QuickAccessMenu({ items, navigationRef, onSelect }: QuickAccessM
                 )}
             >
                 <Icon size={16} strokeWidth={1.5} />
-                {to === '/mail' && <Suspense fallback={null}><MailInboxBadge onChange={setUnread} /></Suspense>}
+                {appBadge(pending, to)}
             </NavLink>;
         })}
     </nav>;

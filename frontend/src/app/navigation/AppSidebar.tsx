@@ -1,6 +1,8 @@
 import { canUseCommand } from '../../shared/commands/navigationCatalog';
 import { useApi } from '../../shared/api/use-api';
 import { useVisits, type SettingsPlace } from '../../shared/routing/visits';
+import { useRequestContext } from '../../shared/hooks/useRequestContext';
+import type { SidebarCountSnapshot } from './sidebar/sidebarCounts';
 import { hasOpenModal } from '../../shared/hooks/useModalKeyboard';
 import { useCloseActiveSurface } from '../../shared/platform/close-active-surface';
 import {
@@ -22,6 +24,9 @@ import { fetchSystemHealth } from '../../shared/api/system';
 const loadGlobalSettingsModal = () => import('../../features/settings/GlobalSettingsModal')
     .then((module) => ({ default: module.GlobalSettingsModal }));
 const GlobalSettingsModal = lazy(loadGlobalSettingsModal) as unknown as ComponentType<GlobalSettingsModalProps>;
+
+// Show the navigation immediately while Mail and Reader load their counts.
+const SidebarCountsObserver = lazy(() => import('./sidebar/SidebarCountsObserver'));
 
 function preloadGlobalSettings(): void {
     // Download the editor on intent; mounting it still owns all data reads.
@@ -73,8 +78,6 @@ interface GlobalSettingsModalProps {
     };
 }
 
-
-const StartupData = lazy(() => import('./sidebar/StartupData'));
 
 const SIDEBAR_SETTINGS_ID = 'app-sidebar';
 
@@ -136,6 +139,9 @@ export function AppSidebar() {
         () => navItems.filter((item) => !item.pluginId || isEnabled(item.pluginId)),
         [isEnabled],
     );
+    const scope = useRequestContext();
+    const [snapshot, setSnapshot] = useState<SidebarCountSnapshot | null>(null);
+    const pending = snapshot?.scope === scope ? snapshot.counts : {};
     const sidebarPreferences = useMemo(
         () => normalizeSidebarPreferences(
             visibleNavItems,
@@ -319,7 +325,6 @@ export function AppSidebar() {
                 data-gnosi-tooltip-placement="inline-end"
                 className={`app-sidebar ${mobileOpen ? 'app-sidebar--open' : ''}`}
             >
-                <Suspense fallback={null}><StartupData items={visibleNavItems} /></Suspense>
                 <div className="app-sidebar__header">
                     {/* Logo */}
                     <div className="app-sidebar__logo-wrapper">
@@ -337,8 +342,12 @@ export function AppSidebar() {
                     {!isPersonal && <WorkspaceSwitcher />}
                 </div>
 
+                {scope.vaultId && <Suspense fallback={null}>
+                    <SidebarCountsObserver items={visibleNavItems} scope={scope} onChange={setSnapshot} />
+                </Suspense>}
                 <SidebarRail
                     items={railNavItems}
+                    pending={pending}
                     onSelect={closeNavigation}
                     onToggleQuickAccess={() => {
                         setQuickAccessOpen((open) => !open);
@@ -360,6 +369,7 @@ export function AppSidebar() {
 
             {quickAccessOpen && quickAccessItems[0] ? <QuickAccessMenu
                 items={quickAccessItems}
+                pending={pending}
                 navigationRef={quickAccessRef}
                 onSelect={closeNavigation}
             /> : null}
