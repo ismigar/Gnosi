@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-11-01
+last_verified: 2026-12-30
 source_paths:
   - pyproject.toml
   - uv.lock
@@ -635,6 +635,8 @@ de Vaults, ni contenu privé. Les sections inconnues ouvrent l’accueil. Catala
 espagnol et français ont leurs chemins ; l’anglais sert de repli. Le menu participe
 à la pile de clavier modale pour qu’Échap ferme l’aide avant la barre latérale mobile.
 
+La section `websites` ouvre `publishing-media` avec ou sans préfixe d’espace de travail. Le guide de lecture renvoie à `resource-processing` pour gérer la file et reprendre le travail. Chaque section porte le même identifiant dans les quatre langues. Lors d’un changement de langue, le sélecteur retrouve le titre qui contient l’ancien signet localisé et conserve les paramètres de la requête.
+
 Les guides sont maintenus dans `docs/learn/` et construits séparément de la
 documentation technique. Publier et vérifier le portail avant de distribuer une
 version avec les nouveaux liens. Le site redirige `/learn/` vers `/Gnosi/learn/`.
@@ -710,6 +712,10 @@ La composition des annotations PDF exécute les 57 contrats dans chacun de deux 
 La validation locale avant PR et CI invoquent le même point d’entrée `pnpm lint:frontend`. Le lanceur partagé vérifie toujours tout le frontend sans autoriser d’avertissements ; il ajoute les options de cache de contenu uniquement lorsque `GNOSI_ESLINT_CACHE` est défini. Les chemins du cache sont transmis comme arguments littéraux sans interpréteur de commandes et les erreurs d’analyse restent fatales. Le test de parité avant PR rejette toujours toute validation CI absente du plan local complet.
 
 La version candidate `3.1.0` regroupe l’assistant principal commun, la sélection de modèles selon la tâche, la mémoire à portée définie, l’apprentissage réutilisable et la lecture contextuelle des sources. Les données existantes sont préservées par les migrations révisées. Tous les manifestes et `GNOSI_VERSION` concordent ; le contrat OpenAPI régénéré ne change que sa version par rapport au code préparé. Les deux fichiers de dépendances verrouillées restent inchangés. Le catalogue reste non publié jusqu’à ce que les installateurs issus du même code réussissent les tests d’installation initiale, de persistance et de mise à niveau sur les quatre cibles.
+
+## Avis de mise à jour
+
+L’application de bureau recherche périodiquement les nouvelles versions. Sur Mac, si la première installation échoue après le téléchargement, vous pouvez réessayer depuis l’avis. La vérification en arrière-plan et l’action de l’utilisateur ne peuvent pas s’exécuter simultanément.
 
 La candidate `3.2.0` ajoute des équipes d’assistants et des rôles spécialisés, la comparaison des modèles par fournisseur et des modèles multilingues d’espaces de travail. Les versions de la racine, du frontend, du bureau, de Python et du backend en exécution concordent. OpenAPI est régénéré avec la nouvelle version ; les deux fichiers de dépendances verrouillées restent inchangés. Le catalogue reste non publié jusqu’à ce que les installateurs issus du même code réussissent les tests d’installation initiale, de persistance et de mise à niveau sur les quatre cibles prises en charge.
 

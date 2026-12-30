@@ -20,6 +20,12 @@ Access to the affected installation. Before any recovery, preserve a copy of the
 
 6. **Data must be recovered.** Close Gnosi and pause file synchronization. Keep a separate copy of the current Vault and application data directory. Restore the backup into a separate folder first, select that Vault and verify pages and original attachments before replacing anything. Credentials and instance-local data may need separate recovery.
 
+## Desktop statistics and updates {#desktop-usage}
+
+In the installed desktop app, open **Help → Usage statistics** to opt in or stop sharing. Reporting is off by default. It includes a random installation ID, operating system, version and the type of activity. Gnosi reports when you opt in, when the version changes and once per active day (UTC). Opting out deletes the local identifier and stops future reports. Document content stays private.
+
+If an update fails on macOS, check its status in the update notice. Once the download is complete, retry the installation there. If prompted to open the installer manually, follow the instructions for that version.
+
 ## Expected result {#expected-result}
 
 You have isolated the failing feature or verified a restored copy without overwriting the only remaining data.
@@ -30,5 +36,6 @@ You have isolated the failing feature or verified a restored copy without overwr
 
 ## Related guides {#related-guides}
 
+- [Process a book and review its notes](resource-processing.md)
 - [Install Gnosi and take your first steps](getting-started.md)
 - [Enable plugins, connect services and automate](integrations-automations.md)

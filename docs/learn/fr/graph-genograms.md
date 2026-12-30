@@ -20,6 +20,10 @@ Deux pages liées pour le graphe. Pour un génogramme, activez Génogrammes et u
 
 6. Examinez les avertissements. Complétez les relations en brouillon et corrigez les extrémités invalides avant de vous appuyer sur le diagramme.
 
+## Explorer un graphe partiel {#partial-graph}
+
+Affichez la mini-carte dans les commandes du graphe pour situer la zone visible. Un avertissement de données partielles indique que des liens peuvent manquer. Attendez la fin de l’indexation, téléchargez les fichiers indisponibles du cloud et actualisez avant de conclure qu’une note est isolée.
+
 ## Résultat attendu {#expected-result}
 
 Le graphe ouvre les notes liées et le génogramme reflète les relations familiales saisies.

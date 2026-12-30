@@ -499,7 +499,7 @@ From the repository root, run `pnpm test:desktop` and
 in a supported graphical environment. Review their reports/screenshots and
 exit status. Do not confuse mock-host/source checks with a tested installer.
 
-The [engineering desktop guide](https://gnosi.temenosismael.org/engineering/domains/desktop-clients/)
+The [engineering desktop guide](https://gnosi.temenosismael.org/Gnosi/engineering/domains/desktop-clients/)
 documents runtime boundaries, companion clients and the acceptance matrix.
 Every supported platform still requires actual installation, first launch,
 profile/data preservation, update and recovery evidence. Docker runtime and

@@ -16,6 +16,7 @@ describe('help destinations', () => {
         ['/vault/page/12', 'pages-files'], ['/@research/knowledge/page/12', 'pages-files'],
         ['/literature', 'reading-references'], ['/@research/resources', 'reading-references'],
         ['/scheduler', 'integrations-automations'], ['/@research/automations', 'integrations-automations'],
+        ['/websites', 'publishing-media'], ['/@research/websites/preview', 'publishing-media'],
         ['/social-dashboard', 'publishing-media'], ['/composer', 'publishing-media'],
         ['/@research/social/compose', 'publishing-media'], ['/planning', 'databases-planning'],
         ['/graph', 'graph-genograms'], ['/@research/notebooks/42', 'notebooks'],

@@ -12,7 +12,7 @@ L’application de bureau adaptée à votre système et un dossier accessible en
 
 2. Ouvrez Gnosi et choisissez la langue dans les paramètres. Dans **Paramètres → Général → Fichiers**, créez ou sélectionnez un Vault. Le Vault est le dossier qui contient vos connaissances ; vérifiez son nom avant d’ajouter du contenu.
 
-3. Pour découvrir un exemple guidé, choisissez **Depuis un dépôt → Research Starter Workspace** dans les paramètres des Vaults. Créez un nouveau Vault et ouvrez sa note de départ. Le modèle propose actuellement des exemples en anglais, catalan et espagnol ; vous pouvez suivre ce guide en français dans un Vault vide.
+3. Pour suivre un exemple, choisissez **Depuis un dépôt → Research Starter Workspace** dans les paramètres des Vaults. La version 2.1.0 propose des exemples en français, catalan, espagnol et anglais. Créez un Vault et ouvrez **Commencez ici**.
 
 4. Créez une page « Projet de lecture » et écrivez une question à étudier. Quittez la page puis rouvrez-la pour vérifier son enregistrement.
 
@@ -24,9 +24,9 @@ L’application de bureau adaptée à votre système et un dossier accessible en
 
 Vous disposez d’un Vault sélectionné, de deux pages enregistrées et d’un lien fonctionnel. Ajoutez ensuite une source et une note de lecture.
 
-### Personnaliser l’accueil
+### Personnaliser l’accueil <span id="personnaliser-laccueil" data-learn-alias=""></span> {#customize-your-home}
 
-Cliquez sur le **G** dans la barre latérale. **Modifier l’accueil → Ajouter un bloc** affiche les blocs disponibles pour les extensions actives du Vault. Choisissez une largeur d’une, deux ou trois colonnes. Faites glisser un bloc ou déplacez-le avec les flèches. Cliquez sur **Enregistrer** pour conserver la disposition de votre compte dans ce Vault.
+Cliquez sur le **G** de la barre latérale. Dans **Modifier l’accueil → Ajouter un bloc**, choisissez un bloc disponible. Réglez sa largeur et sa hauteur de une à trois colonnes et rangées. Faites-le glisser ou utilisez les flèches. Gnosi enregistre chaque changement automatiquement pour votre compte dans ce Vault. En cas d’échec, réessayez. Si la disposition a changé ailleurs, rechargez la version enregistrée avant de refaire vos modifications.
 
 | Application | Contenu disponible sur l’accueil |
 | --- | --- |

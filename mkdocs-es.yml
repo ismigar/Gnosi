@@ -1,6 +1,6 @@
 site_name: Documentación de ingeniería de Gnosi
 site_description: Arquitectura, implementación, operaciones y referencia del código fuente de Gnosi
-site_url: https://gnosi.temenosismael.org/engineering/es/
+site_url: https://gnosi.temenosismael.org/Gnosi/engineering/es/
 repo_url: https://github.com/ismigar/Gnosi
 repo_name: ismigar/Gnosi
 edit_uri: edit/main/docs/engineering/

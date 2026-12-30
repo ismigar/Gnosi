@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-08-28
+last_verified: 2026-12-30
 source_paths:
   - backend/api/social_routes.py
   - backend/services/social_clients.py
@@ -75,6 +75,8 @@ flowchart LR
     Confirm --> Adapter["Client réseau"]
     Adapter --> Result["Id, URL, état et diagnostics à distance"]
 ```
+
+Les raccourcis de `Scheduler.tsx` remplissent la date et l’heure locales. Les options d’une et trois heures ajoutent la durée indiquée. Celles du matin et du soir sélectionnent le lendemain à 09:00 ou à 18:00, heure locale. Seule la confirmation appelle `onSchedule`. Vérifiez la publication prévue dans le calendrier des contenus et le résultat par réseau dans l’historique.
 
 La préparation peut traduire ou reformater le contenu, mais ne publie pas à elle seule. La publication immédiate exige une action explicite de l'utilisateur ; la publication planifiée exige une planification enregistrée dont la politique d'exécution autorise la même cible.
 

@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-10-28
+last_verified: 2026-12-30
 source_paths:
   - backend/api/booking_routes.py
   - backend/domains/booking
@@ -86,21 +86,21 @@ Los eventos ocultos se registran en una capa local superpuesta. Ocultar un event
 
 ```mermaid
 sequenceDiagram
-    participant UI as Calendar UI
-    participant API as Calendar routes
-    participant Resolver as Integration resolver
-    participant Provider as Google or CalDAV
-    participant Vault as Local event page
-    UI->>API: Create, patch, delete, RSVP, or invite
-    API->>Resolver: Resolve account and enforce editor role
-    alt Remote event
-        Resolver->>Provider: Provider-specific operation
-        Provider-->>API: Normalized event or error
-    else Vault event
-        Resolver->>Vault: Contained Markdown operation
-        Vault-->>API: Updated local event
+    participant UI as Interfaz del calendario
+    participant API as Rutas de calendario
+    participant Resolver as Selección de la integración
+    participant Provider as Google o CalDAV
+    participant Vault as Página de la cita local
+    UI->>API: Crea, modifica, elimina, responde o invita
+    API->>Resolver: Identifica la cuenta y comprueba los permisos de edición
+    alt Cita externa
+        Resolver->>Provider: Operación específica del proveedor
+        Provider-->>API: Cita normalizada o error
+    else Cita del Vault
+        Resolver->>Vault: Operación Markdown dentro del Vault
+        Vault-->>API: Cita local actualizada
     end
-    API-->>UI: Unified response
+    API-->>UI: Respuesta unificada
 ```
 
 ## Recordatorios y notas de reunión

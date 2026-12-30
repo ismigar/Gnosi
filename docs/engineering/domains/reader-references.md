@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-10-17
+last_verified: 2026-12-30
 source_paths:
   - backend/domains/vault/citations/apple_books_api.py
   - backend/domains/vault/citations/apple_reading.py
@@ -18,6 +18,9 @@ source_paths:
   - frontend/src/features/vault/properties/sourceSectionRelations.ts
   - backend/domains/llm_wiki
   - backend/services/llm_wiki.py
+  - backend/services/reading_queue.py
+  - backend/services/reading_replacement.py
+  - frontend/src/features/literature/records/process-resource
   - backend/services/llm_wiki_reading_runtime.py
   - frontend/src/shared/notifications/resourceProcessingError.ts
   - frontend/src/features/vault/properties/FileAttachmentField.tsx
@@ -55,6 +58,11 @@ source_paths:
   - frontend/src/features/literature/settings/ResourcesPluginConfig.tsx
   - frontend/src/features/reader/zotero/ZoteroReaderTab.ts
 tests:
+  - backend/tests/test_reading_safe_retirement.py
+  - backend/tests/test_reading_publication_identity.py
+  - backend/tests/test_reading_queue.py
+  - frontend/src/features/literature/records/ProcessResourceBudget.test.tsx
+  - frontend/src/features/literature/records/ProcessResourceWarnings.test.tsx
   - backend/tests/test_podcast_brief_edits.py
   - backend/tests/test_podcast_bounded_rewrites.py
   - backend/tests/test_podcast_synthesis_context.py
@@ -662,3 +670,13 @@ reading notes.
 ### Importing from Apple Books
 
 On macOS, the desktop app can list files and purchases without importing them. Choose a reference or a copy for selected items. Gnosi checks the active Resources table again before writing and applies the template for the detected item type. A protected book cannot be copied. Reading updates require a linked resource. A background check returns an unavailable status when it cannot read the local metadata.
+
+## Resource processing queue and recovery
+
+The authenticated editor reads and changes the queue at `/llm-wiki/queue` under the Vault API. `backend/services/reading_queue.py` persists a FIFO queue per user, workspace and Vault. A waiting entry can be moved, paused or removed. Pausing the queue blocks new starts and lets active jobs finish. The concurrency setting accepts one to eight resources. After a server restart, inspect interrupted resources and resume explicitly. Loading status never authorizes paid work.
+
+Queue accounting includes pending reservations and settled charges. A blank cumulative USD ceiling leaves each book’s limit in force. A request to lower the ceiling below committed costs is rejected. Before a delayed start, Gnosi rechecks the resource and the estimate. An interruption can leave compatible fragments, review decisions or a partial synthesis available. Resume outstanding work to continue paid processing.
+
+Starting from scratch discards saved progress at dispatch. In `backend/services/reading_replacement.py`, `index_and_retire` verifies the new notes before and after indexing. Only a complete, validated replacement with one resource index and no warnings, omissions or pending work can retire the confirmed originals. Their revisions must still match. Gnosi then refreshes the index. Incomplete replacement retains the originals for review. Resuming protects them without renewing permission to trash them.
+
+When eligible, publishing with warnings reuses saved work without a new model call. Pending notes keep the reason and source. An unfinished check or PDF highlight stays pending. Check queue behavior in `backend/tests/test_reading_queue.py` and warning publication in `frontend/src/features/literature/records/ProcessResourceWarnings.test.tsx`.

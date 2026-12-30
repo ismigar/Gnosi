@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-11-23
+last_verified: 2026-12-30
 source_paths:
   - backend/domains/vault/home_canvas.py
   - frontend/src/features/home-canvas
@@ -324,20 +324,20 @@ Canviar de Vault no reescriu els àlies del registre ni les metadades dels favor
 
 ```mermaid
 sequenceDiagram
-    participant UI as Vault UI or editor
-    participant R as Vault domain API
-    participant C as Vault context
-    participant F as File provider
-    participant I as Page and link indexes
-    UI->>R: Read page by stable id
-    R->>C: Resolve authorized active vault
-    C->>I: Resolve id to current path
-    I->>F: Read Markdown when cache is insufficient
-    F-->>R: Content, metadata, and ETag
-    R-->>UI: Editable representation
-    UI->>R: Save with expected ETag
-    R->>F: Atomic write if ETag still matches
-    R->>I: Refresh page and relationship entries
+    participant UI as Interfície del Vault o editor
+    participant R as API del Vault
+    participant C as Context del Vault
+    participant F as Proveïdor de fitxers
+    participant I as Índexs de pàgines i enllaços
+    UI->>R: Llegeix la pàgina per identificador estable
+    R->>C: Identifica el Vault actiu autoritzat
+    C->>I: Obté la ruta actual a partir de l’identificador
+    I->>F: Llegeix el Markdown si la memòria cau no és suficient
+    F-->>R: Contingut, metadades i ETag
+    R-->>UI: Representació editable
+    UI->>R: Desa amb l’ETag esperat
+    R->>F: Escriptura atòmica si encara coincideix l’ETag
+    R->>I: Actualitza la pàgina i les relacions als índexs
 ```
 
 La identitat d'una pàgina és independent del títol i de la ruta. El frontmatter
@@ -997,7 +997,7 @@ La traducció interna de files i pàgines crea registres derivats mitjançant el
 
 ## Revisions de la lectura de detalls Markdown
 
-Els detalls d’una pàgina Markdown obtenen l’ETag del mateix descriptor obert que s’utilitza per llegir el contingut, abans de resoldre el títol de manera asíncrona. Un desament atòmic o un canvi de nom entre la lectura i la resposta no pot retornar una revisió absent ni associar la revisió d’un fitxer nou a contingut antic. Es mantenen el format `<mtime_ns>-<size>` i el contracte no nul de la resposta de detalls; les revisions obsoletes continuen impedint sobreescriptures.
+La lectura d’una pàgina Markdown obté el cos i l’ETag de la mateixa instantània coordinada. `read_page_revision` calcula un identificador `sha256-` a partir dels bytes originals i dels indicadors persistits del fitxer auxiliar en format canònic abans de resoldre el títol de manera asíncrona. Un canvi de data al núvol no l’invalida. Un canvi en qualsevol de les dues entrades l’invalida encara que la mida i la data coincideixin. Amb un identificador antic basat en la data cal rellegir la pàgina abans de desar. Si hi ha conflicte, es conserva el contingut més recent.
 
 ## Presentació dels previews de cerca
 

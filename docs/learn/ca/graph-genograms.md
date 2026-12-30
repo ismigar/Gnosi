@@ -20,6 +20,10 @@ Dues pàgines enllaçades per al graf. Per al genograma, activa Genogrames i uti
 
 6. Revisa els avisos de validació. Completa les relacions en esborrany i corregeix els extrems invàlids abans de basar-te en el diagrama.
 
+## Explora un graf parcial {#partial-graph}
+
+Activa el minimapa als controls del graf per situar la zona visible. Si hi ha un avís de dades parcials, poden faltar connexions. Espera que acabi la indexació, descarrega els fitxers del núvol que falten i actualitza abans de concloure que una nota està aïllada.
+
 ## Resultat esperat {#expected-result}
 
 El graf obre les notes enllaçades i el genograma reflecteix les relacions familiars que has introduït.

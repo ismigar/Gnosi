@@ -20,19 +20,27 @@ Activa la función de IA. Un proveedor en la nube necesita credenciales válidas
 
 6. Inspecciona resultado y fuentes. Guarda conclusiones útiles en una página y distingue tu interpretación del texto generado.
 
-### Perfiles y conversaciones
+### Perfiles y conversaciones <span id="perfiles-y-conversaciones" data-learn-alias=""></span> {#profiles-and-conversations}
 
 Cada ficha tiene una rueda de configuración y, si no es el principal, **Hacer principal**. Elegir otro conserva los bots y sus configuraciones; el nuevo principal asume la coordinación del equipo. Las conversaciones existentes mantienen su perfil. En el chat, el selector **Perfil de la conversación** permite cambiarlo para las peticiones siguientes sin perder el historial ni afectar a otras conversaciones.
 
-### Un único modelo por perfil
+### Prioridad de los modelos <span id="un-unico-modelo-por-perfil" data-learn-alias=""></span> {#model-priorities}
 
-Cada perfil tiene un único LLM. Para usar otro modelo, elige otro perfil o edita su modelo. No hay selección automática ni modelos alternativos en caso de fallo. Si se elimina el perfil o el modelo no está disponible, elige otro perfil desde el chat. Para eliminar el predeterminado, establece otro primero. Desactiva el plugin de IA para desactivar la IA.
+Edita el perfil en **Configuración → Complementos → IA → Asistentes**. Si usa un nivel de modelo, el nivel determina la elección. Si eliges un modelo concreto, selecciona primero el proveedor y el modelo principales. Para permitir reintentos, pulsa **Añadir una alternativa…**, ordena los modelos compatibles y guarda los cambios. Quita las alternativas para conservar solo la primera opción.
 
-### Edita las instrucciones en Markdown
+Si falta crédito o se produce un error temporal, Gnosi puede enviar la misma petición al siguiente proveedor de la lista. Cada intento cuenta para los límites de la operación y puede tener coste. Las tareas fijadas a un solo modelo lo mantienen. Si un perfil desaparece, elige otro en el chat. Antes de eliminar el predeterminado, asigna otro. Para desactivar la IA, desactiva el complemento.
+
+### Edita las instrucciones en Markdown <span id="edita-las-instrucciones-en-markdown" data-learn-alias=""></span> {#edit-instructions-in-markdown}
 
 Las instrucciones de agentes y habilidades comparten un editor de bloques, activo por defecto, con comandos **/**. La barra de formato aparece al seleccionar texto, como en el editor de páginas. Como en el editor de páginas, un único botón **</>** alterna entre la vista normal editable y el código Markdown. Cambiar de vista no modifica el texto. Amplía el editor para una vista más grande; pulsa **Esc** o reduce el editor para volver al formulario. En el código Markdown, **Ctrl/Cmd + ]** sangra las líneas seleccionadas y **Ctrl/Cmd + [** elimina la sangría. Los cambios se guardan automáticamente después de una breve pausa. **Cerrar** guarda los cambios pendientes antes de salir. Si falta un campo obligatorio o falla el guardado, el formulario permanece abierto y muestra el problema. Esto también se aplica a los borradores de habilidades; los guardados sucesivos actualizan la misma habilidad.
 
 Las asignaciones de una habilidad se guardan automáticamente al cambiar un selector. Al abrir el formulario aparecen marcados los agentes y las automatizaciones que ya utilizan esta habilidad o la versión original. Se conservan las habilidades obligatorias y las que aún necesitan otras automatizaciones. El formulario de asignación se abre dentro de la tarjeta de la habilidad seleccionada, con su nombre y versión visibles. Solo hay un formulario de asignación abierto a la vez; Cerrar lo cierra. La configuración muestra una sola personalización vigente por habilidad original, elegida según la modificación más reciente del paquete. La edición guarda en el mismo paquete; crear una segunda personalización de la misma fuente devuelve un conflicto en lugar de duplicarla. Restaurar el original pide confirmación antes de sustituir instrucciones, herramientas y activación; guarda en la misma habilidad personal y conserva las asignaciones.
+
+## Revisa los cambios antes de aplicarlos {#review-changes}
+
+En una página, pide al Editor que destaque las ideas clave y elige **Solo negritas**. Revisa los pasajes seleccionados en orden. El objetivo es destacar entre el 15 y el 20 % del artículo. Aplica el cambio si conserva el texto y su sentido. Si la selección es ambigua, el original queda intacto.
+
+Si pides al asistente que aplique una plantilla a varios registros, comprueba la plantilla y las filas antes de confirmar. Si cambia la plantilla, la operación se detiene. Una fila modificada se marca como conflicto y las demás pueden haberse actualizado. Actualiza la vista y vuelve a intentarlo solo con las filas pendientes.
 
 ## Resultado esperado {#expected-result}
 
@@ -44,14 +52,15 @@ Un modelo puede conversar sin admitir herramientas. Ante errores de autenticaci�
 
 ## Guías relacionadas {#related-guides}
 
+- [Procesa un libro y revisa sus notas](resource-processing.md)
 - [Pregunta sobre las fuentes seleccionadas](notebooks.md)
 - [Preguntas frecuentes y recuperación](troubleshooting.md)
 
-## Perfiles de los plugins
+## Perfiles de los plugins <span id="perfiles-de-los-plugins" data-learn-alias=""></span> {#plugin-profiles}
 
 Cada plugin de IA tiene un perfil editable en la misma lista que los personales, con el nombre del plugin que lo utiliza. Puedes editar el modelo, las instrucciones, las fuentes y las habilidades, y elegirlo explícitamente como principal. Esto no cambia qué perfil utilizan las acciones del plugin. Desactivar el plugin suspende su bot y conserva la configuración. Si falta el modelo o una habilidad necesaria, la acción lo indica sin sustituir el perfil. Las ejecuciones iniciadas mantienen la configuración con la que comenzaron.
 
-## Principal y participación en el equipo
+## Principal y participación en el equipo <span id="principal-y-participacion-en-el-equipo" data-learn-alias=""></span> {#primary-assistant-and-team-participation}
 
 Con el equipo activo, el principal interpreta cada petición del chat junto con la conversación y las fuentes seleccionadas, y elige al especialista según sus habilidades, herramientas y disponibilidad. Puede responder directamente a un saludo o una aclaración, o ejecutar una tarea de su especialidad si ningún especialista disponible tiene las habilidades necesarias. Los otros bots conservan el modelo, las instrucciones y las habilidades de su ficha; piden ayuda solo cuando hace falta y antes de ejecutar herramientas. Los encargos recibidos no se vuelven a delegar. Las órdenes dirigidas explícitamente a un bot y las acciones de los plugins conservan su ejecutor.
 
@@ -86,7 +95,7 @@ El catálogo muestra valoraciones independientes para Directivo, Todoterreno, Do
 
 El campo opcional **Comando** de cada agente permite asignar un comando único, como `/traductor`. Escribe `/traductor Traduce este texto…` en el chat para enviar ese turno directamente al agente, con su modelo, instrucciones y habilidades, sin pasar por el principal. La selección habitual de la conversación no cambia. Los comandos no amplían los permisos y no permiten invocar agentes desactivados. Usa una letra inicial y hasta 32 letras sin acentos, dígitos, guiones o guiones bajos después de `/`; no se distinguen mayúsculas y minúsculas.
 
-## Valoración de perfiles y datos pendientes
+## Valoración de perfiles y datos pendientes <span id="valoracion-de-perfiles-y-datos-pendientes" data-learn-alias=""></span> {#role-assessments-and-missing-evidence}
 
 Orientación, no certificación: mínimo 60/100 y 60% de datos, con requisitos por rol. Inteligencia, código y capacidad agéntica se comparan con el catálogo actual; contexto y velocidad saturan en 200.000 tokens y 100 tokens/s. Latencia y precio puntúan con 1/(1+x/2). El precio usa una mezcla fija de 4 tokens de entrada por 1 de salida; no es el coste real de una tarea. No se deducen citas, catalán ni fiabilidad a partir del contexto.
 
@@ -115,12 +124,12 @@ Las propuestas de conservación muestran habilidades reutilizables, diferencias 
 
 Para resolver un tamaño desconocido, selecciona **Pendiente de verificar** en la columna Parámetros. **Consulta la fuente oficial** busca una coincidencia de versión exacta en las fichas de los fabricantes compatibles. Si la fuente no responde o no hay coincidencia, el dato sigue pendiente. También puedes registrar los miles de millones totales y activos, o una ausencia de publicación revisada, con una fuente HTTPS y la confirmación explícita de haber comprobado el modelo exacto. Los datos revisados manualmente conservan su procedencia y fecha; no encontrar una cifra no demuestra que no esté publicada. El servidor no visita los enlaces introducidos.
 
-## Perfil LLM recomendado y plugins desactivados
+## Perfil LLM recomendado y plugins desactivados <span id="perfil-llm-recomendado-y-plugins-desactivados" data-learn-alias=""></span> {#recommended-llm-profile-and-disabled-plugins}
 
 Cada ficha muestra un perfil LLM recomendado y su motivo. El principal recomienda Directivo; los demás consideran las tareas del plugin, las habilidades asignadas —incluidas copias personalizadas—, las especialidades y las asignaciones del equipo. Si hay varias exigencias, se muestra la mayor. Por ejemplo, la investigación bibliográfica recomienda Documentalista, el correo Administrativo y el análisis complejo Perito. Para tareas desconocidas, la orientación es Todoterreno. Consulta las evidencias de ese perfil en la comparativa antes de elegir un modelo. La recomendación no cambia el modelo asignado ni certifica su calidad.
 
 Desactivar un plugin deja su bot inactivo y oculto en la lista y los selectores. Se conservan el modelo, las instrucciones, las fuentes y las habilidades para reactivarlo. El bot se retira de los destinatarios y las asignaciones activas del equipo; si era el último destinatario o el principal, la colaboración se desactiva. Si era el principal, elige otro o reactiva el plugin. Las conversaciones existentes conservan su perfil e indican su indisponibilidad en lugar de cambiarlo automáticamente.
 
-## Nivel de razonamiento
+## Nivel de razonamiento <span id="nivel-de-razonamiento" data-learn-alias=""></span> {#reasoning-effort}
 
 Si el modelo de OpenRouter permite elegir el esfuerzo de razonamiento, su configuración muestra **Nivel de razonamiento** con las opciones compatibles. **Predeterminado del modelo** conserva el comportamiento del proveedor; **Medio** solicita explícitamente ese nivel. Más esfuerzo puede aumentar el tiempo y los tokens consumidos. El cambio se guarda automáticamente, solo afecta a este asistente y también se aplica al utilizar herramientas. Al cambiar de modelo, el nivel vuelve al valor predeterminado del nuevo modelo.

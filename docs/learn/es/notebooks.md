@@ -20,6 +20,12 @@ Activa Cuadernos, configura una tabla de referencias y un modelo compatible para
 
 6. Quita un recurso del cuaderno si no debe sustentar respuestas. Esto retira su pertenencia, no elimina el registro original.
 
+## De una búsqueda a un resumen {#search-summary}
+
+Selecciona resultados de una búsqueda bibliográfica guardada y envíalos a un cuaderno. El diálogo se abre mientras se preparan los PDF disponibles. Espera el resultado y comprueba qué documentos se han adjuntado. Si un resumen indica cobertura parcial, revisa las fuentes que faltan antes de usar sus conclusiones.
+
+Al buscar artículos relacionados, distingue un límite temporal del proveedor de una lista vacía. Espera el tiempo indicado antes de volver a intentarlo. Borrar una conversación elimina la transcripción local y conserva las fuentes del cuaderno.
+
 ## Resultado esperado {#expected-result}
 
 Obtienes una respuesta con citas al material disponible en el cuaderno.
@@ -30,5 +36,6 @@ Un cuaderno vacío no tiene evidencias. Revisa adjuntos, URL accesibles y modelo
 
 ## Guías relacionadas {#related-guides}
 
+- [Procesa un libro y revisa sus notas](resource-processing.md)
 - [Captura fuentes, lee y cita](reading-references.md)
 - [Configura un agente y un modelo](agents-models.md)

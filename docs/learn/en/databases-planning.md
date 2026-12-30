@@ -33,6 +33,10 @@ In the **timeline**, choose **Day**, **Week**, **Month**, **Year**, **Today**, o
 
 To remove a dependency, click the line connecting the tasks and confirm **Remove dependency**. Dates are preserved and you can undo the change.
 
+## Undo a saved title {#undo-title}
+
+Press Enter to save a title or Escape to cancel. After saving, use **⌘Z** on Mac or **Ctrl+Z** on other systems in the table. If the record changed meanwhile, reload and compare the current title before editing it again.
+
 ## Expected result {#expected-result}
 
 You can view the same records as a table or a filtered view and explain a calculated task date.
@@ -46,7 +50,7 @@ An empty view may simply have a restrictive filter. Check dates, statuses and de
 - [Create pages, links and attachments](pages-files.md)
 - [Enable plugins, connect services and automate](integrations-automations.md)
 
-## Public table forms
+## Public table forms {#public-table-forms}
 
 Enable **External sharing**, then open a table and choose **Public forms**. Publish a form with a title, description, selected questions, help text, required fields and an expiry. Supported questions include text, numbers, dates, email, URLs, phone numbers, checkboxes and table choices. Formula, relation and internal fields are not exposed.
 
@@ -54,6 +58,6 @@ Share the generated link from a Gnosi server your visitors can reach. They can s
 
 Links always expire: choose 7, 30, 90 or 365 days when publishing. Publish a new form when you need a new link after expiry.
 
-## Return to a record without losing your place
+## Return to a record without losing your place {#return-to-a-record-without-losing-your-place}
 
 Opening and closing a record preserves the table’s scroll position, selection and expanded groups. Background refreshes keep active cell edits and keyboard focus where possible. Renaming a record keeps its title consistent between the page and table. If you leave a table while a record is loading, its delayed response does not reopen the record over your new selection.

@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-11-01
+last_verified: 2026-12-30
 source_paths:
   - pyproject.toml
   - uv.lock
@@ -620,6 +620,8 @@ Las secciones desconocidas abren la portada. Catalán, castellano y francés tie
 rutas propias; el inglés es la alternativa. El menú participa en la pila de
 teclado modal para que Escape cierre la ayuda antes que la barra lateral móvil.
 
+La sección `websites` abre `publishing-media` tanto en las rutas normales como en las que llevan el prefijo del espacio de trabajo. La guía de lectura enlaza con `resource-processing` para gestionar la cola y reanudar el trabajo. Cada apartado tiene el mismo identificador en los cuatro idiomas. Al cambiar de idioma, el selector resuelve los marcadores antiguos mediante el encabezado que los contiene y conserva los parámetros de consulta.
+
 Las guías se mantienen en `docs/learn/` y se construyen por separado de la
 documentación técnica. Hay que publicar y verificar el portal antes de distribuir
 una versión con enlaces nuevos. El sitio redirige `/learn/` a `/Gnosi/learn/`.
@@ -694,6 +696,10 @@ La composición de anotaciones PDF ejecuta los 57 contratos en cada uno de dos �
 La validación local previa a la PR y CI invocan el mismo punto de entrada `pnpm lint:frontend`. El lanzador compartido siempre comprueba todo el frontend sin permitir avisos; solo añade las opciones de caché de contenido cuando se define `GNOSI_ESLINT_CACHE`. Las rutas de caché se pasan como argumentos literales sin intérprete de órdenes y los errores de análisis siguen siendo fatales. La prueba de paridad previa a la PR sigue rechazando cualquier validación de CI ausente del plan local completo.
 
 La candidata `3.1.0` empaqueta el asistente principal compartido, la selección de modelos según la tarea, la memoria con ámbito definido, el aprendizaje reutilizable y la lectura contextual de fuentes. Los datos existentes se conservan mediante las migraciones revisadas. Todos los manifiestos y `GNOSI_VERSION` coinciden; el contrato OpenAPI regenerado solo cambia la versión respecto al código preparado. Los dos archivos de dependencias fijadas se mantienen intactos. El catálogo sigue sin publicar hasta que los instaladores del mismo código superen las pruebas de instalación inicial, persistencia y actualización en los cuatro destinos.
+
+## Aviso de actualización
+
+La aplicación de escritorio comprueba periódicamente si hay versiones nuevas. En macOS, si la primera instalación falla tras la descarga, se puede volver a intentar desde el aviso. La comprobación en segundo plano y la acción del usuario no se pueden ejecutar a la vez.
 
 La candidata `3.2.0` añade equipos de asistentes y roles especializados, comparación de modelos por proveedor y plantillas multilingües de espacios de trabajo. Coinciden las versiones de la raíz, el frontend, el escritorio, Python y el backend en ejecución. Se regenera OpenAPI con la nueva versión; los dos archivos de dependencias fijadas permanecen intactos. El catálogo sigue sin publicar hasta que los instaladores del mismo código superen la aceptación de instalación inicial, persistencia y actualización en los cuatro destinos compatibles.
 

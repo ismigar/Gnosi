@@ -1,6 +1,6 @@
 site_name: Documentació d'enginyeria de Gnosi
 site_description: Arquitectura, implementació, operacions i referència del codi font de Gnosi
-site_url: https://gnosi.temenosismael.org/engineering/ca/
+site_url: https://gnosi.temenosismael.org/Gnosi/engineering/ca/
 repo_url: https://github.com/ismigar/Gnosi
 repo_name: ismigar/Gnosi
 edit_uri: edit/main/docs/engineering/

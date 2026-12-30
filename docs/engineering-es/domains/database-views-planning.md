@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-10-28
+last_verified: 2026-12-30
 source_paths:
   - frontend/src/features/vault/dashboard
   - frontend/src/features/vault/views/vault-table
@@ -501,6 +501,8 @@ Las tablas y listas muestran filas numeradas y columnas con letra y nombre. Las 
 Las celdas de texto y número aceptan fórmulas que empiezan por `=`, como `=SUM(B1:B3)` o `=[Amount]*2`. La barra de fórmulas muestra la expresión guardada y la celda muestra el resultado. Las referencias siguen el orden de filas y columnas de la vista actual; las referencias con nombre apuntan a campos del mismo registro. Las referencias absolutas como `$B$1` quedan fijas al copiar. Se admiten aritmética, comparaciones, concatenación y funciones básicas de agregación, redondeo y condiciones, con alias traducidos. La evaluación tiene límites, detecta ciclos y no ejecuta código dinámico. Es un subconjunto de fórmulas propio de la vista, sin compatibilidad completa con libros Excel; las fórmulas del esquema se calculan independientemente y son de solo lectura.
 
 Selecciona un intervalo arrastrando o con Mayúsculas+clic; Ctrl/Cmd+clic añade o quita celdas individuales. Pegar un único valor rellena todas las celdas seleccionadas editables, también las no adyacentes, sin cambiar las celdas intermedias. También funcionan los eventos nativos de pegado, y los títulos siguen el contrato de actualización del título. Los cambios se agrupan en una petición por registro; si un registro falla, recupera los valores anteriores en pantalla. Después de confirmar un título con Intro, la tabla activa gestiona Cmd/Ctrl+Z aunque el guardado siga pendiente. La tabla captura el atajo para que otro editor no deshaga también su último cambio.
+
+Al deshacer o rehacer un cambio de título, la tabla vuelve a leer el registro. Si el título ya es distinto, detiene la restauración. Cada escritura incluye `expected_etag` para detectar también cambios posteriores a la lectura. Los campos de texto activos conservan su propio historial.
 
 Las tablas incrustadas definen una cuadrícula no editable dentro del editor de texto enriquecido. La selección con el ratón ignora los ancestros editables fuera de la cuadrícula, transfiere el foco a ella y permite ampliar o reducir el intervalo de celdas con Mayúsculas+flechas antes de pegar; los editores de celda conservan la selección de texto.
 

@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-11-23
+last_verified: 2026-12-30
 source_paths:
   - backend/domains/vault/home_canvas.py
   - frontend/src/features/home-canvas
@@ -926,7 +926,7 @@ Internal row and page translation creates derived records through the canonical 
 
 ## Markdown detail revision snapshots
 
-Markdown page details derive their ETag from the same open file descriptor used to read the content, before asynchronous title resolution. An atomic save or rename between reading and response assembly cannot return a missing revision or attach a newer file’s revision to older content. The existing `<mtime_ns>-<size>` format and non-null detail response contract remain unchanged; stale revisions still reject overwrites.
+Markdown detail reads bind the body and its ETag to the same coordinated snapshot. `read_page_revision` computes a `sha256-` token from the original bytes and canonical persisted sidecar flags before asynchronous title resolution. Cloud timestamp drift alone leaves it valid. A change to either input invalidates the revision, even if file size and time are unchanged. Clients with an old timestamp token must read the page again before saving. A conflicting save must preserve the newer content.
 
 ## Search preview presentation
 

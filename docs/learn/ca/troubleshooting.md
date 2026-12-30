@@ -20,6 +20,12 @@ Accés a la instal·lació afectada. Abans de recuperar dades, conserva una còp
 
 6. **Cal recuperar dades.** Tanca Gnosi i pausa la sincronització. Conserva una còpia separada del Vault actual i del directori de dades de l’app. Restaura primer en una altra carpeta, selecciona aquell Vault i verifica pàgines i adjunts originals abans de substituir res. Les credencials i dades locals poden necessitar recuperació separada.
 
+## Estadístiques i actualitzacions de l’escriptori {#desktop-usage}
+
+A l’aplicació d’escriptori instal·lada, obre **Ajuda → Estadístiques d’ús** per activar o aturar l’enviament. Per defecte està desactivat. Inclou un identificador aleatori de la instal·lació, el sistema operatiu, la versió i el tipus d’activitat. Gnosi envia l’informe quan hi dones el consentiment, quan canvia la versió i una vegada per dia amb activitat (UTC). Si ho desactives, s’esborra l’identificador local i s’aturen els enviaments. El contingut dels documents es manté privat.
+
+Si falla una actualització al Mac, comprova’n l’estat a l’avís d’actualització. Quan la descàrrega s’hagi completat, torna a provar la instal·lació des de l’avís. Si se’t demana que obris l’instal·lador manualment, segueix les instruccions de la versió.
+
 ## Resultat esperat {#expected-result}
 
 Has aïllat la funció que falla o verificat una còpia restaurada sense sobreescriure les úniques dades disponibles.
@@ -30,5 +36,6 @@ Has aïllat la funció que falla o verificat una còpia restaurada sense sobrees
 
 ## Guies relacionades {#related-guides}
 
+- [Processa un llibre i revisa’n les notes](resource-processing.md)
 - [Instal·la Gnosi i fes els primers passos](getting-started.md)
 - [Activa complements, connecta serveis i automatitza](integrations-automations.md)

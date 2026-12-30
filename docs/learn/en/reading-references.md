@@ -24,11 +24,15 @@ Enable Resources for reference management and Feeds Reader for feeds. Identifier
 
 6. For a manuscript, install and configure the [Word add-in](https://github.com/ismigar/Gnosi/tree/main/extensions/office/word-cite) or [LibreOffice extension](https://github.com/ismigar/Gnosi/tree/main/extensions/office/libreoffice-cite). Use its citation picker and bibliography controls; check the resulting author, year and style.
 
+## Import from Apple Books on macOS {#apple-books}
+
+Open Apple Books in Resources and check the destination table. Review the files and purchases, then select the items. Choose a reference to keep the original in Books, or a copy to attach an available file. Protected titles cannot be copied. Check which records are duplicates or need a download. Link a book to its resource before checking reading progress.
+
 ## Expected result {#expected-result}
 
 You have a verified reference, a traceable annotation and a note connected to your writing.
 
-### Fields in generated notes
+### Fields in generated notes {#fields-in-generated-notes}
 
 In **Settings → Plugins → Knowledge**, under each resource table, use **Fields to fill in reading notes → Add field**. Choose a Brain field and select **Infer with AI**, **Copy source field**, **Fixed value** or **Leave empty**. Removing a rule does not delete the table field. This selection is independent of indexed fields.
 
@@ -40,10 +44,11 @@ An identifier supplies metadata, not guaranteed access to the full text. If impo
 
 ## Related guides {#related-guides}
 
+- [Process a book and review its notes](resource-processing.md)
 - [Ask questions about selected sources](notebooks.md)
 - [Create pages, links and attachments](pages-files.md)
 
-## Listen to the daily podcast
+## Listen to the daily podcast {#listen-to-the-daily-podcast}
 
 With Feeds Reader enabled, configure the daily podcast in its plugin settings and the assigned assistant’s model in **Settings → AI**. The daily episode selects articles published in the preceding 24 hours. Unreadable sources are reported; if none can be read, no episode is published.
 
@@ -51,7 +56,7 @@ Personalize the assigned **Daily briefing** skill to adjust its editorial approa
 
 Voice settings are shared by chat, Reader podcasts and generated audio within the active Vault. Changes save automatically; check the save status before previewing. A local voice must be available on the host, and neural speech requires its configured provider.
 
-### Generation and recovery
+### Generation and recovery {#generation-and-recovery}
 
 Enable Feeds Reader and AI, configure the assistant assigned to the daily briefing skill, and check the voice settings. In Reader, use the podcast generation button; when an episode already exists, use its regenerate button. Open the voice panel below the player to preview speech, or use its **Open settings** button to edit the shared voice configuration. Preview is unavailable during generation.
 

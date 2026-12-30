@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-10-17
+last_verified: 2026-12-30
 source_paths:
   - backend/api/mail_routes.py
   - backend/domains/mail
@@ -330,3 +330,13 @@ Testez le décodage MIME, l'assainissement HTML, le rendu et les réponses CID,
 les points de sauvegarde de l'ingestion, les étiquettes, les filtres des vues,
 les brouillons, la résolution d'identité et un envoi via un fournisseur réel
 ou simulé. Playwright vérifie le collage, la composition et les réponses citées.
+
+## Actions, apparence et réactions aux messages
+
+Le lecteur affiche les actions qui tiennent dans la barre et place les autres dans le menu des actions supplémentaires. Par défaut, les messages HTML suivent le thème de l’application. Un réglage explicite permet de garder un fond clair ou sombre pour le corps du message. Les avis de confidentialité de la signature peuvent utiliser un style compact en gris.
+
+Choisir une réaction envoie immédiatement une réponse à l’unique expéditeur du message via le compte et le dossier correspondants. Elle peut arriver par courriel. `useMailReactions` exclut les adresses ambiguës, les réponses à soi-même et les messages IMAP sans dossier identifié. La protection contre les doublons est conservée dans la conversation ouverte même si la ligne change. En cas de doute, consultez les messages envoyés avant de réessayer.
+
+Six URL précises d’images Outlook sont représentées par des emojis locaux sans requête réseau. Les autres images suivent la politique des images distantes. Une réponse `text/plain` ne garantit pas à elle seule une image sûre. Le service valide les données matricielles et renvoie le type vérifié.
+
+Dans `MailBody.tsx`, `fitMailLayout` conserve les largeurs maximales et les requêtes média CSS de l’expéditeur tout en limitant chaque tableau et image à la largeur du volet. Les dimensions intrinsèques sont utilisées si le navigateur le permet. En mode lecture, `normalizeMailQuotes` préserve un encadré isolé dans une cellule en l’absence d’indices de réponse. `mail-reader-responsiveness.spec.ts` vérifie la mise en page dans un conteneur de 280 px avec les thèmes clair et sombre. Modifiez ensuite manuellement la largeur de la fenêtre de Gnosi et vérifiez que les tableaux y tiennent et que les logos respectent leurs limites de taille.

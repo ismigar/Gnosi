@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-11-03
+last_verified: 2026-12-30
 source_paths:
   - backend/domains/sites/transport_settings.py
   - backend/domains/sites
@@ -254,6 +254,12 @@ columns are discarded before the normal Vault write boundary.
 
 ```mermaid
 stateDiagram-v2
+    state "Discovered" as Discovered
+    state "Validated" as Validated
+    state "Installed" as Installed
+    state "Enabled" as Enabled
+    state "Disabled" as Disabled
+    state "Removed" as Removed
     [*] --> Discovered
     Discovered --> Validated
     Validated --> Installed

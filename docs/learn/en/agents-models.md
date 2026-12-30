@@ -20,19 +20,27 @@ Enable the AI feature. A cloud provider requires valid credentials and may charg
 
 6. Inspect the result and its sources. Save useful conclusions to a page; keep your own interpretation distinct from generated text.
 
-### Profiles and conversations
+### Profiles and conversations {#profiles-and-conversations}
 
 Each card has a settings icon and, unless it is already primary, **Make principal**. Choosing another preserves the bots and their configurations; the new primary takes over team coordination. Existing conversations keep their profiles. In chat, the **Conversation profile** selector changes the profile for subsequent requests without losing history or affecting other conversations.
 
-### One model per profile
+### Model priority <span id="one-model-per-profile" data-learn-alias=""></span> {#model-priorities}
 
-Each profile has exactly one LLM. To use another model, choose another profile or edit the profile model. There is no automatic model selection or fallback to alternative models. If a profile is deleted or its model becomes unavailable, choose another profile in chat. To delete the default profile, first set another default. Disable the AI plugin to turn off AI.
+Edit the profile under **Settings → Plugins → AI → Assistants**. If it uses a model tier, that tier controls the choice. For a specific model, select the primary provider and model. To allow retries elsewhere, use **Add an alternative…**, place compatible models in the order you want and save. Remove the alternatives to keep just the primary choice.
 
-### Edit instructions in Markdown
+When credit runs out or a temporary error occurs, Gnosi can send the same request to the next configured provider. Each attempt counts toward the operation limits and may cost money. A task pinned to one model stays on it. If the profile disappears, choose another in chat. Set a new default before deleting the current one. Disable the AI plugin to turn off AI.
+
+### Edit instructions in Markdown {#edit-instructions-in-markdown}
 
 Agent and skill instructions share a block editor, active by default, with **/** commands. The formatting toolbar appears when you select text, as in the page editor. As in the page editor, one **</>** button switches between the editable normal view and Markdown source. Switching views does not change the text. Expand the editor for a larger view; press **Esc** or reduce it to return to the form. In Markdown source, **Ctrl/Cmd + ]** indents selected lines and **Ctrl/Cmd + [** outdents them. Changes save automatically after a short pause. **Close** saves pending changes before leaving. If a required field is incomplete or saving fails, the form stays open and shows the problem. Skill drafts use the same behavior; successive saves update the same skill.
 
 Skill assignments save automatically when a toggle changes. Opening the form preselects agents and automations that already use this skill or its original version. Required skills and skills still needed by other automations are preserved. The assignment form opens inside the selected skill’s card, showing its name and version. Only one assignment form is open at a time; Close dismisses it. Settings show one current personalization per original skill, chosen by the latest package modification time. Editing saves into the same package; creating a second personalization of the same source returns a conflict instead of duplicating it. Restore original asks for confirmation before replacing instructions, tools and activation; it saves into the same personal skill and preserves its assignments.
+
+## Review edits before applying them {#review-changes}
+
+In a page, ask the Editor to highlight key ideas and choose **Bold only**. Review the selected passages in order. The target is 15–20% of the article. Apply the edit only if the wording and meaning are intact. An ambiguous selection leaves the original unchanged.
+
+When asking the assistant to apply a template to several records, check the template and selected rows before confirming. A changed template stops the operation. A row someone has edited is reported as a conflict, while other rows may succeed. Refresh and retry only the outstanding records.
 
 ## Expected result {#expected-result}
 
@@ -44,14 +52,15 @@ A model may chat successfully while lacking tool support. For authentication, ti
 
 ## Related guides {#related-guides}
 
+- [Process a book and review its notes](resource-processing.md)
 - [Ask questions about selected sources](notebooks.md)
 - [Frequently asked questions and recovery](troubleshooting.md)
 
-## Plugin profiles
+## Plugin profiles {#plugin-profiles}
 
 Each AI plugin has an editable profile in the same list as personal profiles, labelled with the plugin that uses it. You can edit its model, instructions, sources and skills, and explicitly make it primary. This does not change which profile handles the plugin’s actions. Disabling the plugin suspends its bot while preserving configuration. A missing model or required skill is reported without substituting another profile. Executions already in progress retain the configuration they started with.
 
-## Primary assistant and team participation
+## Primary assistant and team participation {#primary-assistant-and-team-participation}
 
 With the team active, the principal interprets each chat request together with the conversation and selected sources, then chooses a specialist by its skills, tools and availability. It can answer a greeting or clarification directly, or execute a task within its own specialty when no available specialist has the required skills. Other bots retain their configured model, instructions and skills; they ask for help only when needed and before executing tools. Received assignments cannot be delegated again. Commands explicitly addressing a bot and plugin actions keep their selected executor.
 
@@ -86,7 +95,7 @@ The catalog provides independent assessments for Director, All-rounder, Document
 
 The optional **Command** field in each agent’s settings assigns a unique command such as `/traductor`. Write `/traductor Translate this text…` in chat to send that turn directly to the agent with its own model, instructions and skills, without consulting the primary assistant. The conversation’s usual selection stays unchanged. Commands do not expand permissions or allow disabled agents to run. After `/`, use 1–32 unaccented letters, digits, hyphens or underscores, starting with a letter; commands are case-insensitive.
 
-## Role assessments and missing evidence
+## Role assessments and missing evidence {#role-assessments-and-missing-evidence}
 
 Guidance, not certification: at least 60/100 and 60% data coverage, with role-specific requirements. Intelligence, coding and agentic benchmarks are ranked within the current catalog; context and speed saturate at 200,000 tokens and 100 tokens/s. Latency and price use 1/(1+x/2). Price uses a fixed mix of 4 input tokens per output token, not actual task cost. Context does not demonstrate citation fidelity, Catalan quality or reliability.
 
@@ -115,12 +124,12 @@ Retention proposals show reusable skills, coverage/model differences from existi
 
 For an unresolved parameter count, select **Pending verification** in the Parameters column. **Consult the official source** attempts an exact-version match against supported manufacturer model cards. An unavailable source or no match leaves the value pending. You can instead record total and active billions, or a reviewed non-disclosure, with an HTTPS source and explicit confirmation that you checked the exact model. Manually reviewed values retain their provenance and date; merely failing to find a number never establishes non-disclosure. Supplied links are not fetched by the server.
 
-## Recommended LLM profile and disabled plugins
+## Recommended LLM profile and disabled plugins {#recommended-llm-profile-and-disabled-plugins}
 
 Each card shows a recommended LLM profile and its reason. The principal recommends Director; other bots consider plugin tasks, assigned skills —including customized copies—, team specialties and task assignments. When several requirements apply, the most demanding is shown. For example, literature research recommends Documentalist, mail Administrative and complex analysis Expert. Unknown tasks receive All-rounder guidance. Check the evidence for this profile in the model comparison before choosing a model. The recommendation does not change the assigned model or certify its quality.
 
 Disabling a plugin makes its bot inactive and hides it from the list and selectors. Its model, instructions, sources and skills are kept for reactivation. The bot is removed from active team recipients and task assignments; collaboration is disabled if it was the last recipient or the principal. If it was the principal, choose another or enable the plugin again. Existing conversations keep their profile and report unavailability instead of switching automatically.
 
-## Reasoning effort
+## Reasoning effort {#reasoning-effort}
 
 When an OpenRouter model supports selecting reasoning effort, its settings show **Reasoning effort** with that model’s supported choices. **Model default** keeps the provider’s behavior; **Medium** explicitly requests that level. More effort can increase latency and token use. Changes save automatically, apply only to this assistant, and also apply when it uses tools. Changing models resets effort to the new model’s default.

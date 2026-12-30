@@ -12,7 +12,7 @@ The desktop app for your operating system and a folder you can write to. For a h
 
 2. Open Gnosi and choose your interface language in Settings. In **Settings → General → Files**, create or select a Vault. A Vault is the folder containing your knowledge; check its name before adding content.
 
-3. For a guided example, choose **From repository → Research Starter Workspace** in the Vault settings. Create a new Vault and open its “Start here” note. The starter currently includes English, Catalan and Spanish examples; French users can follow this guide with an empty Vault.
+3. For a guided example, choose **From repository → Research Starter Workspace** in Vault settings. Version 2.1.0 includes examples in English, Catalan, Spanish and French. Create a new Vault and open **Start here** in your language.
 
 4. Create a page called “Reading project” and write a short question you want to investigate. Leave the page and reopen it to check that your text was saved.
 
@@ -24,9 +24,9 @@ The desktop app for your operating system and a folder you can write to. For a h
 
 You have a selected Vault, two saved pages and a working link. Next, add a source and a reading note.
 
-### Customize your home
+### Customize your home {#customize-your-home}
 
-Click the **G** in the sidebar. **Edit home → Add a block** lists the blocks available for this Vault’s enabled plugins. Choose a width of one, two or three columns. Drag a block or use its arrow buttons to move it. Click **Save** to keep the layout for your account in this Vault.
+Click the **G** in the sidebar. Under **Edit home → Add a block**, choose an available block. Set its width and height from one to three columns and rows. Drag it or use the arrows to move it. Gnosi saves each change automatically for your account in this Vault. If saving fails, retry. If the layout changed elsewhere, reload the saved layout before repeating your changes.
 
 | App | What you can put on your home |
 | --- | --- |

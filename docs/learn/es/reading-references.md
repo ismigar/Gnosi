@@ -24,11 +24,15 @@ Activa Recursos para referencias y Lector de canales para suscripciones. Consult
 
 6. Para redactar, instala y configura el [complemento de Word](https://github.com/ismigar/Gnosi/tree/main/extensions/office/word-cite) o la [extensión de LibreOffice](https://github.com/ismigar/Gnosi/tree/main/extensions/office/libreoffice-cite). Utiliza el selector de citas y la bibliografía y comprueba autoría, año y estilo.
 
+## Importa desde Apple Books en macOS {#apple-books}
+
+En Recursos, abre Apple Books y comprueba la tabla de destino. Revisa los archivos y las compras y selecciona los títulos. Elige una referencia para mantener el original en Libros o una copia para adjuntar un archivo disponible. Los títulos protegidos no se pueden copiar. Comprueba los duplicados y los archivos que debes descargar. Vincula el libro al recurso antes de consultar el progreso de lectura.
+
 ## Resultado esperado {#expected-result}
 
 Tienes una referencia revisada, una anotación rastreable y una nota conectada con tu escrito.
 
-### Campos de las notas generadas
+### Campos de las notas generadas <span id="campos-de-las-notas-generadas" data-learn-alias=""></span> {#fields-in-generated-notes}
 
 En **Configuración → Plugins → Conocimiento**, dentro de cada tabla de recursos, utiliza **Campos a rellenar en las notas de lectura → Añadir campo**. Elige un campo del Cerebro y selecciona **Inferir con IA**, **Copiar campo fuente**, **Valor fijo** o **Dejar vacío**. Quitar una regla no elimina el campo de la tabla. Esta selección es independiente de los campos con índice.
 
@@ -40,10 +44,11 @@ El identificador aporta metadatos, pero no garantiza acceso al texto completo. S
 
 ## Guías relacionadas {#related-guides}
 
+- [Procesa un libro y revisa sus notas](resource-processing.md)
 - [Pregunta sobre las fuentes seleccionadas](notebooks.md)
 - [Crea páginas, enlaces y adjuntos](pages-files.md)
 
-## Escuchar el pódcast diario
+## Escuchar el pódcast diario <span id="escuchar-el-podcast-diario" data-learn-alias=""></span> {#listen-to-the-daily-podcast}
 
 Con el Lector de canales activado, configura el pódcast diario en sus ajustes y el modelo del asistente asignado en **Configuración → IA**. El episodio diario selecciona artículos publicados durante las 24 horas anteriores. Se informa de las fuentes que no se pueden leer; si no se puede leer ninguna, no se publica ningún episodio.
 
@@ -51,7 +56,7 @@ Personaliza la habilidad **Resumen diario** asignada para ajustar su enfoque edi
 
 Los ajustes de voz se comparten entre el chat, los pódcasts del Lector y el audio generado dentro del Vault activo. Los cambios se guardan automáticamente; comprueba su estado antes de escuchar una prueba. La voz local debe estar disponible en el servidor y la voz neuronal requiere el proveedor configurado.
 
-### Generación y recuperación
+### Generación y recuperación <span id="generacion-y-recuperacion" data-learn-alias=""></span> {#generation-and-recovery}
 
 Activa el Lector de canales y la IA, configura el asistente asignado a la habilidad del resumen diario y comprueba los ajustes de voz. En el Lector, utiliza el botón para generar el pódcast; si ya existe un episodio, utiliza su botón para regenerarlo. Abre el panel de voz bajo el reproductor para escuchar una prueba, o utiliza su botón **Abrir configuración** para editar la configuración compartida. La prueba no está disponible durante la generación.
 

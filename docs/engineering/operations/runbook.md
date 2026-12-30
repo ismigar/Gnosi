@@ -943,7 +943,7 @@ all four portals and browser QA after workers finish. Keep `site/engineering`
 and its locale subdirectories out of source control.
 
 The Pages workflow is configured to publish documentation changes on `main`
-to [the engineering portal](https://gnosi.temenosismael.org/engineering/).
+to [the engineering portal](https://gnosi.temenosismael.org/Gnosi/engineering/).
 On failure, inspect generated-reference validation, traceability and strict
 locale builds before the Pages artifact. Check the repository's actual Pages
 source and `github-pages` environment permissions; workflow source alone does

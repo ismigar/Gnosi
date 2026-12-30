@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-10-28
+last_verified: 2026-12-30
 source_paths:
   - backend/api/booking_routes.py
   - backend/domains/booking

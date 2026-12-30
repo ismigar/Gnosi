@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-10-28
+last_verified: 2026-12-30
 source_paths:
   - frontend/src/features/vault/dashboard
   - frontend/src/features/vault/views/vault-table
@@ -191,13 +191,13 @@ modifient ni les vues enregistrées ni les métadonnées portables des pages.
 
 ```mermaid
 flowchart LR
-    Pages["Markdown records"] --> Schema["Typed schema"]
-    Schema --> Derived["Formulas and rollups"]
-    Derived --> Filter["Typed filters"]
-    Filter --> Sort["Stable sort"]
-    Sort --> Group["Grouping"]
-    Group --> Projection["Visible fields and layout"]
-    Projection --> Table["Table / gallery / board / calendar / timeline"]
+    Pages["Fiches Markdown"] --> Schema["Schéma typé"]
+    Schema --> Derived["Formules et agrégations"]
+    Derived --> Filter["Filtres typés"]
+    Filter --> Sort["Tri stable"]
+    Sort --> Group["Regroupement"]
+    Group --> Projection["Champs visibles et disposition"]
+    Projection --> Table["Table, galerie, tableau, calendrier ou chronologie"]
 ```
 
 Les valeurs typées doivent être comparées selon le type déclaré de leur champ.
@@ -511,6 +511,8 @@ Les tableaux et listes affichent des lignes numérotées et des colonnes avec le
 Les cellules de texte et de nombre acceptent les formules commençant par `=`, comme `=SUM(B1:B3)` ou `=[Amount]*2`. La barre de formules affiche l’expression enregistrée et la cellule affiche son résultat. Les références suivent l’ordre des lignes et colonnes de la vue actuelle ; les références nommées désignent des champs du même enregistrement. Les références absolues comme `$B$1` restent fixes lors de la copie. Arithmétique, comparaisons, concaténation et fonctions élémentaires d’agrégation, d’arrondi et de condition sont prises en charge, avec des alias traduits. L’évaluation est bornée, détecte les cycles et n’exécute aucun code dynamique. Ce sous-ensemble de formules est propre à la vue, sans compatibilité complète avec les classeurs Excel ; les formules du schéma restent calculées indépendamment et en lecture seule.
 
 Sélectionnez une plage en glissant ou avec Maj+clic ; Ctrl/Cmd+clic ajoute ou retire des cellules individuelles. Coller une valeur unique remplit toutes les cellules sélectionnées modifiables, même non adjacentes, sans changer les cellules intermédiaires. Les événements natifs de collage fonctionnent également, et les titres suivent le contrat de mise à jour du titre. Les changements sont regroupés en une requête par enregistrement ; un échec restaure les valeurs précédemment affichées. Après avoir validé un titre avec Entrée, le tableau actif gère Cmd/Ctrl+Z même si l’enregistrement est encore en cours. Le tableau intercepte le raccourci pour éviter qu’un autre éditeur annule aussi sa dernière modification.
+
+Avant d’annuler ou de rétablir un titre, le tableau relit la fiche. Si le titre a changé, la restauration s’arrête. Chaque écriture transmet `expected_etag` pour détecter les modifications survenues depuis la lecture. Les champs de texte actifs conservent leur propre historique.
 
 Les tableaux intégrés définissent une grille non modifiable dans l’éditeur de texte enrichi. La sélection à la souris ignore les ancêtres modifiables hors de la grille, y transfère le focus et permet d’étendre ou de réduire la plage avec Maj+flèches avant de coller ; les éditeurs de cellule conservent la sélection de texte.
 

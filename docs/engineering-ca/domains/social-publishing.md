@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-08-28
+last_verified: 2026-12-30
 source_paths:
   - backend/api/social_routes.py
   - backend/services/social_clients.py
@@ -77,6 +77,8 @@ flowchart LR
     Confirm --> Adapter["Client de xarxa"]
     Adapter --> Result["ID remot, URL, estat i diagnòstics"]
 ```
+
+Les dreceres de `Scheduler.tsx` omplen la data i l’hora locals. Les opcions d’una i tres hores afegeixen el temps indicat. Les de matí i tarda trien l’endemà a les 09:00 o a les 18:00, hora local. Només la confirmació invoca `onSchedule`. Comprova l’entrada al calendari de continguts i els resultats per xarxa a l’historial.
 
 La preparació pot traduir o adaptar el contingut, però no publica per si sola.
 La publicació immediata exigeix una acció explícita de l'usuari; la programada

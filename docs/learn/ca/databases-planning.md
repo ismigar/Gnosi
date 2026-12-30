@@ -33,6 +33,10 @@ Al **cronograma**, tria **Dia**, **Setmana** o **Mes**, **Any**, **Avui** o **En
 
 Per eliminar una dependència, clica la línia que connecta les tasques i confirma **Elimina la dependència**. Les dates es conserven i pots desfer el canvi.
 
+## Desfés un canvi de títol desat {#undo-title}
+
+Prem Retorn per desar el títol o Esc per cancel·lar. Després de desar, fes servir **⌘Z** al Mac o **Ctrl+Z** als altres sistemes dins de la taula. Si el registre ha canviat mentrestant, actualitza’l i compara el títol actual abans d’editar-lo de nou.
+
 ## Resultat esperat {#expected-result}
 
 Pots consultar els registres en diferents vistes i explicar la data calculada d’una tasca.
@@ -46,7 +50,7 @@ Una vista buida pot tenir un filtre massa restrictiu. Revisa dates, estats i dep
 - [Crea pàgines, enllaços i adjunts](pages-files.md)
 - [Activa complements, connecta serveis i automatitza](integrations-automations.md)
 
-## Formularis públics de taula
+## Formularis públics de taula <span id="formularis-publics-de-taula" data-learn-alias=""></span> {#public-table-forms}
 
 Activa **Compartició externa**, obre una taula i tria **Formularis públics**. Publica un formulari amb títol, descripció, preguntes seleccionades, text d'ajuda, camps obligatoris i caducitat. Admet text, números, dates, correu, URL, telèfon, caselles i opcions de la taula. No exposa fórmules, relacions ni camps interns.
 
@@ -54,6 +58,6 @@ Comparteix l'enllaç des d'un servidor de Gnosi accessible als destinataris. Pod
 
 Els enllaços sempre caduquen: tria 7, 30, 90 o 365 dies en publicar. Publica un formulari nou quan necessitis un altre enllaç després del venciment.
 
-## Tornar a un registre sense perdre el punt
+## Tornar a un registre sense perdre el punt <span id="tornar-a-un-registre-sense-perdre-el-punt" data-learn-alias=""></span> {#return-to-a-record-without-losing-your-place}
 
 Obrir i tancar un registre conserva la posició de desplaçament de la taula, la selecció i els grups desplegats. Les actualitzacions en segon pla mantenen, sempre que és possible, l’edició de cel·les activa i el focus del teclat. Canviar el nom d’un registre manté el títol coherent entre la pàgina i la taula. Si surts d’una taula mentre es carrega un registre, la resposta tardana no el torna a obrir damunt de la nova selecció.

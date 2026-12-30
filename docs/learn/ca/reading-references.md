@@ -24,11 +24,15 @@ Activa Recursos per gestionar referències i Lector de canals per seguir canals.
 
 6. Per redactar, instal·la i configura el [complement de Word](https://github.com/ismigar/Gnosi/tree/main/extensions/office/word-cite) o l’[extensió de LibreOffice](https://github.com/ismigar/Gnosi/tree/main/extensions/office/libreoffice-cite). Utilitza el selector de citacions i la bibliografia i comprova autoria, any i estil.
 
+## Importa des d’Apple Books al Mac {#apple-books}
+
+A Recursos, obre Apple Books i comprova la taula de destinació. Revisa els fitxers i les compres i selecciona els títols. Tria una referència per mantenir l’original a Llibres o una còpia per adjuntar un fitxer disponible. Els títols protegits no es poden copiar. Comprova els duplicats i els fitxers que cal descarregar. Vincula el llibre al recurs abans de consultar el progrés de lectura.
+
 ## Resultat esperat {#expected-result}
 
 Tens una referència revisada, una anotació rastrejable i una nota connectada amb el teu escrit.
 
-### Camps de les notes generades
+### Camps de les notes generades <span id="camps-de-les-notes-generades" data-learn-alias=""></span> {#fields-in-generated-notes}
 
 A **Configuració → Plugins → Coneixement**, dins de cada taula de recursos, utilitza **Camps a omplir a les notes de lectura → Afegir camp**. Tria un camp del Cervell i selecciona **Inferir amb IA**, **Copiar camp font**, **Valor fix** o **Deixar buit**. Pots treure una regla sense eliminar el camp de la taula. Aquesta selecció és independent dels camps amb índex.
 
@@ -40,10 +44,11 @@ L’identificador aporta metadades, però no garanteix accés al text complet. S
 
 ## Guies relacionades {#related-guides}
 
+- [Processa un llibre i revisa’n les notes](resource-processing.md)
 - [Pregunta sobre les fonts seleccionades](notebooks.md)
 - [Crea pàgines, enllaços i adjunts](pages-files.md)
 
-## Escoltar el pòdcast diari
+## Escoltar el pòdcast diari <span id="escoltar-el-podcast-diari" data-learn-alias=""></span> {#listen-to-the-daily-podcast}
 
 Amb el Lector de canals activat, configura el pòdcast diari als ajustos del connector i el model de l’assistent assignat a **Configuració → IA**. L’episodi diari selecciona articles publicats durant les 24 hores anteriors. S’informa de les fonts que no es poden llegir; si no se’n pot llegir cap, no es publica cap episodi.
 
@@ -51,7 +56,7 @@ Personalitza l’habilitat **Resum diari** assignada per ajustar-ne l’enfocame
 
 La configuració de veu es comparteix entre el xat, els pòdcasts del Lector i l’àudio generat dins del Vault actiu. Els canvis es desen automàticament; comprova’n l’estat abans d’escoltar una prova. La veu local ha d’estar disponible al servidor i la veu neuronal requereix el proveïdor configurat.
 
-### Generació i recuperació
+### Generació i recuperació <span id="generacio-i-recuperacio" data-learn-alias=""></span> {#generation-and-recovery}
 
 Activa el Lector de canals i la IA, configura l’assistent assignat a l’habilitat del resum diari i comprova la configuració de veu. Al Lector, fes servir el botó per generar el pòdcast; si ja hi ha un episodi, fes servir el botó per regenerar-lo. Obre el panell de veu sota el reproductor per escoltar-ne una prova, o fes servir el botó **Obre la configuració** per editar la configuració compartida. La prova no està disponible durant la generació.
 

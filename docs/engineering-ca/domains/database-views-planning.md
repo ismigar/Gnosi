@@ -1,6 +1,6 @@
 ---
 status: implemented
-last_verified: 2026-10-28
+last_verified: 2026-12-30
 source_paths:
   - frontend/src/features/vault/dashboard
   - frontend/src/features/vault/views/vault-table
@@ -190,13 +190,13 @@ vistes desades ni les metadades portables de les pàgines.
 
 ```mermaid
 flowchart LR
-    Pages["Markdown records"] --> Schema["Typed schema"]
-    Schema --> Derived["Formulas and rollups"]
-    Derived --> Filter["Typed filters"]
-    Filter --> Sort["Stable sort"]
-    Sort --> Group["Grouping"]
-    Group --> Projection["Visible fields and layout"]
-    Projection --> Table["Table / gallery / board / calendar / timeline"]
+    Pages["Registres Markdown"] --> Schema["Esquema tipat"]
+    Schema --> Derived["Fórmules i agregacions"]
+    Derived --> Filter["Filtres tipats"]
+    Filter --> Sort["Ordenació estable"]
+    Sort --> Group["Agrupació"]
+    Group --> Projection["Camps visibles i disposició"]
+    Projection --> Table["Taula, galeria, tauler, calendari o cronologia"]
 ```
 
 Els valors tipats s'han de comparar segons el tipus declarat del camp.
@@ -505,6 +505,8 @@ Les taules i les llistes mostren files numerades i columnes amb lletra i nom. Le
 Les cel·les de text i número accepten fórmules que comencen amb `=`, com `=SUM(B1:B3)` o `=[Amount]*2`. La barra de fórmules mostra l’expressió desada i la cel·la mostra el resultat. Les referències segueixen l’ordre de files i columnes de la vista actual; les referències amb nom apunten a camps del mateix registre. Les referències absolutes com `$B$1` queden fixes en copiar. S’admeten aritmètica, comparacions, concatenació i funcions bàsiques d’agregació, arrodoniment i condicions, amb àlies traduïts. L’avaluació té límits, detecta cicles i no executa codi dinàmic. És un subconjunt de fórmules propi de la vista, sense compatibilitat completa amb llibres Excel; les fórmules de l’esquema es calculen independentment i són de només lectura.
 
 Selecciona un interval arrossegant o amb Majúscules+clic; Ctrl/Cmd+clic afegeix o treu cel·les individuals. Enganxar un únic valor omple totes les cel·les seleccionades editables, també les no adjacents, sense canviar les cel·les intermèdies. També funcionen els esdeveniments natius d’enganxar, i els títols segueixen el contracte d’actualització del títol. Els canvis s’agrupen en una petició per registre; si un registre falla, recupera els valors anteriors a la pantalla. Després de confirmar un títol amb Retorn, la taula activa gestiona Cmd/Ctrl+Z encara que el desament continuï pendent. La taula captura la drecera perquè un altre editor no desfaci també el seu darrer canvi.
+
+En desfer o refer un canvi de títol, la taula torna a llegir el registre. Si el títol ja és diferent, atura la restauració. Cada escriptura inclou `expected_etag` per detectar també canvis posteriors a la lectura. Els camps de text actius mantenen el seu propi historial.
 
 Les taules incrustades defineixen una graella no editable dins de l’editor de text enriquit. La selecció amb el ratolí ignora els avantpassats editables fora de la graella, hi transfereix el focus i permet ampliar o reduir l’interval de cel·les amb Majúscules+fletxes abans d’enganxar; els editors de cel·la conserven la selecció de text.
 

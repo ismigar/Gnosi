@@ -18,6 +18,11 @@ DIAGRAM_LABEL = re.compile(r"""([\[({]\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')(
 STATE_CAPTION = re.compile(r"^(\s*(?:\w+|\[\*\])\s*-->\s*(?:\w+|\[\*\])\s*):.*$", re.MULTILINE)
 PARTICIPANT = re.compile(r"^(\s*(?:participant|actor)\s+\w+\s+as\s+).*$", re.MULTILINE)
 MESSAGE = re.compile(r"^(\s*\w+\s*[-<>()x+]+\s*[+-]?\w+\s*):.*$", re.MULTILINE)
+STATE_NAME = re.compile(r'^([ \t]*state[ \t]+)"[^"\n]+"([ \t]+as[ \t]+\w+[ \t]*)$', re.MULTILINE)
+BRANCH_TITLE = re.compile(r"^([ \t]*(?:alt|else)[ \t]+)[^;\n]+$", re.MULTILINE)
+ER_RELATION = re.compile(
+    r"^([ \t]*\w+[ \t]+[|o}{]+--[|o}{]+[ \t]+\w+[ \t]*:[ \t]*)[\w-]+$", re.MULTILINE
+)
 EDGE_CAPTION = re.compile(r"(-->)\|[^|\n]*\|")
 
 
@@ -28,10 +33,14 @@ def diagram_structure(example: str) -> str:
         example,
     )
     if result.lstrip().startswith("stateDiagram"):
+        result = STATE_NAME.sub(r'\1"LABEL"\2', result)
         result = STATE_CAPTION.sub(r"\1:LABEL", result)
     elif result.lstrip().startswith("sequenceDiagram"):
+        result = BRANCH_TITLE.sub(r"\1LABEL", result)
         result = PARTICIPANT.sub(r"\1LABEL", result)
         result = MESSAGE.sub(r"\1:LABEL", result)
+    elif result.lstrip().startswith("erDiagram"):
+        result = ER_RELATION.sub(r"\1LABEL", result)
     else:
         result = EDGE_CAPTION.sub(r"\1|LABEL|", result)
     return result
@@ -137,6 +146,10 @@ def protected_values(markdown: str) -> dict[str, Counter[str]]:
     urls = [match.group().rstrip(".,;:)]") for match in URL.finditer(prose)]
     return {
         "front matter": Counter([metadata]),
+        "section hierarchy": Counter(
+            f"{index}:{level}"
+            for index, level in enumerate(re.findall(r"^(#{2,6}) .+", prose, re.MULTILINE))
+        ),
         "inline code": Counter(inline),
         "fenced examples": Counter(
             f"{index}:{language}\n{value}" for index, (language, value) in enumerate(fences)
