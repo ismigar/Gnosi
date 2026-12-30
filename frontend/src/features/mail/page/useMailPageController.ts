@@ -140,9 +140,6 @@ export function useMailPageController(): MailPageController {
   }, [setMessageKey]);
   const [accountId, setAccountId] = useVisitState<string | null | undefined>('mail.account', undefined);
   const [fallbackAccount, setFallbackAccount] = useState<MailAccount | null>(null);
-  const setSelectedAccount = useCallback((account: MailAccount | null) => {
-    setAccountId(account ? accountKey(account) : null);
-  }, [setAccountId]);
   const scope = useRequestContext();
   const [accounts, setAccounts] = useState<MailAccount[]>([]);
   const selectedAccount = accountId === undefined ? fallbackAccount
@@ -156,6 +153,14 @@ export function useMailPageController(): MailPageController {
   const [composeData, setComposeData] = useState<MailComposeData | null>(null);
   const [searchQuery, setSearchQuery] = useVisitState('mail.searchQuery', '');
   const [messages, setMessagesState] = useState<readonly MailPageMessage[]>([]);
+  const setSelectedAccount = useCallback((account: MailAccount | null) => {
+    const next = account ? accountKey(account) : null;
+    if (next !== (selectedAccount ? accountKey(selectedAccount) : null)) {
+      setSelectedMail(null);
+      setMessagesState([]);
+    }
+    setAccountId(next);
+  }, [selectedAccount, setAccountId, setSelectedMail]);
   const selectedMail = openedMail ?? (messageKey ? messages.find(mail => mailMessageIdentity(mail) === messageKey) ?? null : null);
   const viewKey = JSON.stringify([scope, accountId, activeFolder, activeCategory, activeTagId, activeView?.id, searchQuery]);
   const liveView = useRef({ viewKey, messages, selectedMail });

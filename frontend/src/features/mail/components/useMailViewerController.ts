@@ -116,7 +116,9 @@ export function useMailViewerController({
     trapFocus: true,
   });
 
-  const effectiveEmail = account?.email || mailData?.account || mailData?.account_email || '';
+  // A provider UID belongs to the message's mailbox, even during an account switch.
+  const effectiveEmail = mailData?.account || mailData?.account_email
+    || selectedMail?.account || selectedMail?.account_email || account?.email || '';
   const spam = isSpamMail(mailData);
   const formLinks = useMemo(
     () => detectMailFormLinks(mailData?.body_html, mailData?.body_text),

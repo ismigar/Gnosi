@@ -143,7 +143,7 @@ export function useMailListActions({
     message: MailListMessage,
   ): Promise<void> => {
     event.stopPropagation();
-    const email = account?.email || message.account || message.account_email;
+    const email = message.account || message.account_email || account?.email;
     if (!email) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const folders = await getFolders(email);
@@ -156,7 +156,7 @@ export function useMailListActions({
     if (!moveMenu) return;
     const { msg: message } = moveMenu;
     setMoveMenu(null);
-    const email = account?.email || message.account || message.account_email;
+    const email = message.account || message.account_email || account?.email;
     if (!email) return;
     setMessages((current) => filterOutMailThread(current, message));
     try {
@@ -244,7 +244,7 @@ export function useMailListActions({
     message: MailListMessage,
   ): Promise<void> => {
     event.stopPropagation();
-    const email = account?.email || message.account || message.account_email;
+    const email = message.account || message.account_email || account?.email;
     if (!email) return;
     if (action === 'archive' && message.source === 'vault') return;
     if (action === 'star') {

@@ -39,6 +39,24 @@ async function update(operation: () => void) {
 const visibilityKey = defineStorageKey('mail.hiddenAccounts', stringStorageCodec);
 afterEach(() => { queryClient.clear(); removeStorage(visibilityKey); fixtures.lists.length = 0; fixtures.disabledSelection = false; });
 
+it('closes the old reader when changing accounts even if both inboxes reuse a UID', async () => {
+  window.matchMedia = vi.fn().mockReturnValue({ matches: false });
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const mail = { id: 'imap_42', source: 'imap', imap_folder: 'INBOX', imap_uid: '42', account: fixtures.accounts[0].email };
+  try {
+    await update(() => { root.render(<Harness />); });
+    await update(() => { current.setSelectedAccount(fixtures.accounts[0]); });
+    await update(() => { current.handleMailSelected(mail); });
+    expect(current.selectedMail).toMatchObject(mail);
+    await update(() => { current.setSelectedAccount(fixtures.accounts[1]); });
+    await update(() => { current.setMessages([{ ...mail, account: fixtures.accounts[1].username }]); });
+    expect(current.selectedMail).toBeNull();
+    expect(host.querySelector('article')).toBeNull();
+  } finally { act(() => { root.unmount(); }); host.remove(); }
+});
+
 it('applies persistent visibility to every list scope, counts and detail, including all accounts off', async () => {
   window.matchMedia = vi.fn().mockReturnValue({ matches: false });
   const host = document.createElement('div'); document.body.append(host);
