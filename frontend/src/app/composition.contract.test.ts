@@ -60,7 +60,7 @@ describe('application composition extraction contracts', () => {
   it('keeps reviewed optional imports deferred and the Home page eager', () => {
     const sourceRoot = new URL('../', import.meta.url).pathname;
     const entries = ['automations', 'calendar', 'contacts', 'control-center', 'graph', 'literature', 'mail', 'media', 'meetings', 'notebooks', 'planning', 'reader', 'sharing', 'social'];
-    const files = ['./App.tsx', '../features/agent/AgentChatLauncher.tsx', './routes.tsx', './routePreload.ts', ...entries.map(feature => `../features/${feature}/index.ts`)];
+    const files = ['./App.tsx', '../features/agent/AgentChatLauncher.tsx', './routes.tsx', './routePreload.ts', './routeModules.ts', ...entries.map(feature => `../features/${feature}/index.ts`)];
     const imports = [...new Set(files.flatMap(name => collect(source(name), node => {
       if (!ts.isCallExpression(node) || node.expression.kind !== ts.SyntaxKind.ImportKeyword) return undefined;
       const target = node.arguments[0];
@@ -69,7 +69,7 @@ describe('application composition extraction contracts', () => {
         : undefined;
     })))];
     expect(imports.sort()).toEqual([
-      'features/reader/zotero/ZoteroReaderTab', 'features/agent/AgentChat', 'features/automations/SchedulerPage',
+      'app/routeModules', 'features/reader/zotero/ZoteroReaderTab', 'features/agent/AgentChat', 'features/automations/SchedulerPage',
       'features/booking/BookingPage', 'features/calendar/CalendarPage', 'features/contacts/ContactsPage',
       'features/forms/FormPage',
       'features/control-center/Dashboard', 'features/graph/GraphPage', 'features/literature/LiteraturePage',

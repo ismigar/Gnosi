@@ -55,6 +55,7 @@ export async function prepareInbox(scope: RequestContext, signal: AbortSignal, a
   const pages: Pages = new Map();
   let started = 0;
   let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+  let partialTimer: ReturnType<typeof setTimeout> | undefined;
   const entry: Inbox = { key, ahead, detach };
   inbox?.detach();
   inbox = entry;
@@ -68,6 +69,7 @@ export async function prepareInbox(scope: RequestContext, signal: AbortSignal, a
     requests.abort();
     pages.clear();
     clearTimeout(refreshTimer);
+    clearTimeout(partialTimer);
     refreshTimer = setTimeout(() => { load(true); }, 400);
   });
 
@@ -77,6 +79,7 @@ export async function prepareInbox(scope: RequestContext, signal: AbortSignal, a
     signal.removeEventListener('abort', expire);
     clearTimeout(timeout);
     clearTimeout(refreshTimer);
+    clearTimeout(partialTimer);
     unsubscribe?.();
     if (!owner) ahead.clear();
     // Older bodies can still match by version, but flags and headers need a refresh.
@@ -103,10 +106,15 @@ export async function prepareInbox(scope: RequestContext, signal: AbortSignal, a
           .then(result => result.error ? null : result).catch(() => null);
         pages.set(email, page);
         const result = await page;
-        if (result) results.set(email, result);
+        if (result && inbox === entry && !batch.aborted) {
+          results.set(email, result);
+          // One unavailable account must not stall every other inbox.
+          clearTimeout(partialTimer);
+          partialTimer = setTimeout(prepare, 250);
+        }
       }
     }
-    void Promise.all(emails.slice(0, 3).map(next)).then(() => {
+    function prepare() {
       if (inbox !== entry || batch.aborted || !active()) return;
       const rows = deduplicateMailListMessages(emails.flatMap(email => results.get(email)?.messages ?? []),
         { collapseInternetCopies: selectedAccount === null });
@@ -116,6 +124,11 @@ export async function prepareInbox(scope: RequestContext, signal: AbortSignal, a
       });
       if (sorted.length) void import('./components/MailViewer').catch(() => undefined);
       ahead.prepare(threadMailListMessages(sorted).slice(0, 10), scope);
+    }
+    void Promise.all(emails.slice(0, 3).map(next)).then(() => {
+      if (inbox !== entry || batch.aborted) return;
+      clearTimeout(partialTimer);
+      prepare();
     }).catch(expire);
   }
   load(false);

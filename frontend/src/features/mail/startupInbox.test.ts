@@ -38,11 +38,11 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-async function start() {
+async function start(extra: { email: string }[] = []) {
   vi.useFakeTimers();
   writeStorage(hiddenAccountsKey, ['hidden@example.test']);
   vi.mocked(fetchIntegrations).mockResolvedValue({ mail_accounts: [
-    { email: 'hidden@example.test' }, { email: 'off@example.test', enabled: false }, { email: account },
+    { email: 'hidden@example.test' }, { email: 'off@example.test', enabled: false }, { email: account }, ...extra,
   ] });
   vi.mocked(fetchMailMessages).mockResolvedValue({ messages: [...rows].reverse(), total: rows.length });
   await prepareInbox(currentRequestContext(), owner.signal, () => !owner.signal.aborted);
@@ -92,4 +92,13 @@ it('lets the reader take a pending body without another fetch', async () => {
   expect(await pending?.result).toEqual(rows[0]);
   expect(vi.mocked(fetchMailMessage).mock.calls.filter(([id]) => id === rows[0]?.id)).toHaveLength(1);
   list.ahead.clear();
+});
+
+it('starts on the visible account while another account is stalled', async () => {
+  vi.mocked(fetchMailMessages).mockImplementationOnce(() => Promise.resolve({ messages: rows, total: rows.length }))
+    .mockImplementationOnce(() => new Promise(() => undefined));
+  const read = vi.mocked(fetchMailMessage).mockRejectedValue(new Error('offline'));
+  await start([{ email: 'waiting@example.test' }]);
+  await vi.advanceTimersByTimeAsync(300);
+  expect(read).toHaveBeenCalledTimes(10);
 });
