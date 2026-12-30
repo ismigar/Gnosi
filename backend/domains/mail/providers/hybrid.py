@@ -52,7 +52,7 @@ from backend.domains.mail.providers.gmail import (
 )
 from backend.services.integration_manager import integration_manager
 from backend.utils.safe_io import sanitize_filename_component
-from backend.domains.mail.providers.imap_listing import HEADER_FIELDS, list_all_mailboxes, search_uids
+from backend.domains.mail.providers.imap_listing import HEADER_FIELDS, _uidvalidity, list_all_mailboxes, search_uids
 from backend.domains.mail.sync.imap_protocol import _imap_name
 from backend.services.context_vars import active_vault_path
 
@@ -625,6 +625,7 @@ def imap_get_message(email: str, uid: str, folder: str = "INBOX") -> dict[str, A
         if status != "OK":
             raise RuntimeError("Unable to open the message mailbox")
 
+        generation = _uidvalidity(imap)
         is_gmail = _imap_is_gmail(imap, acc)
         fetch_args = "(FLAGS X-GM-THRID BODY.PEEK[])" if is_gmail else "(FLAGS BODY.PEEK[])"
         status, data = imap.uid("fetch", uid, fetch_args)
@@ -666,6 +667,7 @@ def imap_get_message(email: str, uid: str, folder: str = "INBOX") -> dict[str, A
         internet_message_id = str(msg.get("Message-ID", "")).strip().strip("<>")
         return {
             "id": f"imap_{uid}",
+            **({"uidvalidity": generation} if generation else {}),
             "imap_uid": uid,
             "thread_id": gm_thrid or message_id_hdr or f"imap_{uid}",
             "internet_message_id": internet_message_id or None,

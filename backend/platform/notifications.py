@@ -159,6 +159,12 @@ class MDChannel(BaseNotificationChannel):
         self.log_file: Path | None = None
         self._initialized = False
 
+    def send_event(self, event: NotificationEvent) -> bool:
+        if event.category == "mail":
+            # Sender and subject belong in the notification, not operational logs.
+            return self.send("Mail", "", event.level, event.workspace_id)
+        return super().send_event(event)
+
     def _init_paths(self) -> None:
         if self._initialized:
             return
@@ -371,7 +377,7 @@ class NotificationDispatcher:
 
         log.info(
             "Broadcasting notification: %s [%s/%s, os=%s]",
-            title,
+            "Mail" if normalized_category == "mail" else title,
             level,
             normalized_category,
             effective_deliver_os,

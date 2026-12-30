@@ -119,6 +119,9 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "es": "Hay una acción pendiente de aprobación: {summary}",
         "fr": "Une action attend votre approbation : {summary}",
     },
+    "mail.no_subject": {
+        "ca": "(Sense assumpte)", "en": "(No subject)", "es": "(Sin asunto)", "fr": "(Sans objet)",
+    },
     "mail.new.title": {
         "ca": "Nou correu a {account}",
         "en": "New email in {account}",

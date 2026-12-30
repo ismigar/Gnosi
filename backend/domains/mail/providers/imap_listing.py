@@ -7,7 +7,7 @@ import json
 from collections.abc import Callable
 from typing import Any
 
-from backend.domains.mail.cache import _MAIL_CACHE
+from backend.domains.mail.cache import _MAIL_CACHE, _listing_generation
 from backend.domains.mail.sync.imap_protocol import _imap_name
 from backend.services.context_vars import active_vault_path
 
@@ -141,6 +141,7 @@ def _mailbox_headers(
     parse_item: Callable[..., dict[str, Any] | None], *,
     gmail: bool, logical_folder: str,
 ) -> list[dict[str, Any]]:
+    generation = _listing_generation(email)
     status, _ = imap.select(_imap_name(name, always_quote=True), readonly=True)
     if status != "OK":
         raise RuntimeError("Unable to open a mailbox while reading all mail")
@@ -150,7 +151,7 @@ def _mailbox_headers(
     vault = active_vault_path.get()
     scope = json.dumps([
         str(vault) if vault is not None else None, email.casefold(), name, kind,
-        logical_folder.upper(), gmail, criteria, uidvalidity, membership,
+        logical_folder.upper(), gmail, criteria, uidvalidity, membership, generation,
     ], ensure_ascii=False, separators=(",", ":"))
     prefix = f"mail-header-batch|{hashlib.sha256(scope.encode('utf-8')).hexdigest()}"
 

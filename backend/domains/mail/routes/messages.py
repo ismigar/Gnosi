@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import importlib
-import json
 import logging
 import time
 from collections.abc import AsyncIterator
@@ -20,11 +19,13 @@ from backend.domains.mail.cache import (
     _MAIL_CACHE,
     _CountsReadGeneration,
     _invalidate_mail_cache,
+    _listing_key,
     _mail_cache_scope,
 )
 from backend.domains.mail.repositories.vault import (
     _find_message_files,
     _load_vault_drafts,
+    local_draft_count,
     get_mail_vault_path,
     get_unix_timestamp,
     parse_frontmatter,
@@ -80,6 +81,10 @@ async def _load_mail_counts(email: str) -> Any:
         counts = await asyncio.to_thread(provider.imap_get_counts, email)
     else:
         raise RuntimeError("Mail account configuration is unavailable")
+    drafts = counts.get("DRAFTS", {"total": 0, "unread": 0})
+    local = await asyncio.to_thread(local_draft_count, email, include_mirrors=not drafts.get("total"))
+    if local:
+        counts = {**counts, "DRAFTS": {**drafts, "total": drafts["total"] + local}}
     return counts
 
 
@@ -154,9 +159,7 @@ async def get_messages(
     """Hybrid: query IMAP (Google and manual accounts) or Microsoft Graph directly."""
     from backend.services.integration_manager import integration_manager
 
-    cache_key = _mail_cache_scope(json.dumps(
-        [email, folder, category, page_token, offset, search, limit], ensure_ascii=False,
-    ))
+    cache_key = _listing_key(email, folder, category, page_token, offset, search, limit)
     if not force:
         cached = _MAIL_CACHE.get(cache_key)
         if cached is not None:
@@ -170,6 +173,16 @@ async def get_messages(
     # blocking the frontend tab. 30s aligns with the IMAP socket timeout in
     # imap_mail_sync_service and the axios default on the frontend.
     REMOTE_LIST_TIMEOUT_S = 30
+    include_drafts = bool(folder and folder.upper() in ("DRAFTS", "DRAFT"))
+    vault_drafts = await asyncio.to_thread(_load_vault_drafts, email) if include_drafts else []
+    term = (search or "").strip().casefold()
+    matching = [
+        draft for draft in vault_drafts if not term or any(
+            term in str(draft.get(key) or "").casefold()
+            for key in ("subject", "sender", "recipient", "cc", "bcc", "body_text")
+        )
+    ]
+    local = [draft for draft in matching if not draft.get("internet_message_id")]
     try:
         if acc and integration_manager.is_microsoft_account(acc):
             from backend.services.microsoft_mail_service import microsoft_list_messages
@@ -197,32 +210,36 @@ async def get_messages(
                     folder=folder or "INBOX",
                     search=search,
                     limit=limit,
-                    offset=offset,
+                    # The UI offsets include local rows prepended to page one.
+                    offset=max(0, offset - len(local)),
                 ),
                 timeout=REMOTE_LIST_TIMEOUT_S,
             )
     except asyncio.TimeoutError:
-        return {
-            "messages": [],
-            "next_page_token": None,
-            "total": 0,
-            "error": (
-                "Mail server timed out while listing messages. Try again shortly."
-            ),
-        }
+        result = {"error": "Mail server timed out while listing messages. Try again shortly."}
     except Exception as read_error:
         log.warning("Mail message list unavailable (%s)", type(read_error).__name__)
-        return {
-            "messages": [], "next_page_token": None, "total": 0,
-            "error": "Mail server temporarily unavailable. Try again shortly.",
+        result = {"error": "Mail server temporarily unavailable. Try again shortly."}
+    if include_drafts:
+        # Keep local work accessible even when the remote folder cannot be
+        # opened. Preserve any error so the UI can report partial results.
+        if result.get("error") or not result.get("total", len(result.get("messages", []))):
+            local = matching
+        mirrors = {
+            draft["internet_message_id"]: draft for draft in vault_drafts
+            if draft.get("internet_message_id")
         }
-    if not (acc and integration_manager.is_microsoft_account(acc)):
-        if folder and folder.upper() in ("DRAFTS", "DRAFT"):
-            vault_drafts = await asyncio.to_thread(_load_vault_drafts, email)
-            existing_ids = {m.get("id") for m in result.get("messages", [])}
-            extra = [d for d in vault_drafts if d["id"] not in existing_ids]
-            result = dict(result)
-            result["messages"] = extra + result.get("messages", [])
+        rows = []
+        for message in result.get("messages", []):
+            mirror = mirrors.get(message.get("internet_message_id"))
+            if mirror and (not mirror.get("imap_uid") or mirror["imap_uid"] == message.get("imap_uid")):
+                message = mirror
+            rows.append(message)
+        result = {
+            **result,
+            "messages": (local if not offset and not page_token else []) + rows,
+            "total": result.get("total", len(rows)) + len(local),
+        }
 
     error = result.get("error")
     data = {

@@ -63,12 +63,12 @@ def _find_message_files(mail_path: Path, message_id: str) -> list[Path]:
     return files
 
 
-def resident_messages(mail_path: Path) -> Iterator[Path]:
+def resident_messages(mail_path: Path, pattern: str = "*.md") -> Iterator[Path]:
     """Background UID, flag and address scans only inspect resident mail."""
     if mail_path.is_symlink():
         return
     provider = get_files_provider()
-    for path in mail_path.glob("*.md"):
+    for path in mail_path.glob(pattern):
         try:
             info = path.lstat()
             if stat.S_ISREG(info.st_mode) and not is_cloud_placeholder(path, info) and not provider.is_online_only(path, info):
@@ -178,6 +178,32 @@ def get_unix_timestamp(date_str: Any) -> Any:
     return int(time.time())
 
 
+def read_draft(path: Path, mail_path: Path) -> tuple[dict[str, Any], str]:
+    # Supplying a repair path to parse_frontmatter may rewrite the file.
+    metadata, body = parse_frontmatter(read_vault_text(path, root=mail_path.parent))
+    if not isinstance(metadata, dict) or metadata.get("type") != "Draft":
+        return {}, ""
+    return metadata, body
+
+
+def local_draft_count(account_email: str, *, include_mirrors: bool = False) -> int:
+    """Count resident, local-only drafts without hydrating cloud placeholders."""
+    total = 0
+    mail_path = get_mail_vault_path()
+    for path in resident_messages(mail_path, "draft_*.md"):
+        try:
+            metadata, _ = read_draft(path, mail_path)
+        except (OSError, UnicodeError, MetadataUnavailable):
+            continue
+        if str(metadata.get("account", "")).casefold() != account_email.casefold():
+            continue
+        # Legacy UIDs could be guessed by older clients. They cannot prove
+        # that a provider row represents this local, editable copy.
+        if include_mirrors or not metadata.get("draft_message_id"):
+            total += 1
+    return total
+
+
 def _load_vault_drafts(account_email: str) -> list[Any]:
     """Returns the drafts saved locally in the vault for an IMAP account."""
     mail_path = get_mail_vault_path()
@@ -186,16 +212,21 @@ def _load_vault_drafts(account_email: str) -> list[Any]:
     drafts = []
     for f in mail_path.glob("draft_*.md"):
         try:
-            content = read_vault_text(f, root=mail_path.parent)
-            metadata, body = parse_frontmatter(content, f)
-            if metadata.get("type") != "Draft":
+            if f.is_symlink():
                 continue
-            if account_email and metadata.get("account", "") != account_email:
+            metadata, body = read_draft(f, mail_path)
+            if not metadata:
+                continue
+            if account_email and str(metadata.get("account", "")).casefold() != account_email.casefold():
                 continue
             date_val = metadata.get("date")
+            marker = metadata.get("draft_message_id")
+            uid = metadata.get("imap_uid") if marker else None
             drafts.append(
                 {
                     "id": metadata.get("id") or f.stem,
+                    "imap_uid": str(uid) if uid else None,
+                    "internet_message_id": marker,
                     "thread_id": metadata.get("thread_id") or f.stem,
                     "subject": metadata.get("title") or "(Esborrany)",
                     "sender": metadata.get("sender") or account_email,
@@ -218,5 +249,5 @@ def _load_vault_drafts(account_email: str) -> list[Any]:
             raise
         except Exception:
             continue
-    drafts.sort(key=lambda d: d.get("timestamp", 0), reverse=True)
+    drafts.sort(key=lambda draft: int(draft["timestamp"] or 0), reverse=True)
     return drafts

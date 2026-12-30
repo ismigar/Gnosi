@@ -9,7 +9,6 @@ import json
 import logging
 import re
 from collections import defaultdict
-from datetime import datetime, timezone
 from typing import Any, List, Optional, cast
 
 import yaml
@@ -19,7 +18,6 @@ from sqlalchemy.orm import Session
 from backend.data.management_db import get_mgmt_db
 from backend.domains.mail import schemas as mail_schemas
 from backend.domains.mail.cache import (
-    _COUNTS_CACHE,
     _invalidate_mail_cache,
 )
 from backend.domains.mail.repositories.vault import (
@@ -30,6 +28,7 @@ from backend.domains.mail.repositories.vault import (
     parse_frontmatter,
 )
 from backend.domains.mail.routing import router
+from backend.domains.mail.services.drafts import delete_saved_draft, save_composer_draft
 from backend.domains.mail.services.submission import submit_mail, transport_timeout
 from backend.domains.mail.services.accounts import (
     _is_imap_account,
@@ -79,81 +78,7 @@ async def save_draft(payload: mail_schemas.MailDraftSaveRequest) -> Any:
     migration, but just in case), it's only saved to the vault.
 
     """
-    from backend.services.integration_manager import integration_manager
-
-    draft_id = payload.draft_id or None
-    prev_imap_uid = payload.imap_uid or None
-    to = payload.to
-    cc = payload.cc
-    bcc = payload.bcc
-    subject = payload.subject
-    body = payload.body
-    email_account = payload.account
-
-    acc = integration_manager.get_mail_account(email_account) if email_account else None
-
-    # APPEND to IMAP/Drafts if the account allows it
-    new_imap_uid = None
-    if acc and integration_manager.is_imap_account(acc):
-        from backend.services.imap_mail_sync_service import imap_sync_service
-
-        try:
-            new_imap_uid = await asyncio.to_thread(
-                imap_sync_service.append_draft,
-                email_account,
-                to,
-                subject,
-                body,
-                cc=cc,
-                bcc=bcc,
-                replace_uid=prev_imap_uid,
-            )
-        except Exception as e:
-            log.warning(
-                f"[Drafts] IMAP APPEND failed for {email_account}: {e}; continuing in the vault."
-            )
-
-    # Vault local (cache + fallback)
-    import uuid as _uuid
-
-    draft_id = draft_id or f"draft_{_uuid.uuid4().hex[:12]}"
-    mail_path = get_mail_vault_path()
-    mail_path.mkdir(parents=True, exist_ok=True)
-    clean = "".join(c for c in subject if c.isalnum() or c in (" ", "-", "_")).strip()[:50]
-    filename = f"{draft_id}_{clean}.md" if clean else f"{draft_id}.md"
-    for old in list(mail_path.glob(f"{draft_id}_*.md")) + list(mail_path.glob(f"{draft_id}.md")):
-        old.unlink(missing_ok=True)
-    metadata = {
-        "title": subject or "(Esborrany)",
-        "id": draft_id,
-        "gmail_id": draft_id,
-        "thread_id": draft_id,
-        "type": "Draft",
-        "sender": email_account,
-        "recipients": to,
-        "cc": cc,
-        "bcc": bcc,
-        "date": datetime.now(timezone.utc).isoformat(),
-        "is_read": True,
-        "is_starred": False,
-        "has_attachments": False,
-        "has_html": False,
-        "category": "Main",
-        "archived": False,
-        "spam": False,
-        "account": email_account,
-        "database_table_id": "mail",
-    }
-    if new_imap_uid:
-        metadata["imap_uid"] = new_imap_uid
-    yaml_front = yaml.dump(metadata, default_flow_style=False, sort_keys=False, allow_unicode=True)
-    safe_write_text(mail_path / filename, f"---\n{yaml_front}---\n\n{body}\n")
-    _invalidate_mail_cache()
-    return {
-        "status": "success",
-        "draft_id": draft_id,
-        "imap_uid": new_imap_uid,
-    }
+    return await asyncio.to_thread(save_composer_draft, payload)
 
 
 @router.delete(
@@ -162,15 +87,7 @@ async def save_draft(payload: mail_schemas.MailDraftSaveRequest) -> Any:
     dependencies=[Depends(require_role("editor"))],
 )
 async def delete_draft(draft_id: str) -> Any:
-    # Validate draft_id (same allow-list as message_id) before glob.
-    draft_id = _validate_message_id(draft_id)
-    mail_path = get_mail_vault_path()
-    deleted = False
-    for f in list(mail_path.glob(f"{draft_id}_*.md")) + list(mail_path.glob(f"{draft_id}.md")):
-        f.unlink(missing_ok=True)
-        deleted = True
-    _invalidate_mail_cache()
-    return {"status": "deleted" if deleted else "not_found"}
+    return await asyncio.to_thread(delete_saved_draft, _validate_message_id(draft_id))
 
 
 def _sent_recipient_history(
@@ -590,7 +507,8 @@ async def batch_action(
             if update_thread_labels(email, msg_id, remove_labels=["UNREAD"]):
                 success_count += 1
 
-    _COUNTS_CACHE.pop(email)
+    if success_count:
+        _invalidate_mail_cache()
     return {"status": "success", "processed": success_count}
 
 
@@ -619,27 +537,20 @@ def _mark_as_read(message_id: str, email: str, folder: str | None) -> Any:
     if _is_microsoft_account(email):
         from backend.services.microsoft_mail_service import microsoft_mark_read
 
-        if microsoft_mark_read(email, message_id, True):
-            _invalidate_mail_cache()
-            return {"status": "success"}
-    if _is_imap_account(email):
+        updated = microsoft_mark_read(email, message_id, True)
+    elif _is_imap_account(email):
         from backend.services.imap_mail_sync_service import imap_sync_service
 
-        uid = message_id[5:] if message_id.startswith("imap_") else message_id
-        if imap_sync_service.mark_read(
-            email,
-            message_id,
-            True,
-            imap_uid=uid,
-            imap_folder=folder,
-        ):
-            _invalidate_mail_cache()
-            return {"status": "success"}
-    gmail_id = _resolve_gmail_id(message_id)
-    if update_thread_labels(email, gmail_id, remove_labels=["UNREAD"]):
-        _invalidate_mail_cache()
-        return {"status": "success"}
-    return {"status": "success"}  # not an error if there's no vault file
+        uid = message_id.removeprefix("imap_")
+        updated = imap_sync_service.mark_read(
+            email, message_id, True, imap_uid=uid if uid.isdecimal() else None, imap_folder=folder,
+        )
+    else:
+        updated = update_thread_labels(email, _resolve_gmail_id(message_id), remove_labels=["UNREAD"])
+    if not updated:
+        raise HTTPException(status_code=503, detail="Unable to mark the message as read.")
+    _invalidate_mail_cache(email)
+    return {"status": "success"}
 
 
 @router.post(

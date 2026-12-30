@@ -8,8 +8,9 @@ import imaplib
 import logging
 import re
 import time
-from typing import Any, Optional
+from typing import Any, NamedTuple, Optional
 
+from backend.domains.mail.sync.inbox_moves import transfer
 from backend.domains.mail.sync.imap_core import ImapMailSyncCore
 from backend.domains.mail.repositories.vault import resident_messages
 from backend.utils.metadata_io import read_vault_text
@@ -23,15 +24,57 @@ from backend.domains.mail.sync.imap_protocol import (
 log = logging.getLogger(__name__)
 
 
-def _delete_previous_draft(imap: Any, drafts_folder: str, replace_uid: str | None) -> None:
-    if not replace_uid:
-        return
-    try:
-        imap.select(_imap_name(drafts_folder))
-        imap.uid("store", replace_uid.encode(), "+FLAGS", "\\Deleted")
-        imap.expunge()
-    except Exception as exc:
-        log.debug(f"[IMAP] Could not delete old draft UID={replace_uid}: {exc}")
+class DraftAppendReceipt(NamedTuple):
+    uid: str | None
+    previous_retained: bool
+
+
+def _confirmed_flag(data: Any, uid: str, is_read: bool) -> bool:
+    # IMAP may supply unsolicited FETCH events for other UIDs.
+    for item in reversed(data or []):
+        if not isinstance(item, bytes):
+            continue
+        target = re.search(rb"\bUID\s+(\d+)\b", item, re.I)
+        flags = re.search(rb"\bFLAGS\s+\(([^)]*)\)", item, re.I)
+        if target and flags and target.group(1) == uid.encode("ascii"):
+            return (b"\\seen" in flags.group(1).lower().split()) == is_read
+    return False
+
+
+def _remove_draft_copy(imap: Any, folder: str, uid: str, message_id: str) -> bool:
+    """Only retire an exact Gnosi-created draft, never expunge a mailbox."""
+    if not _supports_uid_expunge(imap) or not re.fullmatch(r"[1-9][0-9]{0,9}", uid):
+        return False
+    if not re.fullmatch(r"gnosi-draft-[a-f0-9]{32}@gnosi.invalid", message_id):
+        return False
+    status, _ = imap.select(_imap_name(folder))
+    if status != "OK":
+        return False
+    raw_uid = uid.encode("ascii")
+    status, data = imap.uid("fetch", raw_uid, "(UID FLAGS BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")
+    if status != "OK" or not data:
+        return False
+    if data == [None]:
+        return True  # Already gone.
+    parts = [part for part in data if isinstance(part, tuple)]
+    if len(parts) != 1:
+        return False
+    metadata, header = parts[0]
+    # The server may put UID and FLAGS after the header literal.
+    tail = data.index(parts[0]) + 1
+    if tail < len(data) and isinstance(data[tail], bytes):
+        metadata += b" " + data[tail]
+    if not re.search(rb"\bUID " + raw_uid + rb"\b", metadata, re.I):
+        return False
+    if not re.search(rb"FLAGS \([^)]*\\Draft\b", metadata, re.I):
+        return False
+    if email.message_from_bytes(header).get("Message-ID") != f"<{message_id}>":
+        return False
+    status, _ = imap.uid("store", raw_uid, "+FLAGS", "\\Deleted")
+    if status != "OK":
+        return False
+    status, _ = imap.uid("expunge", raw_uid)
+    return bool(status == "OK")
 
 
 def _append_uid(data: Any) -> str | None:
@@ -44,21 +87,6 @@ def _append_uid(data: Any) -> str | None:
     return match.group(1) if match else None
 
 
-def _latest_mailbox_uid(imap: Any, drafts_folder: str) -> str | None:
-    try:
-        imap.select(_imap_name(drafts_folder))
-        status, data = imap.uid("search", None, "ALL")
-        if status != "OK" or not data or not data[0]:
-            return None
-        uids = data[0].split()
-        if not uids:
-            return None
-        latest = uids[-1]
-        return latest.decode() if isinstance(latest, bytes) else str(latest)
-    except Exception:
-        return None
-
-
 def _supports_uid_expunge(imap: Any) -> bool:
     capabilities = {
         value.decode().upper() if isinstance(value, bytes) else str(value).upper()
@@ -68,7 +96,7 @@ def _supports_uid_expunge(imap: Any) -> bool:
 
 
 class ImapMailMutationService(ImapMailSyncCore):
-    def _move_on_server(self: Any, imap: Any, uid: str, from_folder: str, to_folder: str) -> bool:
+    def _move_on_server(self: Any, imap: Any, uid: str, from_folder: str, to_folder: str, account: str = "") -> bool:
         """Move one UID without expunging unrelated messages in its mailbox."""
         if not isinstance(uid, str) or not re.fullmatch(r"[0-9]{1,10}", uid) or not 0 < int(uid) <= 0xFFFFFFFF:
             return False
@@ -80,7 +108,7 @@ class ImapMailMutationService(ImapMailSyncCore):
 
             # Try MOVE extension first (faster)
             try:
-                status, _ = imap.uid("MOVE", uid_b, _imap_name(to_folder))
+                status, _ = transfer(imap, "MOVE", uid_b, _imap_name(to_folder), account)
                 if status == "OK":
                     return True
             except Exception:
@@ -90,7 +118,7 @@ class ImapMailMutationService(ImapMailSyncCore):
             # client. Reject unsupported cleanup before copying anything.
             if not _supports_uid_expunge(imap):
                 return False
-            status, _ = imap.uid("copy", uid_b, _imap_name(to_folder))
+            status, _ = transfer(imap, "copy", uid_b, _imap_name(to_folder), account)
             if status != "OK":
                 log.error(f"[IMAP] COPY failed from {from_folder} to {to_folder} for UID {uid}")
                 return False
@@ -186,7 +214,7 @@ class ImapMailMutationService(ImapMailSyncCore):
 
             target_type = next((t for n, t in folders if n == target_folder), "Received")
 
-            ok = self._move_on_server(imap, uid, from_folder, target_folder)
+            ok = self._move_on_server(imap, uid, from_folder, target_folder, email_account)
             if not ok:
                 return False
 
@@ -263,7 +291,7 @@ class ImapMailMutationService(ImapMailSyncCore):
             if target_folder not in folder_names:
                 log.error(f"[IMAP] Destination folder not found: {target_folder}")
                 return False
-            ok = self._move_on_server(imap, uid, from_folder, target_folder)
+            ok = self._move_on_server(imap, uid, from_folder, target_folder, email_account)
             if ok:
                 log.info(f"[IMAP] Message UID {uid} moved from {from_folder} to {target_folder}")
             return bool(ok)
@@ -401,53 +429,39 @@ class ImapMailMutationService(ImapMailSyncCore):
         imap_uid: str | None = None,
         imap_folder: str | None = None,
     ) -> bool:
-        """Set/unset \\Seen on server and update vault.
-
-        If there is no vault file but the caller gives us `imap_uid` and `imap_folder`
-        (or `message_id` is `imap_<UID>` and we can assume INBOX), we apply the
-        flag directly on the server without going through the vault. This way emails
-        that haven't been synced to the vault yet can also be marked as
-        read — and the sidebar (which queries `STATUS UNSEEN` on the server)
-        sees the change on the next counts request.
-
-        """
-        vault_file = self._find_vault_file(message_id)
-        uid: str | None = None
-        folder: str | None = None
-
+        """Publish the local read flag only after the addressed mailbox confirms STORE."""
+        vault_file = self._find_vault_file(message_id, email_account=email_account)
+        uid = imap_uid or (message_id[5:] if message_id.startswith("imap_") else None)
+        folder = imap_folder
         if vault_file:
             meta = self._parse_meta(read_vault_text(vault_file, root=self.mail_folder.parent))
-            uid = meta.get("imap_uid")
-            folder = meta.get("imap_folder")
-            self._update_vault_file(vault_file, {"is_read": is_read})
-
-        # Fallback: if we don't have uid/folder via the vault, use them from the args
-        # from the caller or derive them from message_id (`imap_<UID>` in INBOX).
-        if not uid:
-            uid = imap_uid or (message_id[5:] if message_id.startswith("imap_") else None)
-        if not folder:
-            folder = imap_folder or "INBOX"
-
-        if not uid:
-            # Without a uid the server can't be touched; only the case of a missing vault_file
-            # and message_id without the imap_ prefix. We consider it failed so the
-            # caller can still invalidate caches through other paths.
-            return bool(vault_file)
-
+            stored_uid = str(meta.get("imap_uid") or "")
+            stored_folder = meta.get("imap_folder")
+            if (folder and stored_folder != folder) or (uid and stored_uid != uid):
+                # UIDs are scoped to a single folder, even within an account.
+                vault_file = None
+            else:
+                uid = uid or stored_uid
+                folder = folder or stored_folder
+        if not uid or not re.fullmatch(r"[0-9]{1,10}", uid) or not 0 < int(uid) <= 0xFFFFFFFF:
+            return False
         with self._connect(email_account) as imap:
             if imap is None:
-                return bool(vault_file)
+                return False
             try:
-                imap.select(_imap_name(folder))
-                uid_b = uid.encode() if isinstance(uid, str) else uid
-                flag_op = "+FLAGS" if is_read else "-FLAGS"
-                imap.uid("store", uid_b, flag_op, "\\Seen")
-                log.info(
-                    f"[IMAP] \\Seen {'afegit' if is_read else 'tret'} per UID {uid} a {folder}"
+                status, _ = imap.select(_imap_name(folder or "INBOX"))
+                if status != "OK":
+                    return False
+                status, flags = imap.uid(
+                    "store", uid.encode("ascii"), "+FLAGS" if is_read else "-FLAGS", "\\Seen"
                 )
-            except Exception as e:
-                log.error(f"[IMAP] Error updating \\Seen: {e}")
-                return bool(vault_file)
+                if status != "OK" or not _confirmed_flag(flags, uid, is_read):
+                    return False
+            except Exception:
+                log.warning("Could not update IMAP read status")
+                return False
+        if vault_file:
+            self._update_vault_file(vault_file, {"is_read": is_read})
         return True
 
     def empty_folder(
@@ -499,6 +513,20 @@ class ImapMailMutationService(ImapMailSyncCore):
                 log.error(f"[IMAP] Error emptying folder {folder_name}: {e}")
                 return False
 
+    def remove_draft_copy(self: Any, account: str, uid: str, message_id: str) -> bool:
+        with self._connect(account) as imap:
+            if imap is None:
+                return False
+            try:
+                folder = self._find_server_folder(imap, "Draft")
+                if not folder or not re.fullmatch(r"gnosi-draft-[a-f0-9]{32}@gnosi.invalid", message_id):
+                    return False
+                target = uid or self._lookup_uid_by_message_id(imap, folder, message_id)
+                return bool(target and _remove_draft_copy(imap, folder, target, message_id))
+            except Exception:
+                log.warning("Could not verify or remove the server draft")
+                return False
+
     def append_draft(
         self: Any,
         email_account: str,
@@ -507,21 +535,20 @@ class ImapMailMutationService(ImapMailSyncCore):
         body: str,
         cc: str = "",
         bcc: str = "",
-        replace_uid: Optional[str] | None = None,
-    ) -> Optional[str]:
-        """APPEND a message with the \\Draft flag to the account's Drafts folder.
-
-        If `replace_uid` is set, tries to delete the old version
-        (auto-save: the user types and the draft is updated every N seconds).
-
-        Returns the UID of the draft persisted on the server, or None if it failed.
-
+        *,
+        message_id: str,
+        sender: str | None = None,
+        replace_uid: str | None = None,
+        previous_message_id: str | None = None,
+    ) -> DraftAppendReceipt | None:
+        """Append before retiring a verified prior revision. Fall back to the vault
+        if the provider cannot safely replace individual draft messages.
         """
         from email.mime.multipart import MIMEMultipart
         from email.mime.text import MIMEText
 
         with self._connect(email_account) as imap:
-            if imap is None:
+            if imap is None or not _supports_uid_expunge(imap):
                 return None
 
             drafts_folder = self._find_server_folder(imap, "Draft")
@@ -537,7 +564,8 @@ class ImapMailMutationService(ImapMailSyncCore):
             )
             if isinstance(msg, MIMEMultipart):
                 msg.attach(MIMEText(body, "html", "utf-8"))
-            msg["From"] = email_account
+            msg["Message-ID"] = f"<{message_id}>"
+            msg["From"] = sender or email_account
             msg["To"] = to or ""
             msg["Subject"] = subject or ""
             if cc:
@@ -549,14 +577,10 @@ class ImapMailMutationService(ImapMailSyncCore):
             raw_bytes = msg.as_bytes()
 
             try:
-                # Delete the previous version before adding the new one (auto-save)
-                _delete_previous_draft(imap, drafts_folder, replace_uid)
-
-                # APPEND with the \Draft flag. RFC 3501 section 6.3.11.
                 date_time = imaplib.Time2Internaldate(time.time())
                 status, data = imap.append(
                     _imap_name(drafts_folder),
-                    "(\\Draft)",
+                    "(\\Draft \\Seen)",
                     date_time,
                     raw_bytes,
                 )
@@ -564,15 +588,19 @@ class ImapMailMutationService(ImapMailSyncCore):
                     log.error(f"[IMAP] APPEND draft fallit: {status} {data}")
                     return None
 
-                # We retrieve the assigned UID. Gmail/IMAP report APPENDUID if the
-                # server supports UIDPLUS (RFC 4315). Fallback: search by the
-                # Message-ID we just generated.
-                new_uid = _append_uid(data) or _latest_mailbox_uid(imap, drafts_folder)
-
-                log.info(
-                    f"[IMAP] Draft afegit a {drafts_folder} per {email_account} (UID={new_uid})"
-                )
-                return new_uid
+                new_uid = _append_uid(data)
+                if not new_uid:
+                    # Some providers omit APPENDUID. Resolve only our unique marker.
+                    new_uid = self._lookup_uid_by_message_id(imap, drafts_folder, message_id)
+                retained = bool(previous_message_id)
+                if new_uid and replace_uid and previous_message_id and replace_uid != new_uid:
+                    try:
+                        retained = not _remove_draft_copy(imap, drafts_folder, replace_uid, previous_message_id)
+                    except Exception:
+                        log.warning("Previous draft could not be removed")
+                # APPEND OK proves this revision exists even if the server
+                # withholds the UID. Never count it again as local-only.
+                return DraftAppendReceipt(new_uid, retained)
             except Exception as e:
                 log.error(f"[IMAP] Error fent APPEND a {drafts_folder}: {e}")
                 return None
