@@ -5,6 +5,7 @@ import { ChevronDown } from 'lucide-react';
 
 import { ContactAvatar } from '../../../shared/ui/avatars/ContactAvatar';
 
+import { MailReactionButton } from './MailReactionButton';
 import { MailAttachments } from './MailAttachments';
 import { MailBody } from './MailBody';
 import { MailReaderError } from './MailReaderError';
@@ -44,28 +45,41 @@ export function MailThread({ controller }: { readonly controller: MailViewerCont
           : '';
         return (
           <div className={`rounded-xl overflow-hidden border transition-all ${sent ? 'border-[var(--gnosi-blue)]/40 bg-[var(--sidebar-item-active)]/40' : 'border-[var(--border-primary)] bg-[var(--bg-primary)]'}`} key={identity}>
-            <button className="w-full flex flex-wrap items-center gap-x-3 gap-y-1 px-3 sm:px-4 py-2.5 hover:bg-[var(--bg-secondary)]/60 transition-colors text-left" onClick={() => { controller.toggleThreadMessage(message); }} type="button">
-              <ContactAvatar name={cleanMailAddress(message.sender)} email={message.sender} />
-              <div className="grow basis-40 min-w-0 [overflow-wrap:anywhere]">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className={`text-[13px] font-bold ${sent ? 'text-[var(--gnosi-blue)]' : 'text-[var(--text-primary)]'}`}>{sender}</span>
-                  {sent && <span className="text-[11px] font-medium text-[var(--gnosi-link)] capitalize">{t('mail.sent_badge', 'sent')}</span>}
-                </div>
-                {!sent && !expanded && message.snippet && (
-                  <span className="mt-0.5 block truncate text-[12px] text-[var(--text-secondary)]">{message.snippet}</span>
-                )}
-                {expanded && (
-                  <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                    {sent ? t('mail.to_label_short', 'To') : t('mail.to_label', 'To')}: {cleanMailAddress(message.recipient || controller.mailData?.recipient)}
-                    {(message.cc || (main && controller.mailData?.cc)) && <span className="ml-2">{t('mail.cc_label', 'CC')}: {cleanMailAddress(message.cc || controller.mailData?.cc)}</span>}
+            <div className="flex items-center">
+              <button className="min-w-0 flex-1 flex flex-wrap items-center gap-x-3 gap-y-1 px-3 sm:px-4 py-2.5 hover:bg-[var(--bg-secondary)]/60 transition-colors text-left" onClick={() => { controller.toggleThreadMessage(message); }} type="button">
+                <ContactAvatar name={cleanMailAddress(message.sender)} email={message.sender} />
+                <div className="grow basis-40 min-w-0 [overflow-wrap:anywhere]">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className={`text-[13px] font-bold ${sent ? 'text-[var(--gnosi-blue)]' : 'text-[var(--text-primary)]'}`}>{sender}</span>
+                    {sent && <span className="text-[11px] font-medium text-[var(--gnosi-link)] capitalize">{t('mail.sent_badge', 'sent')}</span>}
                   </div>
-                )}
-              </div>
-              <div className="ms-auto flex items-center gap-2 shrink-0">
-                <span className="text-[11px] text-[var(--text-secondary)] font-medium">{date}</span>
-                <ChevronDown className={`text-[var(--text-secondary)] transition-transform ${expanded ? 'rotate-180' : ''}`} size={14} />
-              </div>
-            </button>
+                  {!sent && !expanded && message.snippet && (
+                    <span className="mt-0.5 block truncate text-[12px] text-[var(--text-secondary)]">{message.snippet}</span>
+                  )}
+                  {expanded && (
+                    <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                      {sent ? t('mail.to_label_short', 'To') : t('mail.to_label', 'To')}: {cleanMailAddress(message.recipient || controller.mailData?.recipient)}
+                      {(message.cc || (main && controller.mailData?.cc)) && <span className="ml-2">{t('mail.cc_label', 'CC')}: {cleanMailAddress(message.cc || controller.mailData?.cc)}</span>}
+                    </div>
+                  )}
+                </div>
+                <div className="ms-auto flex items-center gap-2 shrink-0">
+                  <span className="text-[11px] text-[var(--text-secondary)] font-medium">{date}</span>
+                  <ChevronDown className={`text-[var(--text-secondary)] transition-transform ${expanded ? 'rotate-180' : ''}`} size={14} />
+                </div>
+              </button>
+              {!sent && content && contentEmail && content.source !== 'vault'
+                && message.source !== 'vault' && content.type !== 'Draft' && message.type !== 'Draft' && (
+                <MailReactionButton
+                  email={contentEmail}
+                  expanded={expanded}
+                  folder={contentFolder || ''}
+                  key={JSON.stringify([contentEmail, contentFolder, content.id, content.sender])}
+                  messageId={content.id}
+                  sender={content.sender || message.sender || ''}
+                />
+              )}
+            </div>
             {expanded && (
               <div className="border-t border-[var(--border-primary)]/60 p-3 sm:px-4">
                 {content ? (

@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MailMessage } from '../../../shared/api/mail';
+import { MailSubmissionError } from '../../../shared/api/mail-specialized';
 import MailViewer from './MailViewer';
 import type { MailViewerProps } from './mailViewerTypes';
 
@@ -16,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   getTags: vi.fn<() => Promise<string[]>>(),
   markRead: vi.fn<typeof import('../../../shared/api/mail').markMailRead>(),
   trash: vi.fn<typeof import('../../../shared/api/mail').trashMailMessage>(),
+  react: vi.fn<typeof import('../../../shared/api/mail-specialized').replyMailMultipart>(),
   toastError: vi.fn(),
   toastSuccess: vi.fn(),
   t: (key: string, fallback?: unknown): string => typeof fallback === 'string' ? fallback : key,
@@ -31,6 +33,10 @@ vi.mock('../hooks/useMailTags', () => ({
     getMessageTags: mocks.getTags,
     tags: [],
   }),
+}));
+vi.mock('../../../shared/api/mail-specialized', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../../shared/api/mail-specialized')>(),
+  replyMailMultipart: mocks.react,
 }));
 vi.mock('../../../shared/api/mail', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../../shared/api/mail')>(),
@@ -118,6 +124,39 @@ function analysisContact() {
 }
 
 describe('MailViewer', () => {
+  it.each(['reader@example.test', 'a@example.test, b@example.test', 'Ada', 'Ada <a@example.test> <b@example.test>'])(
+    'does not offer a reaction for an ambiguous or own sender %s', async (sender) => {
+      const mail = message('imap_42', { sender });
+      mocks.fetchMessage.mockResolvedValue(mail);
+      await render({ mail });
+      expect(container.textContent).toContain('Message body');
+      expect(container.querySelector('button[aria-label="mail.react"]')).toBeNull();
+      expect(mocks.react).not.toHaveBeenCalled();
+    },
+  );
+
+  it('sends a single direct reaction and reports ambiguous delivery without automatic retry', async () => {
+    const mail = message('imap_42', { sender: 'Example, Ada <ada@example.test>' });
+    mocks.fetchMessage.mockResolvedValue(mail);
+    mocks.react.mockRejectedValueOnce(new MailSubmissionError('unknown'));
+    await render({ mail });
+    act(() => { action('mail.react').click(); });
+    const heart = document.querySelector<HTMLButtonElement>('.mail-reaction button[aria-label="mail.reaction_heart"]');
+    if (!heart) throw new Error('Reaction menu missing');
+    expect(mocks.react).not.toHaveBeenCalled();
+    await act(async () => {
+      heart.click();
+      heart.click();
+      await Promise.resolve();
+    });
+    expect(mocks.react).toHaveBeenCalledTimes(1);
+    expect(mocks.react).toHaveBeenCalledWith('imap_42', account.email, 'INBOX', expect.any(FormData));
+    expect(mocks.react.mock.calls[0]?.[3].get('to')).toBe('ada@example.test');
+    expect(mocks.toastError).toHaveBeenCalledWith('mail.reaction_unknown');
+    expect(mocks.toastSuccess).not.toHaveBeenCalled();
+    expect(action('mail.react').disabled).toBe(false);
+  });
+
   it('dismisses the extra actions on Escape and delegates the selected action', async () => {
     const mail = message('actions');
     mocks.fetchMessage.mockResolvedValue(mail);

@@ -183,12 +183,16 @@ def imap_smtp_send(
         log.error("[SMTP] smtp_host no configurat")
         return False
 
-    msg = build_mail_content(body, attachments=attachments, inline_images=inline_images)
+    from backend.domains.mail.services.reactions import reaction_emoji, reaction_message, set_reply_headers
 
+    reaction = reaction_emoji(body) if not (attachments or inline_images or cc or bcc) else None
+    if reaction:
+        msg = reaction_message(reaction, in_reply_to)
+    else:
+        msg = build_mail_content(body, attachments=attachments, inline_images=inline_images)
+        set_reply_headers(msg, in_reply_to)
     msg["From"] = from_header
     msg["Subject"] = subject
-    if in_reply_to and re.fullmatch(r"[^<>\s@]+@[^<>\s@]+", in_reply_to, re.ASCII) and in_reply_to.isascii():
-        msg["In-Reply-To"] = msg["References"] = f"<{in_reply_to}>"
     recipients: list[str] = []
     try:
         for key, value in (("To", to), ("Cc", cc), ("Bcc", bcc)):

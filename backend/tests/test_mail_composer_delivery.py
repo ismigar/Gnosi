@@ -160,3 +160,103 @@ def test_verify_gmail_smtp_copy_once_per_submission(delivery, monkeypatch, outco
         else:
             assert exc.value.detail == {"code": "mail_delivery_unknown"}
     server.sendmail.assert_called_once()
+
+
+def test_reaction_reply_has_one_recipient_and_interoperable_parts(delivery, monkeypatch):
+    import json
+
+    sender, server = delivery
+    original = Mock(return_value={
+        "internet_message_id": "original@example.test", "subject": "Plans",
+        "sender": "Recipient <recipient@example.test>",
+    })
+    monkeypatch.setattr(hybrid_mail_service, "imap_get_message", original)
+    result = asyncio.run(compose.reply_message(
+        "imap_123", sender, "Archive", '<span data-gnosi-reaction="1">🎉</span>',
+        "recipient@example.test", None, None, [],
+    ))
+    assert result == {"status": "success"}
+    original.assert_called_once_with(sender, "123", "Archive")
+    server.sendmail.assert_called_once()
+    _, addresses, raw = server.sendmail.call_args.args
+    assert addresses == ["recipient@example.test"]
+    parsed = BytesParser(policy=policy.default).parsebytes(raw)
+    assert parsed.get_all("In-Reply-To") == ["<original@example.test>"]
+    assert parsed["References"] == "<original@example.test>"
+    assert parsed["Subject"] == "Re: Plans"
+    assert not parsed["Cc"] and not parsed["Bcc"]
+    assert parsed.get_content_type() == "multipart/alternative"
+    plain, metadata, html = parsed.iter_parts()
+    assert plain["Content-Disposition"] == "reaction"
+    assert plain.get_content_type() == "text/plain"
+    assert plain.get_content_charset() == "utf-8"
+    assert plain.get_content() == "🎉\r\n"
+    assert metadata.get_content_type() == "text/vnd.google.email-reaction+json"
+    assert json.loads(metadata.get_content()) == {"version": 1, "emoji": "🎉"}
+    assert html.get_content_type() == "text/html" and "🎉" in html.get_content()
+
+
+def test_ordinary_reply_with_quoted_reaction_is_not_a_reaction(delivery):
+    sender, server = delivery
+    body = '<p>Thanks</p><blockquote><span data-gnosi-reaction="1">❤️</span></blockquote>'
+    assert smtp.imap_smtp_send(
+        {"email": sender, "smtp_host": "mail.invalid"}, "recipient@example.test",
+        "Re: Plans", body, in_reply_to="original@example.test",
+    )
+    parsed = BytesParser(policy=policy.default).parsebytes(server.sendmail.call_args.args[-1])
+    assert parsed.get_content_type() == "text/html"
+    assert parsed.get_content() == body
+
+
+def test_reaction_in_gmail_targets_selected_message_not_last(monkeypatch):
+    import base64
+
+    from backend.services import google_mail_service as gmail
+
+    service = Mock()
+    messages = service.users.return_value.messages.return_value
+    messages.get.return_value.execute.return_value = {
+        "threadId": "thread", "payload": {"headers": [
+            {"name": "Message-ID", "value": "<chosen@example.test>"},
+            {"name": "Subject", "value": "Plans"},
+        ]},
+    }
+    monkeypatch.setattr(gmail, "get_gmail_service", lambda _: service)
+    monkeypatch.setattr(gmail, "confirm_gmail_api", Mock())
+    assert gmail.send_reply("me@example.test", "chosen", '<span data-gnosi-reaction="1">❤️</span>',
+                            to_recipients="sender@example.test")
+    assert messages.get.call_args.kwargs["id"] == "chosen"
+    service.users.return_value.threads.assert_not_called()
+    messages.send.assert_called_once()
+    request = messages.send.call_args.kwargs["body"]
+    assert request["threadId"] == "thread"
+    wire = BytesParser(policy=policy.default).parsebytes(base64.urlsafe_b64decode(request["raw"]))
+    assert wire["In-Reply-To"] == "<chosen@example.test>"
+    assert wire["To"] == "sender@example.test"
+    assert list(wire.iter_parts())[0].get_content().strip() == "❤️"
+
+
+def test_graph_reaction_never_substitutes_another_recipient(monkeypatch):
+    from backend.services import microsoft_mail_service as graph
+
+    sender = {"emailAddress": {"address": "sender@example.test"}}
+    original = {"from": sender, "replyTo": [{"emailAddress": {"address": "other@example.test"}}]}
+    post = Mock(return_value=True)
+    monkeypatch.setattr(graph, "_authed_get", Mock(return_value=original))
+    monkeypatch.setattr(graph, "_authed_post", post)
+    args = ("me@example.test", "chosen", '<span data-gnosi-reaction="1">👍</span>', "sender@example.test")
+    assert not graph.microsoft_reply_message(*args)
+    post.assert_not_called()
+    original["replyTo"] = []
+    assert graph.microsoft_reply_message(*args)
+    post.assert_called_once_with("me@example.test", "/me/messages/chosen/reply", {"comment": "👍"})
+
+
+@pytest.mark.parametrize("parent", [None, "invalid", "bad@example.test\r\nCc: leak@example.test"])
+def test_reaction_without_a_usable_parent_falls_back_to_readable_emoji(parent):
+    from backend.domains.mail.services.reactions import reaction_message
+
+    parsed = BytesParser(policy=policy.default).parsebytes(reaction_message("😮", parent).as_bytes())
+    assert parsed.get_content_type() == "text/plain"
+    assert parsed.get_content() == "😮"
+    assert not parsed["In-Reply-To"] and not parsed["Cc"]

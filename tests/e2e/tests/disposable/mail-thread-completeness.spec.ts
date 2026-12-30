@@ -12,6 +12,10 @@ test('complete conversation opens the newest sent body and refreshes after a rep
   const folder = '[Gmail]/Tot el correu';
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
+  const reactions: string[] = [];
+  let confirmReaction!: () => void;
+  const reactionReceipt = new Promise<void>((resolve) => { confirmReaction = resolve; });
+  const remoteImages: string[] = [];
   let replySent = false;
   let replyPayload = '';
   let listReads = 0;
@@ -56,6 +60,17 @@ test('complete conversation opens the newest sent body and refreshes after a rep
         ...thread[4], id: 'imap_106', imap_uid: '106', timestamp: selected.timestamp + 300,
       }] : thread } });
     }
+    if (path.endsWith('/remote-images/fetch')) {
+      remoteImages.push(path);
+      return route.fulfill({ status: 415 });
+    }
+    if (path === '/api/mail/messages/imap_102/reply') {
+      expect(url.searchParams.get('email')).toBe(account);
+      expect(url.searchParams.get('folder')).toBe(folder);
+      reactions.push(route.request().postDataBuffer()?.toString('utf8') ?? '');
+      await reactionReceipt;
+      return route.fulfill({ json: { status: 'success' } });
+    }
     if (path.endsWith('/reply')) {
       expect(route.request().method()).toBe('POST');
       replyPayload = route.request().postDataBuffer()?.toString('utf8') ?? '';
@@ -72,7 +87,8 @@ test('complete conversation opens the newest sent body and refreshes after a rep
       return route.fulfill({ json: {
         ...summary, attachments: [],
         body_html: id === 'imap_104'
-          ? '<div style="min-height:100vh">Hello</div><p>footer</p>'
+          ? '<img alt="celebrate" src="https://outlook-1.cdn.office.net/assets/reaction/celebrate.png">'
+            + '<div style="min-height:100vh">Hello</div><p>footer</p>'
             + '<p>One conversation with multiple messages and a lengthy reply that reflows when the reader narrows.</p>'.repeat(36)
           : undefined,
         body_text: id === 'imap_106' ? 'Reply just sent from the composer'
@@ -219,9 +235,37 @@ test('complete conversation opens the newest sent body and refreshes after a rep
   await expect(more).toBeHidden();
   await viewer.getByRole('button', { name: /Participant 1/ }).click();
   await expect(viewer.getByText('Body for imap_102', { exact: true })).toBeVisible();
+  const react = viewer.getByRole('button', { name: 'React to message', exact: true });
+  await react.click();
+  const picker = page.getByRole('dialog', { name: 'React to message' });
+  await expect(picker).toContainText('ada@example.test');
+  await expect(picker.getByRole('button')).toHaveCount(6);
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
+  await expect(react).toBeFocused();
+  expect(reactions).toHaveLength(0);
+  await react.click();
+  await picker.getByRole('button', { name: 'Celebrate' }).click();
+  await expect(picker).toBeHidden();
+  await expect.poll(() => reactions.length).toBe(1);
+  await expect(react).toBeDisabled();
+  const participant = viewer.getByRole('button', { name: /Participant 1/ });
+  await participant.click();
+  await participant.click();
+  await expect(react).toBeDisabled();
+  confirmReaction();
+  const sent = viewer.getByRole('button', { name: 'Reaction sent 🎉' });
+  await expect(sent).toBeVisible();
+  await expect(sent).toBeDisabled();
+  expect(reactions).toHaveLength(1);
+  expect(reactions[0]).toContain('<span data-gnosi-reaction="1">🎉</span>');
+  expect(reactions[0]).toContain('ada@example.test');
+  expect(reactions[0]).not.toMatch(/name="(cc|bcc|attachments)"/);
   await viewer.getByRole('button', { name: /Participant 3/ }).click();
   const frame = viewer.locator('iframe').first();
   await expect(frame.contentFrame().getByText(/One conversation/).first()).toBeVisible();
+  await expect(frame.contentFrame().getByRole('img', { name: '🎉' })).toBeVisible();
+  expect(remoteImages).toEqual([]);
   const geometry = () => frame.evaluate((node: HTMLIFrameElement) => {
     const doc = node.contentDocument!;
     const panel = node.closest('[data-role="mail-viewer-scroll"]')!;
@@ -257,7 +301,7 @@ test('complete conversation opens the newest sent body and refreshes after a rep
   // The floating chat control must not intercept the last disclosure.
   await page.setViewportSize({ width: 390, height: 844 });
   await viewer.evaluate(node => { node.scrollTop = node.scrollHeight; });
-  const lastArrow = viewer.locator('.mail-thread > div:last-child > button .ms-auto svg');
+  const lastArrow = viewer.locator('.mail-thread > div:last-child > div:first-child > button .ms-auto svg');
   await expect.poll(() => lastArrow.evaluate(icon => {
     const rect = icon.getBoundingClientRect();
     const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);

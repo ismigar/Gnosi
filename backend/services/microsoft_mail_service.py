@@ -464,6 +464,20 @@ def microsoft_reply_message(
     attachments: list[MimeAsset] | None = None,
     inline_images: list[InlineImage] | None = None,
 ) -> bool:
+    from backend.domains.mail.services.reactions import reaction_emoji
+
+    reaction = reaction_emoji(body) if not (attachments or inline_images or cc or bcc) else None
+    if reaction:
+        # Graph /reply uses Reply-To when present. Never let a different
+        # mailbox receive a reaction confirmed for the displayed sender.
+        original = _authed_get(email, f"/me/messages/{message_id}", params={"$select": "from,replyTo"})
+        if not original or not to:
+            return False
+        targets = original.get("replyTo") or [original.get("from") or {}]
+        if len(targets) != 1 or targets[0].get("emailAddress", {}).get("address", "").casefold() != to.casefold():
+            return False
+        return _authed_post(email, f"/me/messages/{message_id}/reply", {"comment": reaction})
+
     is_html = body.strip().startswith("<")
     payload: dict[str, Any] = {
         "comment": body,

@@ -166,17 +166,34 @@ def send_reply(
     if not service:
         return False
 
+    from backend.domains.mail.services.reactions import reaction_emoji, reaction_message
+
     transmitting = False
     try:
-        thread = service.users().threads().get(userId="me", id=thread_id).execute()
-        last_msg = thread["messages"][-1]
+        reaction = reaction_emoji(body) if not (
+            attachments or inline_images or cc_recipients or bcc_recipients
+        ) else None
+        if reaction:
+            # The picker identifies a message, which need not be last in the thread.
+            if not to_recipients:
+                return False
+            last_msg = service.users().messages().get(
+                userId="me", id=thread_id, format="metadata", metadataHeaders=["Subject", "Message-ID"],
+            ).execute()
+            thread_id = last_msg["threadId"]
+        else:
+            thread = service.users().threads().get(userId="me", id=thread_id).execute()
+            last_msg = thread["messages"][-1]
         headers = last_msg["payload"]["headers"]
         orig_subject = next((h["value"] for h in headers if h["name"].lower() == "subject"), "")
 
-        msg = build_mail_content(body, attachments=attachments, inline_images=inline_images)
-
-        msg["In-Reply-To"] = last_msg["id"]
-        msg["References"] = last_msg["id"]
+        if reaction:
+            parent = next((h["value"] for h in headers if h["name"].lower() == "message-id"), "")
+            msg = reaction_message(reaction, parent.strip().strip("<>"))
+        else:
+            msg = build_mail_content(body, attachments=attachments, inline_images=inline_images)
+            msg["In-Reply-To"] = last_msg["id"]
+            msg["References"] = last_msg["id"]
 
         if to_recipients:
             msg["To"] = to_recipients
