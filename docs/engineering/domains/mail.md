@@ -310,6 +310,8 @@ behavior.
 
 ## Message actions, appearance and reactions
 
+These reader changes roll out across versions. Before testing reactions or newsletter layout, check that your version includes the component and tests described below.
+
 The reader places actions that fit in its toolbar and moves the remaining ones into the overflow menu. HTML mail follows the application theme by default. An explicit light or dark preference overrides this for the message body. Signature privacy notices can use a compact grey style.
 
 Choosing a reaction immediately submits a reply to the single sender of that message through the existing account and folder. It can arrive as email. `useMailReactions` excludes ambiguous addresses, self-replies and IMAP messages without folder identity. A submission guard follows the open thread across row replacements. If the result is uncertain, check Sent before trying again.

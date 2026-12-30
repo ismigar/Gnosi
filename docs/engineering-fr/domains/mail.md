@@ -333,6 +333,8 @@ ou simulé. Playwright vérifie le collage, la composition et les réponses cit�
 
 ## Actions, apparence et réactions aux messages
 
+Ces modifications du lecteur sont déployées progressivement. Avant de tester les réactions ou l’affichage des lettres d’information, vérifiez que votre version inclut le composant et les tests décrits ci-dessous.
+
 Le lecteur affiche les actions qui tiennent dans la barre et place les autres dans le menu des actions supplémentaires. Par défaut, les messages HTML suivent le thème de l’application. Un réglage explicite permet de garder un fond clair ou sombre pour le corps du message. Les avis de confidentialité de la signature peuvent utiliser un style compact en gris.
 
 Choisir une réaction envoie immédiatement une réponse à l’unique expéditeur du message via le compte et le dossier correspondants. Elle peut arriver par courriel. `useMailReactions` exclut les adresses ambiguës, les réponses à soi-même et les messages IMAP sans dossier identifié. La protection contre les doublons est conservée dans la conversation ouverte même si la ligne change. En cas de doute, consultez les messages envoyés avant de réessayer.

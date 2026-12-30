@@ -22,6 +22,8 @@ Activate Mail, Calendar and Contacts as needed. External accounts need configure
 
 ## Read and react to a message {#read-and-react}
 
+The adaptive toolbar, reactions and improved newsletter layout depend on your version of Gnosi. If you don’t see the reaction picker, you can draft a reply instead.
+
 Hide an account in the sidebar to filter the mailbox. It keeps syncing and remains available for sending. Use ↑ and ↓ to browse. Pausing on a row opens it after half a second. Enter opens it immediately. Hover to preview without marking it as read. In Appearance, choose whether HTML messages follow the app theme or always use a light or dark background.
 
 To give a newsletter more room, widen the Gnosi window or hide the mailbox sidebar. Tables and images adapt to the available width while small logos retain the sender’s size limit.
