@@ -9,6 +9,7 @@ import { MailReactionButton } from './MailReactionButton';
 import { MailAttachments } from './MailAttachments';
 import { MailBody } from './MailBody';
 import { MailReaderError } from './MailReaderError';
+import { useMailReactions } from './useMailReactions';
 import { isSelectedMailBody, mailMessageIdentity } from '../mailIdentity';
 import { cleanMailAddress } from './mailViewerModel';
 import type { MailViewerController } from './useMailViewerController';
@@ -16,6 +17,7 @@ import type { MailViewerController } from './useMailViewerController';
 
 export function MailThread({ controller }: { readonly controller: MailViewerController }) {
   const { t } = controller;
+  const reactionFor = useMailReactions();
   return (
     <div className="mail-thread space-y-2">
       {controller.allThreadMessages.map((message) => {
@@ -40,6 +42,10 @@ export function MailThread({ controller }: { readonly controller: MailViewerCont
           || message.account_email
           || controller.account?.email;
         const contentFolder = content?.imap_folder || message.imap_folder;
+        const reaction = !sent && content && contentEmail && content.source !== 'vault'
+          && message.source !== 'vault' && content.type !== 'Draft' && message.type !== 'Draft'
+          ? reactionFor(content, contentEmail, contentFolder || '', content.sender || message.sender || '')
+          : null;
         const date = message.timestamp
           ? format(new Date(message.timestamp * 1000), 'd MMM yyyy · HH:mm', { locale: ca })
           : '';
@@ -68,16 +74,8 @@ export function MailThread({ controller }: { readonly controller: MailViewerCont
                   <ChevronDown className={`text-[var(--text-secondary)] transition-transform ${expanded ? 'rotate-180' : ''}`} size={14} />
                 </div>
               </button>
-              {!sent && content && contentEmail && content.source !== 'vault'
-                && message.source !== 'vault' && content.type !== 'Draft' && message.type !== 'Draft' && (
-                <MailReactionButton
-                  email={contentEmail}
-                  expanded={expanded}
-                  folder={contentFolder || ''}
-                  key={JSON.stringify([contentEmail, contentFolder, content.id, content.sender])}
-                  messageId={content.id}
-                  sender={content.sender || message.sender || ''}
-                />
+              {reaction && (expanded || reaction.status) && (
+                <MailReactionButton key={reaction.key} reaction={reaction} />
               )}
             </div>
             {expanded && (

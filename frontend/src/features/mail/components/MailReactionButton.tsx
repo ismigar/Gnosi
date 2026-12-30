@@ -3,66 +3,26 @@ import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
-import { MailSubmissionError, replyMailMultipart } from '../../../shared/api/mail-specialized';
-import { toast } from '../../../shared/notifications/toast';
 import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { MailPopup } from './MailPopup';
-import { mailReactions, type MailReaction } from './mailReactions';
+import { mailReactions } from './mailReactions';
+import type { MessageReaction } from './useMailReactions';
 
 interface Props {
-  readonly email: string;
-  readonly expanded: boolean;
-  readonly folder: string;
-  readonly messageId: string;
-  readonly sender: string;
+  readonly reaction: MessageReaction;
 }
 
-function singleMailbox(sender: string): string | null {
-  const address = /^[^<>@\r\n]*<([^<>]+)>$/.exec(sender.trim())?.[1] ?? sender.trim();
-  return /^[\w.!#$%&'*+/=?^_`{|}~-]+@[\w.-]+$/.test(address) ? address : null;
-}
-
-export function MailReactionButton({ email, expanded, folder, messageId, sender }: Props) {
+export function MailReactionButton({ reaction }: Props) {
   const { t } = useTranslation();
-  const to = singleMailbox(sender);
+  const { email, to, status, send } = reaction;
+  const sending = status === 'sending';
+  const sent = sending ? null : status;
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
-  const [sent, setSent] = useState<MailReaction | null>(null);
-  const [sending, setSending] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const submitted = useRef(false);
-
-  // Keep the pending/sent state when the user collapses and reopens this card.
-  if (!expanded && !sent && !sending) return null;
-  if (!to || !email || !messageId || to.toLowerCase() === email.toLowerCase()
-    || (messageId.startsWith('imap_') && !folder)) return null;
 
   const close = () => {
     setAnchor(null);
     trigger.current?.focus({ preventScroll: true });
-  };
-
-  const send = async (emoji: MailReaction) => {
-    if (submitted.current) return;
-    submitted.current = true;
-    setSending(true);
-    close();
-    const form = new FormData();
-    form.set('to', to);
-    // This is also the standalone HTML fallback for clients without reactions.
-    form.set('body', '<span data-gnosi-reaction="1">' + emoji + '</span>');
-    try {
-      const result = await replyMailMultipart(messageId, email, folder, form);
-      if (result.status !== 'success') throw new MailSubmissionError('unknown');
-      setSent(emoji);
-      toast.success(t('mail.reaction_sent', { emoji }));
-    } catch (error) {
-      submitted.current = false;
-      toast.error(error instanceof MailSubmissionError
-        ? t(error.reason === 'in_progress' ? 'mail.send_in_progress' : 'mail.reaction_unknown')
-        : t('mail.send_error'));
-    } finally {
-      setSending(false);
-    }
   };
 
   const label = sent ? t('mail.reaction_sent', { emoji: sent }) : t('mail.react');
@@ -103,7 +63,7 @@ export function MailReactionButton({ email, expanded, folder, messageId, sender 
               <button
                 aria-label={t(`mail.reaction_${name}`)}
                 key={name}
-                onClick={() => { void send(emoji); }}
+                onClick={() => { close(); void send(emoji); }}
                 title={t(`mail.reaction_${name}`)}
                 type="button"
               >{emoji}</button>

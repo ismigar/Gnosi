@@ -135,6 +135,48 @@ describe('MailViewer', () => {
     },
   );
 
+  it.each([
+    '"Support @ Company" <support@example.test>',
+    'ada@example.test <ada@example.test>',
+    'Ben <subreader@example.test>',
+  ])('recognizes a single received mailbox in %s', async (sender) => {
+    const mail = message('imap_42', { sender, type: 'Received', source: 'imap' });
+    mocks.fetchMessage.mockResolvedValue(mail);
+    await render({ mail });
+    expect(action('mail.react').disabled).toBe(false);
+  });
+
+  it.each([true, false])('keeps a reaction across delayed thread headers (pending %s)', async (pending) => {
+    const mail = message('imap_42', {
+      source: 'imap', gm_thrid: '3847', thread_id: '3847', internet_message_id: 'item@example.test',
+    });
+    const copy = { ...mail, id: 'imap_94', imap_uid: '94', imap_folder: '[Gmail]/All Mail' };
+    let loadThread!: () => void;
+    let confirm!: () => void;
+    mocks.fetchMessage.mockResolvedValue(mail);
+    mocks.fetchThread.mockReturnValueOnce(new Promise(resolve => {
+      loadThread = () => { resolve({ messages: [copy] }); };
+    }));
+    mocks.react.mockReturnValueOnce(new Promise(resolve => {
+      confirm = () => { resolve({ status: 'success' }); };
+    }));
+    await render({ mail });
+    act(() => { action('mail.react').click(); });
+    const like = document.querySelector<HTMLButtonElement>('.mail-reaction button[aria-label="mail.reaction_like"]');
+    if (!like) throw new Error('Reaction menu missing');
+    await act(async () => {
+      like.click();
+      if (!pending) confirm();
+      await Promise.resolve();
+    });
+    await act(async () => { loadThread(); await Promise.resolve(); });
+    expect(action(pending ? 'mail.react' : 'mail.reaction_sent').disabled).toBe(true);
+    if (pending) await act(async () => { confirm(); await Promise.resolve(); });
+    expect(action('mail.reaction_sent').disabled).toBe(true);
+    expect(mocks.react).toHaveBeenCalledTimes(1);
+    expect(mocks.react).toHaveBeenCalledWith('imap_42', account.email, 'INBOX', expect.any(FormData));
+  });
+
   it('sends a single direct reaction and reports ambiguous delivery without automatic retry', async () => {
     const mail = message('imap_42', { sender: 'Example, Ada <ada@example.test>' });
     mocks.fetchMessage.mockResolvedValue(mail);

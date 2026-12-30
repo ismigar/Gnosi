@@ -378,7 +378,7 @@ export function isSentMail(
   const senderEmail = sender.match(/<([^>]+)>/)?.[1]?.toLocaleLowerCase()
     || sender.toLocaleLowerCase();
   return message.type === 'Sent'
-    || Boolean(accountEmail && senderEmail.includes(accountEmail.toLocaleLowerCase()));
+    || Boolean(accountEmail && senderEmail.trim() === accountEmail.trim().toLocaleLowerCase());
 }
 
 
