@@ -90,14 +90,15 @@ def _translate_content(
 
 
 def _translation_metadata(
-    source: Metadata,
     page_id: str,
     source_language: str,
     target_language: str,
     providers: set[str],
+    *,
+    source: Metadata | None = None,
 ) -> Metadata:
     return {
-        **source_appearance(source),
+        **source_appearance(source or {}),
         "translation_lang": target_language,
         "translation_source_lang": source_language,
         "translation_origin_id": page_id,
@@ -210,11 +211,11 @@ async def translate_page(
                 body=translated_body,
                 providers=providers,
                 metadata=_translation_metadata(
-                    metadata,
                     page_id,
                     source_language,
                     language,
                     providers,
+                    source=metadata,
                 ),
                 existing=existing.get(language),
                 background_tasks=background_tasks,
