@@ -41,14 +41,46 @@ function combined(items: Contact[], field: ContactMultiField) {
   return [...unique.values()].map(item => ({ ...item, label: item.label || '—' }));
 }
 
-function identifiers(contact: Contact) {
-  const emails = fields(contact, 'emails').map(item => normalize(item.value))
-    .filter(email => /^[^@\s]+@[^@\s]+$/.test(email));
-  const name = normalize(contact.name);
-  const phones = !name || name === 'unknown' ? [] : fields(contact, 'phones')
-    .map(item => phoneKey(item.value)).filter(phone => /^\+?\d{7,15}$/.test(phone))
-    .map(phone => JSON.stringify([name, phone]));
-  return [...emails, ...phones].map(id => JSON.stringify([contact.workspace_id, id]));
+function contactKeys(contacts: Contact[]) {
+  const keys = new Map<Contact, string[]>();
+  const emails = new Map<string, Contact[]>();
+  for (const contact of contacts) {
+    const name = normalize(contact.name);
+    const phones = fields(contact, 'phones').map(item => phoneKey(item.value))
+      .filter(phone => /^\+?\d{7,15}$/.test(phone));
+    keys.set(contact, !name || name === 'unknown' ? [] :
+      phones.map(phone => JSON.stringify([contact.workspace_id, name, phone])));
+    for (const email of new Set(fields(contact, 'emails').map(item => normalize(item.value)))) {
+      if (!/^[^@\s]+@[^@\s]+$/.test(email)) continue;
+      const id = JSON.stringify([contact.workspace_id, email]);
+      if (!emails.has(id)) emails.set(id, []);
+      emails.get(id)?.push(contact);
+    }
+  }
+  // An email can belong to a household or a whole office. Link different names
+  // with a matching first word, reordered full name or phone. A shared surname
+  // alone is insufficient, and an unnamed card cannot bridge different names.
+  for (const [email, items] of emails) {
+    if (items.length < 2) continue;
+    const named = new Set(items.map(item => normalize(item.name))
+      .filter(name => name && name !== 'unknown' && !name.includes('@')));
+    for (const item of items) {
+      const ids = keys.get(item);
+      const name = normalize(item.name);
+      if (named.size <= 1 || !named.has(name)) {
+        ids?.push(JSON.stringify([email, 'mailbox']));
+      } else {
+        const words = name.normalize('NFD').replace(/\p{M}/gu, '').match(/[\p{L}\p{N}]+/gu) ?? [];
+        ids?.push(JSON.stringify([email, 'name', name]));
+        if (words[0]) ids?.push(JSON.stringify([email, 'first', words[0]]));
+        if (words.length > 1) ids?.push(JSON.stringify([email, 'words', words.sort()]));
+      }
+      for (const phone of fields(item, 'phones').map(entry => phoneKey(entry.value))) {
+        if (/^\+?\d{7,15}$/.test(phone) && named.has(name)) ids?.push(JSON.stringify([email, 'phone', phone]));
+      }
+    }
+  }
+  return keys;
 }
 
 function display(items: Contact[]): Contact {
@@ -70,10 +102,8 @@ function display(items: Contact[]): Contact {
 
 export function groupContacts(contacts: Contact[]) {
   const buckets = new Map<string, Contact[]>();
-  const keys = new Map<Contact, string[]>();
-  for (const contact of contacts) {
-    const ids = identifiers(contact);
-    keys.set(contact, ids);
+  const keys = contactKeys(contacts);
+  for (const [contact, ids] of keys) {
     for (const id of ids) {
       if (!buckets.has(id)) buckets.set(id, []);
       buckets.get(id)?.push(contact);
@@ -96,12 +126,7 @@ export function groupContacts(contacts: Contact[]) {
         buckets.delete(id);
       }
     }
-    // A chain reaching two records in one account is ambiguous. Keep all visible.
-    if (new Set(members.map(item => normalize(item.source))).size === members.length) {
-      groups.set(contact, members);
-    } else {
-      for (const member of members) groups.set(member, [member]);
-    }
+    groups.set(contact, members);
   }
   return contacts.flatMap(contact => {
     const members = groups.get(contact);
@@ -118,18 +143,21 @@ export function matchesFilter(members: Contact[], filter: ContactQuery) {
       .some(value => value && normalize(value).includes(query)) || (digits && fields(item, 'phones').some(phone => phoneKey(phone.value).includes(digits)))));
 }
 
+export function bySource(members: Contact[]) {
+  const sources = new Map<string, Contact[]>();
+  for (const member of members) {
+    const id = normalize(member.source);
+    if (!sources.has(id)) sources.set(id, []);
+    sources.get(id)?.push(member);
+  }
+  return [...sources.values()].map(items => items.sort((a, b) => a.id.localeCompare(b.id)));
+}
+
+const multiFields = ['emails', 'phones', 'addresses'] as const;
+
 export function differences(members: Contact[]) {
-  const columns = ['name', 'company', 'job_title', 'type', 'notes', 'photo_url', 'emails', 'phones', 'addresses'] as const;
-  return columns.filter(column => {
-    if (column === 'emails' || column === 'phones' || column === 'addresses') {
-      const labels = new Map<string, string>();
-      for (const entry of members.flatMap(item => originalFields(item, column))) {
-        if (!entry.label) continue;
-        const id = key(column, entry.value);
-        if (labels.has(id) && labels.get(id) !== labelId(entry)) return true;
-        labels.set(id, labelId(entry));
-      }
-    }
+  const columns = ['name', 'company', 'job_title', 'type', 'notes', 'photo_url', ...multiFields] as const;
+  const data = columns.filter(column => {
     const values = members.map(item => {
       if (column === 'emails' || column === 'phones' || column === 'addresses') {
         return combined([item], column).map(field => key(column, field.value)).sort().join('\n');
@@ -138,4 +166,25 @@ export function differences(members: Contact[]) {
     });
     return new Set(values.filter(Boolean)).size > 1;
   });
+  const labels = new Map<ContactMultiField, Set<string>>();
+  for (const field of multiFields) {
+    const seen = new Map<string, string>();
+    for (const item of members) {
+      for (const entry of originalFields(item, field)) {
+        if (!entry.label) continue;
+        const id = key(field, entry.value);
+        if (seen.has(id) && seen.get(id) !== labelId(entry)) {
+          if (!labels.has(field)) labels.set(field, new Set());
+          labels.get(field)?.add(id);
+        }
+        seen.set(id, labelId(entry));
+      }
+    }
+  }
+  return {
+    data,
+    labelFields: [...labels.keys()],
+    labelEntries: (item: Contact, field: ContactMultiField) => originalFields(item, field)
+      .filter(entry => entry.label && labels.get(field)?.has(key(field, entry.value))),
+  };
 }

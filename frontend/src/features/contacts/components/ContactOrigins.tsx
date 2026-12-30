@@ -2,12 +2,12 @@ import { ContactValueLabel } from './ContactDetailInfo';
 import { ContactAvatar } from '../../../shared/ui/avatars/ContactAvatar';
 import { useTranslation } from 'react-i18next';
 import type { Contact } from '../../../shared/api/contacts';
-import { differences, originalFields } from '../contactGroups';
+import { bySource, differences, originalFields } from '../contactGroups';
 
 interface Props {
   members: Contact[];
   onEdit: (contact: Contact) => void;
-  onDelete: (id: string) => unknown;
+  onDelete: (id: string, title?: string) => unknown;
 }
 
 export function ContactOrigins({ members, onEdit, onDelete }: Props) {
@@ -27,12 +27,12 @@ export function ContactOrigins({ members, onEdit, onDelete }: Props) {
   return (
     <section className="border-t border-[var(--border-primary)] pt-4 text-sm [overflow-wrap:anywhere]">
       <h3 className="font-semibold">{t('contacts.source_label', 'Source')}</h3>
-      {conflicts.length > 0 && <p className="mb-2 text-xs text-[var(--text-secondary)]">{t('contacts.source_differences', 'Values that differ by account')}</p>}
-      {members.map(item => (
-        <div key={item.id} className="flex flex-wrap items-start justify-between gap-3 border-t border-[var(--border-primary)] py-3">
-          <div className="min-w-0">
-            <strong>{item.source === 'local' ? t('contacts.source_local', 'Gnosi (Local)') : item.source}</strong>
-            {conflicts.map(field => {
+      {bySource(members).map(items => (
+        <div key={items[0]?.source} className="mt-3 border-t border-[var(--border-primary)] pt-3">
+          <strong>{items[0]?.source === 'local' ? t('contacts.source_local', 'Gnosi (Local)') : items[0]?.source}</strong>
+          {items.map((item, index) => {
+            const number = items.length > 1 ? [t('contacts.original_card', 'Card'), index + 1].join(' ') : '';
+            const data = conflicts.data.map(field => {
               if (field === 'emails' || field === 'phones' || field === 'addresses') {
                 const entries = originalFields(item, field);
                 return entries.length ? <div key={field}>
@@ -50,13 +50,34 @@ export function ContactOrigins({ members, onEdit, onDelete }: Props) {
               return <div key={field} className="whitespace-pre-wrap"><span className="text-[var(--text-secondary)]">{labels[field]}: </span>
                 {field === 'photo_url' ? <ContactAvatar name={item.name} photoUrl={value} size={40} /> : text}
               </div>;
-            })}
-            {item.last_synced_at && <small>{t('contacts.last_synced_label', 'Last synced')}: {new Date(item.last_synced_at).toLocaleString()}</small>}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="gnosi-button gnosi-button--secondary" onClick={() => { onEdit(item); }}>{t('common.btn.edit', 'Edit')}</button>
-            <button type="button" className="gnosi-button gnosi-button--secondary" style={{ color: 'var(--status-error-text)' }} onClick={() => onDelete(item.id)}>{t('common.btn.delete', 'Delete')}</button>
-          </div>
+            }).filter(Boolean);
+            const labelChanges = conflicts.labelFields.flatMap(field =>
+              conflicts.labelEntries(item, field).map((entry, i) => (
+                <div key={field + String(i)}>
+                  {entry.value} · <ContactValueLabel item={entry} />
+                </div>
+              )));
+            return (
+              <div key={item.id} className="flex flex-wrap items-start justify-between gap-3 py-2">
+                <div className="min-w-0">
+                  {number && <div className="font-medium">{number}</div>}
+                  {data.length > 0 && <div className="mt-1">
+                    <h4 className="text-xs font-semibold text-[var(--text-secondary)]">{t('contacts.source_differences', 'Different values')}</h4>
+                    {data}
+                  </div>}
+                  {labelChanges.length > 0 && <div className="mt-1">
+                    <h4 className="text-xs font-semibold text-[var(--text-secondary)]">{t('contacts.label_differences', 'Different labels')}</h4>
+                    {labelChanges}
+                  </div>}
+                  {item.last_synced_at && <small>{t('contacts.last_synced_label', 'Last synced')}: {new Date(item.last_synced_at).toLocaleString()}</small>}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="gnosi-button gnosi-button--secondary" onClick={() => { onEdit(item); }}>{t('common.btn.edit', 'Edit')}</button>
+                  <button type="button" className="gnosi-button gnosi-button--secondary" style={{ color: 'var(--status-error-text)' }} onClick={() => onDelete(item.id, number)}>{t('common.btn.delete', 'Delete')}</button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       ))}
     </section>

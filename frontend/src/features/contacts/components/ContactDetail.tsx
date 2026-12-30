@@ -10,7 +10,7 @@ import { ContactDetailInfo } from './ContactDetailInfo';
 export interface ContactDetailProps {
     readonly contact?: Contact | null;
     readonly onBack: () => void;
-    readonly onDelete: (contactId: string) => unknown;
+    readonly onDelete: (contactId: string, title?: string) => unknown;
     readonly compose?: (email: string) => void;
     readonly members?: Contact[];
     readonly onEdit: (original: Contact) => void;

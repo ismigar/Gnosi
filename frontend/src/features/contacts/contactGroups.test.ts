@@ -11,11 +11,11 @@ function record(id: string, data: Partial<Contact> = {}): Contact {
   };
 }
 
-it('keeps namesakes, shared switchboards, workspaces and ambiguous same-account matches separate', () => {
+it('keeps namesakes, shared switchboards, workspaces separate while grouping duplicates from one or more accounts', () => {
   const a = record('a', { phone: '123456789' });
   const b = record('b', { phone: '123456789', name: 'Maria Sala' });
   expect(groupContacts([a, b, record('c'), { ...a, workspace_id: 'other', id: 'd', source: 'd' }])).toHaveLength(4);
-  expect(groupContacts([a, { ...a, id: 'x' }, { ...a, id: 'y', source: 'y' }])).toHaveLength(3);
+  expect(groupContacts([a, { ...a, id: 'x' }, { ...a, id: 'y', source: 'y' }])).toHaveLength(1);
 });
 
 it('links secondary emails and formatted phones, retaining complementary data and differences through filtering', () => {
@@ -33,7 +33,7 @@ it('links secondary emails and formatted phones, retaining complementary data an
   expect(contact.phones).toHaveLength(1);
   expect(contact.tags).toEqual(['Sport', 'Art']);
   expect(contact.address).toBe('Plaça Major');
-  expect(differences(members)).toEqual(['company', 'type', 'emails']);
+  expect(differences(members).data).toEqual(['company', 'type', 'emails']);
   expect(matchesFilter(members, { type: 'b2b', search: 'example.org' })).toBe(true);
   expect(matchesFilter(members, { search: 'absent' })).toBe(false);
   expect(items[0]?.address).toBeNull();
@@ -46,7 +46,26 @@ it('retains per-source labels for one number, email and address', () => {
     addresses: [{ label: 'other', customLabel: label, value: 'Main Road' }],
   }));
   expect(groupContacts(members)[0]?.contact.phones).toHaveLength(1);
-  expect(differences(members)).toEqual(['emails', 'phones', 'addresses']);
+  expect(differences(members).data).toEqual([]);
+  expect(differences(members).labelFields).toEqual(['emails', 'phones', 'addresses']);
   expect(matchesFilter(members, { source: 'work', search: '123 456' })).toBe(true);
   expect(matchesFilter(members, { source: 'other' })).toBe(false);
+});
+
+it('separates distinct people sharing an inbox even with an unnamed card', () => {
+  const people = ['Aina Pons', 'Aina Pons', 'Marc Pons', 'Unknown'].map((name, i) =>
+    record(String(i), { name, email: 'family@example.test', source: 'one' }));
+  expect(groupContacts(people).map(g => g.members.length)).toEqual([2, 1, 1]);
+});
+
+it('separates value differences from conflicting labels on the same number', () => {
+  const members = [
+    record('a', { phones: [{ label: 'work', value: '600 100 200' }, { label: 'home', value: '700000000' }] }),
+    record('b', { source: 'a', phones: [{ label: 'home', value: '600100200' }] }),
+  ];
+  expect(groupContacts(members)).toHaveLength(1);
+  const changes = differences(members);
+  expect(changes.data).toEqual(['phones']);
+  expect(changes.labelFields).toEqual(['phones']);
+  expect(changes.labelEntries(members[0] ?? record('missing'), 'phones')).toEqual([{ label: 'work', value: '600 100 200' }]);
 });

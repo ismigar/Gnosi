@@ -5,6 +5,7 @@ import ContactsPage from './ContactsPage';
 
 const records = [
   { id: 'a', source: 'first@test.org', name: 'Ada', email: 'ADA@test.org', company: 'Engines', emails: [{ label: 'home', value: 'ADA@test.org' }], type: 'b2b' },
+  { id: 'c', source: 'first@test.org', name: 'Ada', email: 'ada@test.org', company: 'Original C', type: 'b2b' },
   { id: 'b', source: 'second@test.org', name: 'Ada', email: 'ada@test.org', company: 'Machines', emails: [{ label: 'work', value: 'ada@test.org' }], phone: '123456789', type: 'b2b' },
 ];
 vi.mock('../../shared/plugins/usePlugins', () => ({ usePlugins: () => ({ isEnabled: () => true }) }));
@@ -45,10 +46,14 @@ it('shows one row, both sources and companies, and edits only the chosen origina
     expect(detail.querySelectorAll('a[href^="mailto:"]')).toHaveLength(1);
     expect(detail.querySelector('section')?.textContent).toContain('Home');
     expect(detail.querySelector('section')?.textContent).toContain('Work');
+    expect(detail.querySelectorAll('strong')).toHaveLength(2);
+    expect(detail.textContent).toContain('Different labels');
+    expect(detail.textContent).toContain('Different values');
+    expect(detail.textContent).toContain('Card 2');
     const edits = [...detail.querySelectorAll('button')].filter(button => button.textContent.includes('Edit'));
-    act(() => edits[0]?.click());
+    act(() => edits[1]?.click());
     expect(host.querySelector<HTMLSelectElement>('select[name=source]')?.value).toBe('first@test.org');
-    expect(host.querySelector<HTMLInputElement>('input[name=company]')?.value).toBe('Engines');
+    expect(host.querySelector<HTMLInputElement>('input[name=company]')?.value).toBe('Original C');
     expect([...host.querySelectorAll('input')].some(input => input.value === '123456789')).toBe(false);
   } finally {
     act(() => { root.unmount(); });

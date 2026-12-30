@@ -37,6 +37,7 @@ import {
 
 
 interface DeleteContactState {
+  readonly number?: string;
   readonly contactId: string | null;
   readonly isOpen: boolean;
 }
@@ -213,8 +214,8 @@ export default function ContactsPage() {
                       setSelectedContact(original);
                       setIsEditing(true);
                     }}
-                    onDelete={(contactId: string) => {
-                      setDeleteModal({ contactId, isOpen: true });
+                    onDelete={(contactId, number) => {
+                      setDeleteModal({ contactId, number, isOpen: true });
                     }}
                     onBack={() => {
                       setSelectedContact(null);
@@ -246,7 +247,7 @@ export default function ContactsPage() {
         }}
         onConfirm={executeDelete}
         title={[t('common.confirm_delete_records', 'Delete Records'),
-          selectedGroup?.members.find(item => item.id === deleteModal.contactId)?.source,
+          selectedGroup?.members.find(item => item.id === deleteModal.contactId)?.source, deleteModal.number,
         ].filter(Boolean).join(' · ')}
         message={t(
           'common.confirm_delete',
