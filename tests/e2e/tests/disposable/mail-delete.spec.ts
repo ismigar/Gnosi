@@ -2,8 +2,10 @@ import { expect, test } from '@playwright/test';
 import { integrationsDocumentRoute, mailApiPath } from '../../support/api-routes.ts';
 import { installDisposableNetwork, seedDisposableBrowser } from '../../support/disposable-web.ts';
 
-for (const trigger of ['row', 'reader', 'reader after navigation', 'keyboard'] as const) {
-  test('mail deletion from ' + trigger + ' updates before the provider responds', async ({ context, page }, testInfo) => {
+for (const trigger of ['row', 'reader', 'reader after navigation', 'keyboard', 'archive after read', 'archive during read'] as const) {
+  const archive = trigger === 'archive after read' || trigger === 'archive during read';
+  const action = archive ? 'archive' : 'trash';
+  test('mail action from ' + trigger + ' updates before the provider responds', async ({ context, page }, testInfo) => {
     const audit = await installDisposableNetwork(context);
     await seedDisposableBrowser(context);
     await context.addInitScript(() => { localStorage.setItem('i18nextLng', 'en'); });
@@ -12,13 +14,17 @@ for (const trigger of ['row', 'reader', 'reader after navigation', 'keyboard'] a
       account, subject, id: 'imap_' + (index + 1), thread_id: 'imap_' + (index + 1),
       imap_uid: String(index + 1), imap_folder: 'INBOX', source: 'imap', type: 'Received',
       sender: 'Ada <ada@example.test>', recipient: account, date: '2026-10-17T08:00:00Z',
-      timestamp: 1_792_224_000 - index, is_read: index !== 0 || trigger !== 'row',
+      timestamp: 1_792_224_000 - index, is_read: index !== 0 || (trigger !== 'row' && !archive),
       is_starred: false, has_attachments: false, snippet: 'Summary',
     }));
     let finish!: () => void;
     const pending = new Promise<void>(resolve => { finish = resolve; });
     const requests: string[] = [];
     let completed = false;
+    let reads = 0;
+    let readConfirmed = false;
+    let allowRead!: () => void;
+    const readGate = new Promise<void>(resolve => { allowRead = resolve; });
     await page.route(integrationsDocumentRoute, route => route.fulfill({ json: {
       mail_accounts: [{ email: account, provider: 'imap', enabled: true }], default_mail: account,
     } }));
@@ -27,8 +33,16 @@ for (const trigger of ['row', 'reader', 'reader after navigation', 'keyboard'] a
       const path = mailApiPath(url)!;
       const reply = (json: unknown) => route.fulfill({ json });
       if (path === '/api/mail/messages') return reply({ messages: rows, total: rows.length });
-      if (path === '/api/mail/counts') return reply({ INBOX: { total: 10, unread: 2 }, all: { total: 20, unread: 11 } });
-      if (path.endsWith('/trash')) {
+      if (path === '/api/mail/counts') return reply({
+        INBOX: { total: 10, unread: readConfirmed ? 1 : 2 }, all: { total: 20, unread: readConfirmed ? 10 : 11 },
+      });
+      if (path.endsWith('/read')) {
+        reads++;
+        if (trigger === 'archive during read') await readGate;
+        readConfirmed = true;
+        return reply({ status: 'success' });
+      }
+      if (path.endsWith('/' + action)) {
         requests.push(path);
         await pending;
         completed = true;
@@ -58,28 +72,41 @@ for (const trigger of ['row', 'reader', 'reader after navigation', 'keyboard'] a
       } else {
         await first.click();
         await expect(detail).toContainText('First letter');
-        if (trigger !== 'keyboard') await detail.getByRole('button', { name: 'Delete', exact: true }).click();
+        if (archive) {
+          await expect.poll(() => reads).toBe(1);
+          await expect(folder('Inbox')).toContainText('1');
+          if (trigger === 'archive after read') await expect.poll(() => readConfirmed).toBe(true);
+          await detail.getByRole('button', { name: 'Archive', exact: true }).click();
+        } else if (trigger !== 'keyboard') await detail.getByRole('button', { name: 'Delete', exact: true }).click();
         else await page.keyboard.press('Backspace');
       }
-      await expect.poll(() => requests).toEqual(['/api/mail/messages/imap_1/trash']);
+      await expect.poll(() => requests).toEqual(['/api/mail/messages/imap_1/' + action]);
       await expect(first).toHaveCount(0);
       if (trigger !== 'row') await expect(detail).toContainText('Another letter');
-      await expect(folder('Inbox')).toContainText(trigger === 'row' ? '1' : '2');
-      await expect(folder('All mail')).toContainText(trigger === 'row' ? '10' : '11');
+      await expect(folder('Inbox')).toContainText(archive || trigger === 'row' ? '1' : '2');
+      await expect(folder('All mail')).toContainText(archive || trigger === 'row' ? '10' : '11');
       expect(completed).toBe(false);
       await page.screenshot({ path: testInfo.outputPath('pending.png') });
+      if (archive) {
+        allowRead();
+        await expect.poll(() => readConfirmed).toBe(true);
+      }
       if (trigger === 'reader after navigation') await list.getByText('Last letter', { exact: true }).click();
-    } finally { finish(); }
+    } finally { allowRead(); finish(); }
     await expect.poll(() => completed).toBe(true);
     if (trigger === 'keyboard') {
       await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
       await expect(first).toHaveCount(0);
     } else {
       await expect(first).toBeVisible();
-      await expect(folder('Inbox')).toContainText('2');
-      await expect(folder('All mail')).toContainText('11');
+      await expect(folder('Inbox')).toContainText(archive ? '1' : '2');
+      await expect(folder('All mail')).toContainText(archive ? '10' : '11');
       await expect(page.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
-      if (trigger === 'reader') await expect(detail).toContainText('First letter');
+      if (trigger === 'reader' || archive) await expect(detail).toContainText('First letter');
+      if (archive) {
+        await expect(detail).toContainText('Message First letter');
+        expect(reads).toBe(1);
+      }
       if (trigger === 'reader after navigation') await expect(detail).toContainText('Last letter');
     }
     expect(requests).toHaveLength(1);

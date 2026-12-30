@@ -132,9 +132,9 @@ export function useMailPageController(): MailPageController {
   const isCompact = useMediaQuery('(max-width: 768px)');
   const [messageKey, setMessageKey] = useVisitState<string | null>('mail.selection', null);
   const [openedMail, setOpenedMail] = useState<MailPageMessage | null>(null);
-  const selectionVersion = useRef(0);
+  const pendingSelection = useRef<{ removal: MailRemoval; mail: MailPageMessage } | null>(null);
   const setSelectedMail = useCallback((mail: MailPageMessage | null) => {
-    selectionVersion.current++;
+    pendingSelection.current = null;
     setMessageKey(mail ? mailMessageIdentity(mail) : null);
     setOpenedMail(mail);
   }, [setMessageKey]);
@@ -176,22 +176,20 @@ export function useMailPageController(): MailPageController {
   // only if the user has not navigated elsewhere in the meantime.
   useLayoutEffect(() => {
     const origin = JSON.stringify(currentRequestContext());
-    const previous = new Map<MailRemoval, { mail: MailPageMessage; version: number }>();
-    return observeMailRemovals((removal, status) => {
+    const stop = observeMailRemovals((removal, status) => {
       if (removal.scope !== origin || liveView.current.viewKey !== viewKey) return;
       if (status === 'pending') {
         const { selectedMail: mail, messages: visible } = liveView.current;
         if (!mail || !isSameMailMessage(mail, removal.message)) return;
         setSelectedMail(adjacentMail(visible, mail));
-        previous.set(removal, { mail, version: selectionVersion.current });
-      } else {
-        const entry = previous.get(removal);
-        previous.delete(removal);
-        if (status === 'failed' && entry && entry.version === selectionVersion.current) {
-          setSelectedMail(entry.mail);
-        }
+        pendingSelection.current = { removal, mail };
+      } else if (pendingSelection.current?.removal === removal) {
+        const { mail } = pendingSelection.current;
+        pendingSelection.current = null;
+        if (status === 'failed') setSelectedMail(mail);
       }
     });
+    return () => { pendingSelection.current = null; stop(); };
   }, [setSelectedMail, viewKey]);
   const [hiddenAccounts, setHiddenAccounts] = useState<string[]>(() => readStorage(hiddenAccountsKey) ?? []);
   const visibleAccounts = useMemo(() => accounts.filter(account =>
@@ -337,6 +335,13 @@ export function useMailPageController(): MailPageController {
 
   const handleMailRead = useCallback((mail: MailIdentityMessage) => {
     setReadMail(mail);
+    // A read can finish before or during a move. Keep its confirmation when
+    // restoring the reader, or the cached body would trigger a second read.
+    setOpenedMail(current => current && isSameMailMessage(current, mail) ? { ...current, is_read: true } : current);
+    const saved = pendingSelection.current;
+    if (saved && isSameMailMessage(saved.mail, mail)) {
+      pendingSelection.current = { ...saved, mail: { ...saved.mail, is_read: true } };
+    }
   }, []);
   const handleMailMoved = useCallback((mail: MailIdentityMessage) => {
     setRemovedMail(mail);
