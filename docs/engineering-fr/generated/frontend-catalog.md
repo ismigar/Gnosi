@@ -52,7 +52,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | Groupe | Fichiers | Lignes | Références littérales à l’API |
 | --- | ---: | ---: | ---: |
 | `app` | 24 | 2896 | 0 |
-| `features` | 1432 | 151339 | 64 |
+| `features` | 1432 | 151344 | 64 |
 | `generated` | 3 | 62487 | 645 |
 | `shared` | 389 | 40372 | 547 |
 
@@ -395,7 +395,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/features/literature/records/process-resource/ProcessResourceConfirmations.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/ProcessResourceConfirmations.tsx) | 57 | `ProcessResourceConfirmations` | — |
 | [`frontend/src/features/literature/records/process-resource/ProcessResourceModalView.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/ProcessResourceModalView.tsx) | 463 | `ProcessResourceModalView` | — |
 | [`frontend/src/features/literature/records/process-resource/ProcessResourcePreflight.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/ProcessResourcePreflight.tsx) | 479 | `ProcessResourcePreflight` | — |
-| [`frontend/src/features/literature/records/process-resource/ProcessResourceResult.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/ProcessResourceResult.tsx) | 208 | `ProcessResourceResult` | — |
+| [`frontend/src/features/literature/records/process-resource/ProcessResourceResult.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/ProcessResourceResult.tsx) | 212 | `ProcessResourceResult` | — |
 | [`frontend/src/features/literature/records/process-resource/ReadingProgressDetails.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/ReadingProgressDetails.tsx) | 61 | `ReadingProgressDetails` | — |
 | [`frontend/src/features/literature/records/process-resource/ReadingQueuePanel.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/ReadingQueuePanel.tsx) | 105 | `QueuePreflight`, `ReadingQueuePanel` | — |
 | [`frontend/src/features/literature/records/process-resource/ResourceEditorialPreview.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/ResourceEditorialPreview.tsx) | 82 | `ResourceEditorialPreview` | — |
@@ -406,7 +406,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | [`frontend/src/features/literature/records/process-resource/resourceProcessingTasks.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/resourceProcessingTasks.ts) | 202 | `discoverResourceProcessingTask`, `dismissResourceProcessingTask`, `forgetWaitingTask`, `getResourceProcessingTasks`, `processingTaskId`, `resetResourceProcessingTasks`, `restoreResourceProcessingTask`, `setResourceProcessingBackground`, `startResourceProcessingTask`, `subscribeResourceProcessingTasks`, `useResourceProcessingTasks` | — |
 | [`frontend/src/features/literature/records/process-resource/useProcessResourceController.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/useProcessResourceController.ts) | 181 | `useProcessResourceController` | — |
 | [`frontend/src/features/literature/records/process-resource/useReadingQueue.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/process-resource/useReadingQueue.ts) | 82 | `useReadingQueue` | — |
-| [`frontend/src/features/literature/records/processResourceBudget.test-utils.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/processResourceBudget.test-utils.tsx) | 170 | `registerResourceBudgetTests` | — |
+| [`frontend/src/features/literature/records/processResourceBudget.test-utils.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/processResourceBudget.test-utils.tsx) | 171 | `registerResourceBudgetTests` | — |
 | [`frontend/src/features/literature/records/reference-import-export/referenceImportModel.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/reference-import-export/referenceImportModel.ts) | 27 | `duplicateReferenceBreakdown`, `referenceExportFilename` | — |
 | [`frontend/src/features/literature/records/resourceBudget.test-utils.ts`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/resourceBudget.test-utils.ts) | 63 | `buttonWithText`, `renderDialog` | — |
 | [`frontend/src/features/literature/records/resourceMonitor.test-utils.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/literature/records/resourceMonitor.test-utils.tsx) | 83 | `ProcessingScreen`, `closeDialog`, `expandMonitor` | — |
