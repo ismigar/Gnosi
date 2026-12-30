@@ -1,5 +1,5 @@
 import { focusMailList, subscribeReaderKeys } from '../readerKeyboard';
-import { observeMailRemovals, type MailRemoval } from '../mailChanges';
+import { observeMailRemovals, type ArchiveDecision, type MailRemoval } from '../mailChanges';
 import { currentRequestContext } from '../../../shared/api/request-context';
 import type { MailNotificationLink } from '../../../shared/notifications/notificationLink';
 import { useVisitState } from '../../../shared/routing/visits';
@@ -213,7 +213,7 @@ export function useMailPageController(notification?: MailNotificationLink): Mail
     'mail.load_accounts_error',
     'Could not load mail accounts',
   ));
-  const undoRef = useRef<MailUndoAction | null>(null);
+  const undoRef = useRef<(MailUndoAction & { archive?: ArchiveDecision }) | null>(null);
 
   const showMailboxSidebar = sidebarState.compact === isCompact
     ? sidebarState.open
@@ -259,6 +259,11 @@ export function useMailPageController(notification?: MailNotificationLink): Mail
     if (!action) return;
     undoRef.current = null;
     toast.dismiss('undo-toast');
+    if (action.archive) {
+      action.archive.cancel();
+      toast.success(t('mail.undo_success', 'Action undone'));
+      return;
+    }
     try {
       await moveMailMessage(action.mailId, action.email, {
         imap_folder: action.imap_folder,
@@ -280,6 +285,7 @@ export function useMailPageController(notification?: MailNotificationLink): Mail
     email: string,
     extra: MailUndoExtra = {},
     mail?: MailPageMessage,
+    archive?: ArchiveDecision,
   ) => {
     const identity = mailMessageIdentity(mail ?? {
       account: email,
@@ -287,9 +293,14 @@ export function useMailPageController(notification?: MailNotificationLink): Mail
       imap_folder: extra.imap_folder,
       imap_uid: extra.imap_uid,
     });
-    undoRef.current = { email, identity, mailId, type, ...extra };
+    undoRef.current?.archive?.commit();
+    const action = { email, identity, mailId, type, ...extra, archive };
+    undoRef.current = action;
     setTimeout(() => {
-      if (undoRef.current?.identity === identity) undoRef.current = null;
+      if (undoRef.current !== action) return;
+      undoRef.current = null;
+      archive?.commit();
+      toast.dismiss('undo-toast');
     }, 8000);
     const label = type === 'trash'
       ? t('mail.undo_label_trashed', 'Deleted')
@@ -297,11 +308,31 @@ export function useMailPageController(notification?: MailNotificationLink): Mail
     toast(createElement(MailUndoToast, {
       label,
       onUndo: () => {
-        void executeUndo();
+        if (undoRef.current === action) void executeUndo();
       },
       undoLabel: t('common.undo', 'Undo'),
     }), { duration: 8000, id: 'undo-toast' });
   }, [executeUndo, t]);
+
+  useLayoutEffect(() => {
+    const origin = JSON.stringify(currentRequestContext());
+    const stop = observeMailRemovals((removal, status) => {
+      if (status !== 'pending' || removal.scope !== origin || !removal.holdArchive) return;
+      const { id, account, imap_uid, imap_folder } = removal.message;
+      if (!account) return;
+      const archive = removal.holdArchive();
+      if (archive) recordUndo('archive', id, account, { imap_uid, imap_folder }, undefined, archive);
+    });
+    const finish = () => {
+      const action = undoRef.current;
+      if (!action) return;
+      undoRef.current = null;
+      action.archive?.commit();
+      toast.dismiss('undo-toast');
+    };
+    const stopHiding = subscribeWindowEvent('pagehide', finish);
+    return () => { stop(); stopHiding(); finish(); };
+  }, [recordUndo, scope]);
 
   useEffect(() => subscribeWindowEvent('keydown', (event) => {
     if (

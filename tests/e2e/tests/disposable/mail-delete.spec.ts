@@ -57,6 +57,7 @@ for (const trigger of ['row', 'reader', 'reader after navigation', 'keyboard', '
       if (path.endsWith('/tags') || path.endsWith('/views')) return reply([]);
       return reply({});
     });
+    if (archive) await page.clock.install();
     await page.goto('/@synthetic/mail', { waitUntil: 'domcontentloaded' });
     const list = page.locator('[data-role="mail-list-scroll"]');
     const first = list.getByText('First letter', { exact: true });
@@ -77,7 +78,19 @@ for (const trigger of ['row', 'reader', 'reader after navigation', 'keyboard', '
           await expect.poll(() => reads).toBe(1);
           await expect(folder('Inbox')).toContainText('1');
           if (trigger === 'archive after read') await expect.poll(() => readConfirmed).toBe(true);
-          await detail.getByRole('button', { name: 'Archive', exact: true }).click();
+          const archiveButton = detail.getByRole('button', { name: 'Archive', exact: true });
+          await archiveButton.click();
+          await expect(first).toHaveCount(0);
+          expect(requests).toEqual([]);
+          if (trigger === 'archive after read') {
+            await page.keyboard.press('Meta+z');
+            await expect(first).toBeVisible();
+            await expect(detail).toContainText('First letter');
+            await page.clock.fastForward(8_100);
+            expect(requests).toEqual([]);
+            await archiveButton.click();
+          }
+          await page.clock.fastForward(8_100);
         } else if (trigger !== 'keyboard') await detail.getByRole('button', { name: 'Delete', exact: true }).click();
         else await page.keyboard.press('Backspace');
       }

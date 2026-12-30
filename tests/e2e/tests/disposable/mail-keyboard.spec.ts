@@ -46,6 +46,7 @@ test('mail stays still during refresh and accepts shortcuts from the list and HT
     if (path.endsWith('/tags') || path.endsWith('/views')) return reply([]);
     return reply({});
   });
+  await page.clock.install();
   await page.goto('/@synthetic/mail', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Close release notes' }).click({ timeout: 2300 }).catch(() => {});
   const list = page.locator('[data-role="mail-list-scroll"]');
@@ -139,6 +140,8 @@ test('mail stays still during refresh and accepts shortcuts from the list and HT
   await list.getByText('Another letter', { exact: true }).click();
   await expect(body.getByText('Text of Another letter')).toBeVisible();
   await page.keyboard.press('Control+Meta+a');
+  expect(actions).toEqual([]);
+  await page.clock.fastForward(8_100);
   await expect.poll(() => actions).toEqual(['/api/mail/messages/imap_2/archive']);
   await expect(list.getByText('Another letter', { exact: true })).toHaveCount(0);
   await expect(body.getByText('Text of Last letter')).toBeVisible();

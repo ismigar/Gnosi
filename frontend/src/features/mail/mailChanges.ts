@@ -161,7 +161,40 @@ export function readMailOnce(
   return read;
 }
 
+const archiveCancelled = Symbol('archive cancelled');
+
+export interface ArchiveDecision {
+  readonly commit: () => void;
+  readonly cancel: () => void;
+}
+
+// IMAP can assign a different UID during the move. Cancel the original
+// operation while the page offers Undo instead of moving a stale UID back.
+// A detached reader without an undo surface still commits immediately.
+function archiveWindow(scope: string, request: () => Promise<unknown>) {
+  let decision: Promise<unknown> | undefined;
+  function hold(): ArchiveDecision | undefined {
+    if (decision) return;
+    let finish!: (cancelled: boolean) => void;
+    decision = new Promise((resolve, reject) => {
+      let open = true;
+      finish = cancelled => {
+        if (!open) return;
+        open = false;
+        if (cancelled || JSON.stringify(currentRequestContext()) !== scope) {
+          reject(archiveCancelled);
+          return;
+        }
+        try { resolve(request()); } catch (error) { reject(error); }
+      };
+    });
+    return { commit: () => { finish(false); }, cancel: () => { finish(true); } };
+  }
+  return { hold, run: () => decision ?? request(), claimed: () => Boolean(decision) };
+}
+
 export interface MailRemoval {
+  readonly holdArchive?: () => ArchiveDecision | undefined;
   readonly scope: string;
   readonly message: MailIdentityMessage;
 }
@@ -189,16 +222,22 @@ export async function removeMail(
   if (pending.has(key)) return false;
   // A list may retain this identity until its next refresh. Do not retain the reader body.
   const { id, source, imap_uid, imap_folder, thread_id } = message;
+  const archive = action === 'archive' ? archiveWindow(scope, request) : undefined;
   const removal: MailRemoval = {
+    holdArchive: archive?.hold,
     scope, message: { id, source, imap_uid, imap_folder, thread_id, account: message.account || message.account_email || email },
   };
   pending.set(key, removal);
   for (const listener of listeners) listener(removal, 'pending');
   let confirmed = false;
   try {
-    await changeMailCounts(email, message, action, request, folder, context);
+    await changeMailCounts(email, message, action, archive?.run ?? request, folder, context);
     confirmed = true;
-    return JSON.stringify(currentRequestContext()) === scope;
+    // The optimistic removal already advanced the selection and offered Undo.
+    return !archive?.claimed() && JSON.stringify(currentRequestContext()) === scope;
+  } catch (error) {
+    if (error === archiveCancelled) return false;
+    throw error;
   } finally {
     pending.delete(key);
     if (confirmed && JSON.stringify(currentRequestContext()) === scope) purgeMailListCacheMessages([removal.message]);

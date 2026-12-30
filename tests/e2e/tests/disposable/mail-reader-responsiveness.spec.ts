@@ -177,6 +177,7 @@ test('reader reuses a Gmail body, preserves its scope, retries failures and canc
   });
 
   try {
+    await page.clock.install();
     await page.goto('/@synthetic/mail', { waitUntil: 'domcontentloaded', timeout: 60_000 });
     const closeNotes = page.getByRole('button', { name: 'Close release notes' });
     await closeNotes.waitFor({ state: 'visible', timeout: 2_000 }).then(() => closeNotes.click()).catch(() => {});
@@ -252,6 +253,8 @@ test('reader reuses a Gmail body, preserves its scope, retries failures and canc
     await page.screenshot({ path: testInfo.outputPath('reader-gmail-alias.png') });
 
     await detail.getByRole('button', { name: 'Archive', exact: true }).click();
+    expect(mutations.some(item => item.pathname.endsWith('/archive'))).toBe(false);
+    await page.clock.fastForward(8_100);
     await expect.poll(() => mutations.filter(item => item.pathname.endsWith('/archive'))).toEqual([
       { pathname: `/api/mail/messages/${selected.id}/archive`, folder: 'INBOX', email: account },
     ]);
