@@ -308,13 +308,12 @@ export function useMailListActions({
         const mutation = action === 'archive' ? archiveMailMessage : trashMailMessage;
         const request = async () => {
           await mutation(message.id, email, message.imap_folder || undefined);
-          if (isDrafts) {
+          if (isDrafts && scope === JSON.stringify(currentRequestContext())) {
             refreshAfterDraftChange([message], [message]);
             onBatchDone?.();
           }
         };
-        if (isDrafts && action === 'trash') await request();
-        else if (!await removeMail(email, message, action, folder, request)) return;
+        if (!await removeMail(email, message, action, folder, request)) return;
       } catch (error: unknown) {
         toast.error(errorMessage(error) || t('mail.batch_action_error', {
           count: 1,
@@ -327,7 +326,7 @@ export function useMailListActions({
         imap_uid: message.imap_uid,
       }, message);
     }
-  }, [account, folder, isDrafts, onBatchDone, onRecordAction, refreshAfterDraftChange, t]);
+  }, [account, folder, isDrafts, onBatchDone, onRecordAction, refreshAfterDraftChange, scope, t]);
 
   const handleBatchAction = useCallback(async (
     action: MailListAction,

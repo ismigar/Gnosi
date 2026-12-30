@@ -19,7 +19,7 @@ import {
   type MailView,
 } from '../../../shared/api/mail';
 import { queryClient } from '../../../shared/api/query-client';
-import { offerMailUndo, subscribeMailUndo } from './mailUndo';
+import { offerMailUndo } from './mailUndo';
 import {
   isSameMailMessage,
   mailMessageIdentity,
@@ -313,8 +313,6 @@ export function useMailPageController(notification?: MailNotificationLink): Mail
     });
     return stop;
   }, [scope]);
-
-  useEffect(subscribeMailUndo, []);
 
   const restoreListFocus = useRef(false);
   useLayoutEffect(() => {

@@ -10,33 +10,35 @@ export type ElementEventHandler<K extends keyof HTMLElementEventMap> = (
     event: HTMLElementEventMap[K],
 ) => void;
 
-const keyboardScrollFallbacks = new Set<{ handler: WindowEventHandler<'keydown'>; scope: 'region' | 'application' }>();
-let keyboardScrollListenerAttached = false;
+const keyboardFallbacks = new Set<{ handler: WindowEventHandler<'keydown'>; scope: 'region' | 'application' }>();
+let keyboardListenerAttached = false;
 
-function dispatchKeyboardScrollFallbacks(event: KeyboardEvent): void {
-    const entries = [...keyboardScrollFallbacks].sort((left, right) => Number(left.scope === 'application') - Number(right.scope === 'application'));
+function dispatchKeyboardFallbacks(event: KeyboardEvent): void {
+    const entries = [...keyboardFallbacks].sort((left, right) => Number(left.scope === 'application') - Number(right.scope === 'application'));
     for (const entry of entries) {
         if (event.defaultPrevented) break;
-        if (keyboardScrollFallbacks.has(entry)) entry.handler(event);
+        if (keyboardFallbacks.has(entry)) entry.handler(event);
     }
 }
 
-function moveKeyboardScrollListenerToEnd(): void {
-    if (keyboardScrollListenerAttached) window.removeEventListener('keydown', dispatchKeyboardScrollFallbacks);
-    keyboardScrollListenerAttached = keyboardScrollFallbacks.size > 0;
-    if (keyboardScrollListenerAttached) window.addEventListener('keydown', dispatchKeyboardScrollFallbacks);
+function moveKeyboardFallbacksToEnd(): void {
+    if (keyboardListenerAttached) window.removeEventListener('keydown', dispatchKeyboardFallbacks);
+    keyboardListenerAttached = keyboardFallbacks.size > 0;
+    if (keyboardListenerAttached) window.addEventListener('keydown', dispatchKeyboardFallbacks);
 }
 
-/** Unclaimed scrolling follows control navigation, including later route mounts. */
-export function subscribeKeyboardScrollFallback(
+/** Run only after local shortcuts, including those registered by later route mounts. */
+export function subscribeKeyboardFallback(
     handler: WindowEventHandler<'keydown'>,
     scope: 'region' | 'application' = 'region',
 ): () => void {
     const entry = { handler, scope };
-    keyboardScrollFallbacks.add(entry);
-    moveKeyboardScrollListenerToEnd();
-    return () => { keyboardScrollFallbacks.delete(entry); moveKeyboardScrollListenerToEnd(); };
+    keyboardFallbacks.add(entry);
+    moveKeyboardFallbacksToEnd();
+    return () => { keyboardFallbacks.delete(entry); moveKeyboardFallbacksToEnd(); };
 }
+
+export const subscribeKeyboardScrollFallback = subscribeKeyboardFallback;
 
 export function subscribeWindowEvent<K extends keyof WindowEventMap>(
     type: K,
@@ -44,7 +46,7 @@ export function subscribeWindowEvent<K extends keyof WindowEventMap>(
     options?: boolean | AddEventListenerOptions,
 ): () => void {
     window.addEventListener(type, handler, options);
-    if (type === 'keydown') moveKeyboardScrollListenerToEnd();
+    if (type === 'keydown') moveKeyboardFallbacksToEnd();
     return () => {
         window.removeEventListener(type, handler, options);
     };

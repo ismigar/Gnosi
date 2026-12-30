@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { integrationsDocumentRoute, mailApiPath } from '../../support/api-routes.ts';
 import { installDisposableNetwork, seedDisposableBrowser } from '../../support/disposable-web.ts';
 
@@ -130,7 +130,8 @@ for (const trigger of ['row', 'reader', 'reader after navigation', 'keyboard', '
   });
 }
 
-test('single archives keep separate deadlines across list selections, slow trash and navigation', async ({ context, page }) => {
+async function prepareUndo(page: Page) {
+  const context = page.context();
   const audit = await installDisposableNetwork(context);
   await seedDisposableBrowser(context);
   await context.addInitScript(() => { localStorage.setItem('i18nextLng', 'en'); });
@@ -144,6 +145,7 @@ test('single archives keep separate deadlines across list selections, slow trash
   const requests: string[] = [];
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
+  let draftDeleted = false;
   await page.route(integrationsDocumentRoute, route => route.fulfill({ json: {
     mail_accounts: [{ email: account, provider: 'imap', enabled: true }], default_mail: account,
   } }));
@@ -153,13 +155,18 @@ test('single archives keep separate deadlines across list selections, slow trash
     const reply = (json: unknown) => route.fulfill({ json });
     if (path === '/api/mail/messages') {
       const messages = url.searchParams.get('folder') === 'DRAFTS'
-        ? [{ ...rows[2], subject: 'Remote draft', imap_folder: 'Drafts', type: 'Draft' }] : rows;
+        ? rows.slice(draftDeleted ? 1 : 0).map(row => ({
+          ...row, subject: 'Draft ' + row.subject, imap_folder: 'Drafts', type: 'Draft',
+        })) : rows;
       return reply({ messages, total: messages.length });
     }
     if (path === '/api/mail/counts') return reply({ INBOX: { total: 3, unread: 0 }, all: { total: 3, unread: 0 } });
     if (path && /\/(archive|trash|move)$/.test(path)) {
       requests.push(path);
-      if (path.endsWith('/trash')) await gate;
+      if (path.endsWith('/trash')) {
+        await gate;
+        draftDeleted = true;
+      }
       return reply({ status: 'success' });
     }
     if (path?.endsWith('/events')) return route.fulfill({ contentType: 'text/event-stream', body: 'event: ready\ndata: {}\n\n' });
@@ -178,6 +185,15 @@ test('single archives keep separate deadlines across list selections, slow trash
   await message('One').waitFor({ timeout: 20_000 });
   const close = page.getByRole('button', { name: 'Close release notes' });
   if (await close.count()) await close.click();
+  const openDrafts = async () => {
+    await page.getByRole('button', { name: 'Drafts', exact: true }).filter({ hasText: /^Drafts$/ }).click();
+    await message('Draft Two').waitFor();
+  };
+  return { audit, requests, release, message, row, list, clickAction, openDrafts };
+}
+
+test('single archives keep separate deadlines across list selections, slow trash and navigation', async ({ page }) => {
+  const { audit, requests, release, message, row, list, clickAction, openDrafts } = await prepareUndo(page);
   await message('One').hover();
   await row('One').locator('input[type=checkbox]').check();
   await page.keyboard.press('Control+Meta+a');
@@ -199,15 +215,43 @@ test('single archives keep separate deadlines across list selections, slow trash
   await expect(message('Two')).toBeVisible();
   await expect(message('One')).toHaveCount(0);
   await page.clock.fastForward(8_100);
-  await page.getByRole('button', { name: 'Drafts', exact: true }).filter({ hasText: /^Drafts$/ }).click();
-  await clickAction('Remote draft', 'Archive');
+  await openDrafts();
+  await clickAction('Draft Two', 'Archive');
   await page.keyboard.press('Meta+z');
-  await expect(message('Remote draft')).toBeVisible();
-  await clickAction('Remote draft', 'Archive');
+  await expect(message('Draft Two')).toBeVisible();
+  await clickAction('Draft Two', 'Archive');
+  await clickAction('Draft Three', 'Archive');
   await page.locator('a[href$="/reader"]').first().click();
   await expect(list).toHaveCount(0);
+  await page.keyboard.press('Meta+z');
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await page.clock.fastForward(8_100);
   expect(requests).toEqual(['/api/mail/messages/imap_1/trash']);
   expect(audit.externalRequests).toEqual([]);
 });
+
+for (const switchScope of [false, true]) {
+  const scope = switchScope ? 'after switching user and vault' : 'in the original mailbox';
+  test('late IMAP draft deletion cannot steal archive undo ' + scope, async ({ page }) => {
+    const { audit, requests, release, message, clickAction, openDrafts } = await prepareUndo(page);
+    await openDrafts();
+    await clickAction('Draft One', 'Delete');
+    await clickAction('Draft Two', 'Archive');
+    if (switchScope) {
+      await page.evaluate(() => {
+        localStorage.setItem('gnosi_user_id', 'second-user');
+        localStorage.setItem('gnosi_active_vault', 'second-vault');
+      });
+    }
+    const acknowledged = page.waitForResponse(response => response.url().includes('/imap_1/trash'));
+    release();
+    await (await acknowledged).finished();
+    await page.clock.fastForward(350);
+    await page.keyboard.press('Meta+z');
+    if (!switchScope) await expect(message('Draft Two')).toBeVisible();
+    await page.clock.fastForward(8_100);
+    await expect(page.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
+    expect(requests).toEqual(['/api/mail/messages/imap_1/trash']);
+    expect(audit.externalRequests).toEqual([]);
+  });
+}
