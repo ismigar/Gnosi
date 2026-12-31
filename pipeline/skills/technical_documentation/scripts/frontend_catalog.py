@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -45,9 +46,26 @@ JS_STRUCTURE_RE = re.compile(
 )
 
 
+def _module_declarations(text: str, pattern: re.Pattern[str]) -> Iterator[re.Match[str]]:
+    """Exclude matches within comments, strings and nested expressions or blocks."""
+    tokens = JS_STRUCTURE_RE.finditer(text)
+    token = next(tokens, None)
+    depth = 0
+    for match in pattern.finditer(text):
+        while token is not None and token.end() <= match.start():
+            if token.group() in {"{", "(", "["}:
+                depth += 1
+            elif token.group() in {"}", ")", "]"}:
+                depth -= 1
+            token = next(tokens, None)
+        if depth == 0 and (token is None or token.start() > match.start()):
+            yield match
+
+
 def _loader_members(text: str, registry: str) -> dict[str, str]:
     """Read top-level members from a single complete exported object."""
-    opening = re.search(r"\bexport\s+const\s+" + re.escape(registry) + r"\s*=\s*\{", text)
+    pattern = re.compile(r"\bexport\s+const\s+" + re.escape(registry) + r"\s*=\s*\{")
+    opening = next(_module_declarations(text, pattern), None)
     if opening is None:
         return {}
     imports: dict[str, str] = {}
@@ -119,7 +137,10 @@ _REGISTRY_FACTORY = re.compile(
 def _registry_sources(module: Path, registry: str, app_root: Path) -> dict[str, str]:
     """Follow at most one literal async registry import, without executing JS."""
     text = read_text(module)
-    factories = {name: (source, export) for name, source, export in _REGISTRY_FACTORY.findall(text)}
+    factories = {
+        match[1]: (match[2], match[3])
+        for match in _module_declarations(text, _REGISTRY_FACTORY)
+    }
     manifests: dict[str, tuple[Path, dict[str, str]]] = {}
     sources: dict[str, str] = {}
     for member, expression in _loader_members(text, registry).items():

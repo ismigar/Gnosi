@@ -278,3 +278,34 @@ throw new Error('Do not run the manifest');
         FrontendRoute("/computed", "Dynamic", "unresolved"),
         FrontendRoute("/outside", "Outside", "unresolved"),
     ]
+
+
+@pytest.mark.parametrize("wrapper", ["/*\n%s\n*/", "function unused() {\n%s\n}", "const example = `\n%s\n`;"])
+def test_deferred_registry_ignores_inactive_declarations(tmp_path: Path, wrapper: str) -> None:
+    write_source(tmp_path, "app/routes.tsx", """
+import { lazy } from 'react';
+import { Route } from 'react-router-dom';
+import { entries } from './preload';
+const Index = lazy(entries.home);
+const Reader = lazy(entries.reader);
+export const routes = <>
+  <Route path="/" element={<Index />} />
+  <Route path="/reader" element={<Reader />} />
+</>;
+""")
+    inactive = wrapper % "async function hidden() { return (await import('./lazy')).pages; }"
+    write_source(tmp_path, "app/preload.ts", inactive + """
+async function hidden() { return (await import(dynamicPath)).pages; }
+async function live() { return (await import('./lazy')).pages; }
+export const entries = {
+  home: async () => (await hidden()).home(),
+  reader: async () => (await live()).reader(),
+};
+""")
+    decoy = wrapper % "export const pages = { home: () => import('./Home'), reader: () => import('./Wrong') };"
+    write_source(tmp_path, "app/lazy.ts", decoy + """
+export const pages = { home: () => import('./Home'), reader: () => import(dynamicPath) };
+""")
+    for name in ("Home", "Wrong"):
+        write_source(tmp_path, f"app/{name}.tsx", "export default function Page() {}")
+    assert [route.source for route in collect_frontend_routes(tmp_path)] == ["unresolved", "unresolved"]
