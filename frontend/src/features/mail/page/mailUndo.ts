@@ -22,6 +22,31 @@ interface Entry extends UndoOffer {
 // Keep pending gestures independent of the Mail route and of one another.
 // The latest eligible action owns the button, each operation owns its deadline.
 const history: Entry[] = [];
+// Countdown controls already have a surface. Share only shortcut ordering.
+interface QueuedSend {
+  readonly order: number;
+  readonly scope: string;
+  readonly undo: () => void;
+}
+const queued = new Set<QueuedSend>();
+
+export function registerSendUndo(order: number, undo: () => void) {
+  const entry = { order, undo, scope: JSON.stringify(currentRequestContext()) };
+  queued.add(entry);
+  stopShortcuts ??= subscribeMailUndo();
+  return () => {
+    queued.delete(entry);
+    releaseShortcuts();
+  };
+}
+
+function releaseShortcuts() {
+  if (!history.length && !queued.size) {
+    stopShortcuts?.();
+    stopShortcuts = undefined;
+  }
+}
+
 let stopShortcuts: (() => void) | undefined;
 
 function latest() {
@@ -47,10 +72,7 @@ function finish(item: Entry, undo: boolean) {
   if (index < 0) return;
   history.splice(index, 1);
   item.dispose();
-  if (!history.length) {
-    stopShortcuts?.();
-    stopShortcuts = undefined;
-  }
+  releaseShortcuts();
   if (undo) item.undo();
   else item.commit?.();
   showLatest();
@@ -80,6 +102,13 @@ function subscribeMailUndo() {
     const element = document.activeElement;
     if (element instanceof HTMLElement && (element.matches('input,textarea,select,[role="textbox"]') || element.isContentEditable)) return;
     const item = latest();
+    const scope = JSON.stringify(currentRequestContext());
+    const send = [...queued].reverse().find(entry => entry.scope === scope);
+    if (send && (!item || send.order > item.order)) {
+      event.preventDefault();
+      if (!event.repeat) send.undo();
+      return;
+    }
     if (!item) return;
     event.preventDefault();
     if (!event.repeat) finish(item, true);

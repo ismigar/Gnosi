@@ -1,7 +1,7 @@
 import { emitAppEvent } from '../platform/app-events';
 import { SurfaceCommands } from '../commands/SurfaceCommandStore';
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type PropsWithChildren, type RefObject } from 'react';
-import { Visits, useVisits, visit, type Trail, type VisitNavigation, type SettingsPlace } from './visits';
+import { Visits, useVisits, visit, visitBlocker, type Trail, type VisitNavigation, type SettingsPlace } from './visits';
 import { useVisitScroll } from './useVisitScroll';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -53,6 +53,8 @@ export function VisitProvider({ children, label }: PropsWithChildren<{ label: st
     const current = trail.visits[trail.at];
     if (!current) throw new Error('Empty visit history');
     const go = (step: -1 | 1) => {
+      const warn = visitBlocker(current);
+      if (warn) { warn(); return; }
       if (trail.visits[trail.at + step]) void navigate(step);
     };
     return {
@@ -103,7 +105,7 @@ export function VisitProvider({ children, label }: PropsWithChildren<{ label: st
         history.move(step);
         return;
       }
-      if (target === index || (!history.current.overlay.actions && !(history.suspended && target > index))) return;
+      if (target === index || (!visitBlocker(history.current) && !history.current.overlay.actions && !(history.suspended && target > index))) return;
       event.stopImmediatePropagation();
       restoring = target < index ? -1 : 1;
       window.history.go(index - target);

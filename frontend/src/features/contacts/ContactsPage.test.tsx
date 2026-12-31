@@ -9,11 +9,12 @@ const records = [
   { id: 'b', source: 'second@test.org', name: 'Ada', email: 'ada@test.org', company: 'Machines', emails: [{ label: 'work', value: 'ada@test.org' }], phone: '123456789', type: 'b2b' },
 ];
 vi.mock('../../shared/plugins/usePlugins', () => ({ usePlugins: () => ({ isEnabled: () => true }) }));
-vi.mock('../mail', () => ({
+vi.mock('../mail', async importOriginal => ({
+  ...await importOriginal<typeof import('../mail')>(),
   ContactMailComposer: ({ to, close }: { to: string; close: () => void }) =>
     <button className="composer" onClick={close}>{to}</button>,
 }));
-vi.mock('../../shared/routing/visits', () => ({ useVisitState: (_key: string, value: unknown) => useState(value) }));
+vi.mock('../../shared/routing/visits', () => ({ useVisitBlocker: vi.fn(), useVisitState: (_key: string, value: unknown) => useState(value) }));
 vi.mock('../../shared/ui/layout/AppHeader', () => ({ AppHeader: () => null }));
 vi.mock('../../shared/platform/close-active-surface', () => ({ useCloseActiveSurface: vi.fn() }));
 vi.mock('../../shared/api/useIntegrationsData', () => ({ useIntegrations: () => ({}) }));

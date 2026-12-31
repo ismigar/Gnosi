@@ -1,3 +1,6 @@
+import { registerSendUndo } from '../page/mailUndo';
+import { undoOrder } from '../mailChanges';
+import type { MailOperation } from '../useMailEditors';
 import { delayMailSend, type PendingMailSend } from './delayMailSend';
 import { currentRequestContext } from '../../../shared/api/request-context';
 import type { MailEditor } from '../editor/Mail/mailSchema';
@@ -81,6 +84,8 @@ export function useMailComposerController({
   initialTo = '',
   mode = null,
   onClose,
+  background = false,
+  onOperation,
   onDraftSaved,
   onSent,
   quotedHtml = '',
@@ -104,12 +109,14 @@ export function useMailComposerController({
   const [sending, setSending] = useState(false);
   const [pendingSend, setPendingSend] = useState<PendingMailSend | null>(null);
   const submissionRef = useRef<AbortController | null>(null);
+  const interrupted = useRef<string | null>(null);
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       submissionRef.current?.abort();
+      if (interrupted.current) toast.error(interrupted.current);
     };
   }, []);
   const [aiGenerating, setAiGenerating] = useState(false);
@@ -160,11 +167,18 @@ export function useMailComposerController({
       .filter((source): source is string => source !== null),
   ), [calendarData.pages]);
 
-  const saveDraft = useCallback(async (): Promise<boolean> => {
+  const [origin] = useState(() => JSON.stringify(currentRequestContext()));
+  const report = useCallback((phase: MailOperation['phase'], pending?: PendingMailSend, error?: string) => {
+    onOperation?.({ phase, pending, error, label: subjectRef.current.trim() || toRef.current,
+      draftId: () => draftIdRef.current });
+  }, [onOperation]);
+
+  const saveDraft = useCallback(async (explicit = false): Promise<boolean> => {
     const email = fromAccount?.email;
     if (!email) return false;
     while (saving.current) await saving.current;
-    if (!mountedRef.current || submissionRef.current || closing.current) return false;
+    if (!mountedRef.current || submissionRef.current || (closing.current && !explicit)
+      || origin !== JSON.stringify(currentRequestContext())) return false;
     const content = {
       account: email, bcc: bccRef.current, body: bodyRef.current, cc: ccRef.current,
       subject: subjectRef.current, to: toRef.current,
@@ -179,7 +193,7 @@ export function useMailComposerController({
       draftIdRef.current = result.draft_id;
       draftAccount.current = mailbox;
       savedContent.current = snapshot;
-      if (priorDraft && result.imap_uid && priorDraft !== result.draft_id && mountedRef.current) {
+      if (priorDraft && result.imap_uid && priorDraft !== result.draft_id && mountedRef.current && origin === JSON.stringify(currentRequestContext())) {
         try {
           await deleteMailDraft(priorDraft);
         } catch (error) {
@@ -187,7 +201,7 @@ export function useMailComposerController({
           toast.error(t('mail.draft_delete_failed'));
         }
       }
-      if (mountedRef.current && !closing.current && !submissionRef.current) {
+      if (mountedRef.current && (!closing.current || explicit) && !submissionRef.current) {
         if (!result.imap_uid && !syncWarning.current) {
           toast(t('mail.draft_sync_warning'));
         } else if (isFirstSave && result.imap_uid) {
@@ -208,11 +222,11 @@ export function useMailComposerController({
     } finally {
       if (saving.current === request) saving.current = null;
     }
-  }, [fromAccount, onDraftSaved, t]);
+  }, [fromAccount, onDraftSaved, origin, t]);
 
   const removeDraft = async () => {
     if (saving.current) await saving.current;
-    if (!draftIdRef.current || !mountedRef.current) return;
+    if (!draftIdRef.current || !mountedRef.current || origin !== JSON.stringify(currentRequestContext())) return;
     try {
       await deleteMailDraft(draftIdRef.current);
       draftIdRef.current = null;
@@ -228,10 +242,13 @@ export function useMailComposerController({
   const handleDiscard = async () => {
     if (closing.current || submissionRef.current) return;
     closing.current = true;
+    setShowCloseConfirm(false);
+    report('discarding');
     await removeDraft();
     if (!mountedRef.current) return;
     closing.current = false;
     if (!draftIdRef.current) onClose();
+    else report('recover', undefined, t('mail.draft_delete_failed'));
   };
 
   const handleCloseRequest = useCallback((): void => {
@@ -246,29 +263,34 @@ export function useMailComposerController({
   }, [onClose, cc, bcc, attachments.length, pendingSend]);
 
   const handleSaveAndClose = useCallback(async (): Promise<void> => {
-    const saved = await saveDraft();
-    if (!mountedRef.current || closing.current || submissionRef.current) return;
+    if (closing.current || submissionRef.current) return;
+    closing.current = true;
+    setShowCloseConfirm(false);
+    report('saving');
+    const saved = await saveDraft(true);
+    if (!mountedRef.current) return;
+    closing.current = false;
     if (!saved) {
+      report('recover', undefined, t('mail.draft_save_failed'));
       toast.error(t('mail.draft_save_failed'));
       return;
     }
-    setShowCloseConfirm(false);
     onClose();
-  }, [onClose, saveDraft, t]);
+  }, [onClose, report, saveDraft, t]);
 
   useEffect(() => {
-    if (!fromAccount?.email) return undefined;
+    if (background || !fromAccount?.email) return undefined;
     const timer = window.setInterval(() => { if (!saving.current) void saveDraft(); }, 2000);
     return () => { window.clearInterval(timer); };
-  }, [fromAccount, saveDraft]);
+  }, [background, fromAccount, saveDraft]);
 
   useModalKeyboard({
-    isOpen: showSnippets,
+    isOpen: !background && showSnippets,
     onClose: () => { setShowSnippets(false); },
   });
 
   useEffect(() => subscribeWindowEvent('keydown', (event) => {
-    if (event.defaultPrevented || event.isComposing || event.key !== 'Escape') return;
+    if (background || event.defaultPrevented || event.isComposing || event.key !== 'Escape') return;
     if (showAvailability) {
       setShowAvailability(false);
     } else if (showCloseConfirm) {
@@ -276,7 +298,7 @@ export function useMailComposerController({
     } else {
       handleCloseRequest();
     }
-  }), [handleCloseRequest, showAvailability, showCloseConfirm]);
+  }), [background, handleCloseRequest, showAvailability, showCloseConfirm]);
 
   useCloseActiveSurface(() => {
     if (showAvailability) {
@@ -287,7 +309,7 @@ export function useMailComposerController({
       handleCloseRequest();
     }
     return true;
-  });
+  }, !background);
 
   const handleFileSelect = (event: ChangeEvent<HTMLInputElement>): void => {
     const incoming = Array.from(event.target.files || []);
@@ -314,16 +336,28 @@ export function useMailComposerController({
     submissionRef.current = submission;
     const active = () => mountedRef.current && !submission.signal.aborted;
     setSending(true);
+    let releaseUndo: (() => void) | undefined;
+    let confirmed = false;
+    let failure: string | undefined;
     try {
-      const scope = JSON.stringify(currentRequestContext());
-      const approved = await delayMailSend(submission.signal, setPendingSend);
+      const approved = await delayMailSend(submission.signal, pending => {
+        if (onOperation) {
+          interrupted.current = t('mail.operation_recover');
+          releaseUndo = registerSendUndo(undoOrder(), pending.undo);
+          report('queued', pending);
+        } else setPendingSend(pending);
+      });
+      releaseUndo?.();
+      interrupted.current = null;
       if (!active()) return;
       setPendingSend(null);
       if (!approved) return;
-      if (scope !== JSON.stringify(currentRequestContext())) {
-        toast.error(t('mail.send_cancelled_context'));
+      if (origin !== JSON.stringify(currentRequestContext())) {
+        failure = t('mail.send_cancelled_context');
         return;
       }
+      if (onOperation) interrupted.current = t('mail.delivery_interrupted');
+      report('sending');
       const formData = buildMailFormData({
         attachments,
         bcc,
@@ -352,27 +386,37 @@ export function useMailComposerController({
         : await sendMailMultipart(smtpEmail, formData, { signal: submission.signal });
       if (!active()) return;
       if (result.status !== 'success' && !('message_id' in result)) {
-        toast.error(t('mail.send_error'));
+        failure = t('mail.send_error');
         return;
       }
+      interrupted.current = null;
+      confirmed = true;
+      report('sent');
+      toast.success(t('mail.sent_ok'));
       // A save already in flight may still assign the draft ID. Finish its
       // cleanup before reporting a fresh count. Never retry a successful send.
       await removeDraft();
       if (!active()) return;
-      toast.success(t('mail.sent_ok'));
       const editor = editorRef.current;
       if (editor) {
         editor.replaceBlocks(editor.document, [{ type: 'paragraph', content: [] }]);
       }
       onSent?.();
-      onClose();
     } catch (error) {
       if (!active()) return;
       logError('mail-composer.send', error);
-      toast.error(t(error instanceof MailSubmissionError ? `mail.send_${error.reason}` : 'mail.send_error'));
+      if (!confirmed) failure = t(error instanceof MailSubmissionError ? `mail.send_${error.reason}` : 'mail.send_error');
     } finally {
+      interrupted.current = null;
       if (submissionRef.current === submission) submissionRef.current = null;
-      if (mountedRef.current) setSending(false);
+      if (active()) {
+        setSending(false);
+        if (confirmed) onClose();
+        else {
+          if (failure) toast.error(failure);
+          report('recover', undefined, failure);
+        }
+      }
     }
   };
 

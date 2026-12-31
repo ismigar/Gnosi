@@ -1,3 +1,4 @@
+import type { MailOperation } from '../useMailEditors';
 import type { MailEditor } from '../editor/Mail/mailSchema';
 import type FullCalendar from '@fullcalendar/react';
 import type { RefObject } from 'react';
@@ -32,6 +33,8 @@ export interface MailComposerProps {
   readonly initialSubject?: string;
   readonly initialTo?: string;
   readonly mode?: MailComposerMode;
+  readonly background?: boolean;
+  readonly onOperation?: (operation: MailOperation) => void;
   readonly onClose: () => void;
   readonly onDraftSaved?: () => void;
   readonly onSent?: () => void;

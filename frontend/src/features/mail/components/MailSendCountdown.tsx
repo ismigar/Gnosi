@@ -7,11 +7,24 @@ import { ModalPortal } from '../../../shared/ui/ModalPortal';
 import type { PendingMailSend } from './delayMailSend';
 
 export function MailSendCountdown({ pending }: { readonly pending: PendingMailSend }) {
-  const { t } = useTranslation();
   const panel = useRef<HTMLDivElement>(null);
   const title = useId();
-  const [seconds, setSeconds] = useState(10);
   useModalKeyboard({ isOpen: true, containerRef: panel, trapFocus: true, onClose: pending.undo });
+  return (
+    <ModalPortal>
+      <div className="fixed inset-0 flex items-end justify-center bg-black/10 p-4 pb-8">
+        <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={title}
+          className="flex max-w-full flex-wrap items-center justify-center gap-3 rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-primary)] p-3 text-sm text-[var(--text-primary)] shadow-xl">
+          <MailSendControls pending={pending} title={title} />
+        </div>
+      </div>
+    </ModalPortal>
+  );
+}
+
+export function MailSendControls({ pending, title }: { readonly pending: PendingMailSend; readonly title?: string }) {
+  const { t } = useTranslation();
+  const [seconds, setSeconds] = useState(10);
   useEffect(() => {
     const timer = window.setInterval(() => {
       setSeconds(Math.max(1, Math.ceil((pending.deadline - Date.now()) / 1000)));
@@ -20,25 +33,20 @@ export function MailSendCountdown({ pending }: { readonly pending: PendingMailSe
   }, [pending]);
 
   return (
-    <ModalPortal>
-      <div className="fixed inset-0 flex items-end justify-center bg-black/10 p-4 pb-8">
-        <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={title}
-          className="flex max-w-full flex-wrap items-center justify-center gap-3 rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-primary)] p-3 text-sm text-[var(--text-primary)] shadow-xl">
-          <span id={title} className="flex items-center gap-2 px-2 font-medium tabular-nums">
-            <Send size={16} aria-hidden="true" />
-            <span role="timer">{t('mail.send_countdown', { seconds })}</span>
-          </span>
-          <div className="flex flex-wrap justify-center gap-2">
-            <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-[var(--bg-secondary)] px-4 py-2.5 font-semibold hover:bg-[var(--bg-tertiary)]" onClick={pending.sendNow}>
-              {t('mail.send_now')}
-            </button>
-            <button type="button" data-autofocus aria-keyshortcuts="Escape" className="inline-flex items-center gap-2 rounded-xl bg-[var(--gnosi-action-bg)] px-4 py-2.5 font-semibold text-white hover:opacity-90"
-              onClick={pending.undo}>
-              <Undo2 size={16} aria-hidden="true" /> {t('mail.undo_send')}
-            </button>
-          </div>
-        </div>
+    <>
+      <span id={title} className="flex items-center gap-2 px-2 font-medium tabular-nums">
+        <Send size={16} aria-hidden="true" />
+        <span role="timer">{t('mail.send_countdown', { seconds })}</span>
+      </span>
+      <div className="flex flex-wrap justify-center gap-2">
+        <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-[var(--bg-secondary)] px-4 py-2.5 font-semibold hover:bg-[var(--bg-tertiary)]" onClick={pending.sendNow}>
+          {t('mail.send_now')}
+        </button>
+        <button type="button" data-autofocus={title ? true : undefined} aria-keyshortcuts={title ? "Escape" : undefined} className="inline-flex items-center gap-2 rounded-xl bg-[var(--gnosi-action-bg)] px-4 py-2.5 font-semibold text-white hover:opacity-90"
+          onClick={pending.undo}>
+          <Undo2 size={16} aria-hidden="true" /> {t('mail.undo_send')}
+        </button>
       </div>
-    </ModalPortal>
+    </>
   );
 }

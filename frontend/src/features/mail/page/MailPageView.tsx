@@ -1,3 +1,5 @@
+import { MailOperations } from '../MailOperations';
+import type { MailOperation } from '../useMailEditors';
 import { MailPreload, useMailPreload } from '../components/useMailPreload';
 import { mailWindow } from '../components/mailReadAhead';
 import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
@@ -68,6 +70,8 @@ interface MailSidebarBoundaryProps {
 
 
 interface MailComposerBoundaryProps extends MailComposeData {
+  readonly background: boolean;
+  readonly onOperation: (operation: MailOperation) => void;
   readonly account: MailAccount | null;
   readonly accounts: readonly MailAccount[];
   readonly onClose: () => void;
@@ -169,6 +173,7 @@ export function MailPageView({ controller }: MailPageViewProps) {
           </details>
         )}
       </AppHeader>
+      <MailOperations editors={controller.editors} />
       <MailPreload.Provider value={preload}>
       <div className="mail-workspace">
         {controller.isCompact && controller.showMailboxSidebar && (
@@ -251,27 +256,30 @@ export function MailPageView({ controller }: MailPageViewProps) {
                 }}>{t('common.close', 'Close')}</button>
               </div>
             }>
-              {controller.isComposing ? (
-                <TypedMailComposer
-                  key={controller.composeData?._draftId}
-                  account={controller.identities.find(identity => identity.email && identity.email === controller.composeData?.draftSender
-                    && (identity.smtp_email || identity.email) === controller.composeData.draftAccount)
-                    ?? controller.identities.find(identity => identity.email && identity.email === controller.composeData?.draftAccount)
-                    ?? controller.selectedAccount}
-                  accounts={controller.identities}
-                  onClose={controller.closeComposer}
-                  onSent={() => {
-                    controller.closeComposer();
-                    controller.setListRefreshToken((current) => current + 1);
-                    controller.refreshCounts();
-                  }}
-                  onDraftSaved={() => {
-                    controller.refreshCounts();
-                    controller.setListRefreshToken((current) => current + 1);
-                  }}
-                  {...(controller.composeData ?? {})}
-                />
-              ) : controller.selectedMail ? (
+              {controller.editors.items.map(({ id, data, operation }) => (
+                <div key={id} className={operation ? 'hidden' : 'contents'} inert={Boolean(operation)}>
+                  <TypedMailComposer
+                    background={Boolean(operation)}
+                    onOperation={operation => { controller.editors.update(id, operation); }}
+                    account={controller.identities.find(identity => identity.email && identity.email === data?.draftSender
+                      && (identity.smtp_email || identity.email) === data.draftAccount)
+                      ?? controller.identities.find(identity => identity.email && identity.email === data?.draftAccount)
+                      ?? controller.selectedAccount}
+                    accounts={controller.identities}
+                    onClose={() => { controller.editors.close(id); }}
+                    onSent={() => {
+                      controller.setListRefreshToken((current) => current + 1);
+                      controller.refreshCounts();
+                    }}
+                    onDraftSaved={() => {
+                      controller.refreshCounts();
+                      controller.setListRefreshToken((current) => current + 1);
+                    }}
+                    {...(data ?? {})}
+                  />
+                </div>
+              ))}
+              {controller.isComposing ? null : controller.selectedMail ? (
               <MailViewer
                   activeFolder={controller.activeFolder}
                   account={controller.selectedAccount}
