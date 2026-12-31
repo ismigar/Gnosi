@@ -1,3 +1,4 @@
+import { usePendingMailActions } from './usePendingMailActions';
 import { removeMail } from '../mailChanges';
 import { addDays, addHours, nextMonday } from 'date-fns';
 import { useMemo, useRef, useState } from 'react';
@@ -104,7 +105,6 @@ export function useMailViewerController({
     retryThread,
     retryThreadMessage,
     scanEntities,
-    setActiveTagIds,
     setExtractedEntities,
     setMailData,
     threadMessageData,
@@ -138,6 +138,8 @@ export function useMailViewerController({
     selectedMail,
     account?.email,
   );
+  const { busy, run } = usePendingMailActions(mailData ? mailMessageIdentity(mailData, effectiveEmail) : null);
+
   const analyzeMessage = (): void => {
     const context = analysisContext;
     const recipientValues = [mailData?.recipient, mailData?.cc]
@@ -166,7 +168,7 @@ export function useMailViewerController({
       toast.success(t('mail.contact_added', 'Contact {{name}} added', { name: contact.name }));
       setExtractedEntities((current) => current ? {
         ...current,
-        contacts: current.contacts.filter((item) => item.email !== contact.email),
+        contacts: current.contacts.filter((item) => item !== contact),
       } : current);
     } catch (error) {
       logError('mail-viewer.add-contact', error);
@@ -202,10 +204,10 @@ export function useMailViewerController({
         },
       });
       toast.success(t('mail.event_added_to_calendar', 'Event "{{title}}" added to the calendar', { title: event.title }));
-      setCalendarPickerEvent(null);
+      setCalendarPickerEvent(current => current === event ? null : current);
       setExtractedEntities((current) => current ? {
         ...current,
-        events: current.events.filter((item) => item.title !== event.title),
+        events: current.events.filter((item) => item !== event),
       } : current);
     } catch (error) {
       logError('mail-viewer.add-event', error);
@@ -319,12 +321,12 @@ export function useMailViewerController({
   const remove = (): void => {
     if (!mailData) return;
     if (mailData.source === 'vault' || selectedMail?.source === 'vault') {
-      void deleteMailDraft(mailData.id)
+      void run('draft', () => deleteMailDraft(mailData.id)
         .then(() => { onActionDone?.(mailData.id, 'delete_draft', effectiveEmail, {}, mailData); })
         .catch((error: unknown) => {
           logError('mail-viewer.delete-draft', error);
           toast.error(t('mail.delete_error'));
-        });
+        }));
       return;
     }
     if (!effectiveEmail) return;
@@ -392,28 +394,13 @@ export function useMailViewerController({
     }
   };
 
-  const setTags = async (next: string[]): Promise<void> => {
+  const toggleTag = async (id: string): Promise<void> => {
     if (!selectedMail) return;
-    setActiveTagIds(next);
     try {
-      const saved = await mailTags.setMessageTags(selectedMail, next, {
-        account_email: account?.email || selectedMail.account || '',
-        date: selectedMail.date || '',
-        sender: selectedMail.sender || '',
-        subject: selectedMail.subject || '',
-      });
-      setActiveTagIds(saved.tag_ids);
+      await mailTags.assignTag(selectedMail, id, !activeTagIds.includes(id), account?.email);
     } catch (error) {
       logError('mail-viewer.set-tags', error);
-    }
-  };
-
-  const deleteTag = async (id: string): Promise<void> => {
-    try {
-      await mailTags.deleteTag(id);
-      setActiveTagIds((current) => current.filter((tagId) => tagId !== id));
-    } catch (error) {
-      logError('mail-viewer.delete-tag', error);
+      toast.error(t('mail.tag_change_error'));
     }
   };
 
@@ -425,9 +412,10 @@ export function useMailViewerController({
     imageWarnings,
     latestMail,
     activeTagIds,
-    addExtractedContact,
-    addExtractedEvent,
-    addToVault,
+    busy,
+    addExtractedContact: (contact: MailExtractedContact) => run('contact:' + contact.email, () => addExtractedContact(contact)),
+    addExtractedEvent: (event: MailExtractedEvent, calendar: string) => run('event', () => addExtractedEvent(event, calendar)),
+    addToVault: () => run('vault', addToVault),
     allThreadMessages,
     analyzeMessage,
     analysisStatus,
@@ -438,7 +426,7 @@ export function useMailViewerController({
     calendarPickerEvent,
     calendarPickerRef,
     compose,
-    deleteTag,
+    deleteTag: mailTags.deleteTag,
     effectiveEmail,
     expandedThreadIds,
     extractedEntities,
@@ -466,11 +454,11 @@ export function useMailViewerController({
     setShowTagPicker,
     setSnoozeMenuPos,
     setTagPickerAnchor,
-    setTags,
+    toggleTag,
     showMove,
     showSnooze,
     showTagPicker,
-    snooze,
+    snooze: (option: SnoozeOption) => run('snooze', () => snooze(option)),
     snoozeMenuPos,
     spam,
     t,

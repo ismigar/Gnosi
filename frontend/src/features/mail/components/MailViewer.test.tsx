@@ -30,7 +30,7 @@ vi.mock('../../../shared/notifications/toast', () => ({
 }));
 vi.mock('../hooks/useMailTags', () => ({
   useMailTags: () => ({
-    getMessageTags: mocks.getTags,
+    messageTags: {}, getMessageTags: mocks.getTags,
     tags: [],
   }),
 }));

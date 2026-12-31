@@ -4358,6 +4358,7 @@
     "gnosi_vault_local": "Gnosi Vault (Local)",
     "load_calendars_error": "Error carregant calendaris",
     "loading_calendars": "Carregant calendaris...",
+    "tag_change_error": "No s’ha pogut desar el canvi d’etiquetes.",
     "mark_error": "Error marcant",
     "mark_spam_title": "Marca com a brossa",
     "move_message_error": "Error movent el missatge",

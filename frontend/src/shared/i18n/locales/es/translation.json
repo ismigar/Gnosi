@@ -4304,6 +4304,7 @@
     "gnosi_vault_local": "Gnosi Vault (Local)",
     "load_calendars_error": "Error al cargar los calendarios",
     "loading_calendars": "Cargando calendarios...",
+    "tag_change_error": "No se ha podido guardar el cambio de etiquetas.",
     "mark_error": "Error al marcar",
     "mark_spam_title": "Marcar como spam",
     "move_message_error": "Error al mover el mensaje",

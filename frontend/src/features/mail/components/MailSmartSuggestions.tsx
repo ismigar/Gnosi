@@ -1,3 +1,4 @@
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import { format } from 'date-fns';
 import { ca } from 'date-fns/locale';
 import {
@@ -200,7 +201,7 @@ export function MailSmartSuggestions({ controller }: { readonly controller: Mail
                   {contact.phone && <div className="flex items-center gap-2"><Phone className="opacity-60" size={12} />{contact.phone}</div>}
                   {contact.company && <div className="flex items-center gap-2"><Building className="opacity-60" size={12} />{contact.company}</div>}
                 </div>
-                <button className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-[var(--sidebar-item-active)] hover:bg-[var(--status-success)] text-[var(--gnosi-blue)] hover:text-white rounded-xl text-xs font-bold transition-all" onClick={() => { void controller.addExtractedContact(contact); }} type="button"><UserPlus size={14} /> {t('mail.add_to_contacts_button', 'Add to contacts')}</button>
+                <button className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-[var(--sidebar-item-active)] hover:bg-[var(--status-success)] text-[var(--gnosi-blue)] hover:text-white rounded-xl text-xs font-bold transition-all" disabled={controller.busy('contact:' + contact.email)} onClick={() => { void controller.addExtractedContact(contact); }} type="button">{controller.busy('contact:' + contact.email) ? <BusySpinner /> : <UserPlus size={14} />} {t('mail.add_to_contacts_button', 'Add to contacts')}</button>
               </div>
             ))}
           </div>

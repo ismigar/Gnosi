@@ -4334,6 +4334,7 @@
     "gnosi_vault_local": "Gnosi Vault (Local)",
     "load_calendars_error": "Error loading calendars",
     "loading_calendars": "Loading calendars...",
+    "tag_change_error": "Could not save the label change.",
     "mark_error": "Error marking",
     "mark_spam_title": "Mark as spam",
     "move_message_error": "Error moving the message",

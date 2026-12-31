@@ -67,6 +67,7 @@ vi.mock('../hooks/useMailTags', () => ({
   useMailTags: () => ({
     createTag: (): Promise<void> => Promise.resolve(),
     deleteTag: (): Promise<void> => Promise.resolve(),
+    messageTags: {},
     getBatchMessageTags: hoistedMocks.getTags,
     setMessageTags: hoistedMocks.saveTags,
     tags: [],

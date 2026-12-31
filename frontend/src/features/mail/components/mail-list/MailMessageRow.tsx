@@ -15,7 +15,6 @@ import {
   cleanMailSender,
   formatMailListTimestamp,
   mailListMessageIdentity,
-  setMailTagsByIdentity,
 } from './mailListModel';
 import type { MailListMessage } from './mailListTypes';
 import type { MailListController } from './useMailListController';
@@ -163,7 +162,7 @@ export function MailMessageRow({
               title={t('mail.move_to_folder_title', 'Move to folder')}
               className="p-1.5 hover:bg-[var(--bg-tertiary)] rounded text-[var(--text-secondary)] transition-colors"
               onClick={(event) => {
-                void controller.handleInlineMoveOpen(event, message);
+                controller.handleInlineMoveOpen(event, message);
               }}
             >
               <FolderInput size={15} />
@@ -201,37 +200,11 @@ export function MailMessageRow({
               onClose={() => {
                 controller.setInlineTagPicker(null);
               }}
-              onToggleTag={async (tagId) => {
-                const next = assignedTagIds.includes(tagId)
-                  ? assignedTagIds.filter((id) => id !== tagId)
-                  : [...assignedTagIds, tagId];
-                controller.setMessageTags((previous) => (
-                  setMailTagsByIdentity(previous, message, next)
-                ));
-                const saved = await controller.saveMessageTags(message, next, {
-                  account_email: accountEmail || message.account || '',
-                  date: message.date,
-                  sender: message.sender,
-                  subject: message.subject,
-                }).catch(() => null);
-                if (saved) {
-                  controller.setMessageTags((previous) => (
-                    setMailTagsByIdentity(previous, message, saved.tag_ids)
-                  ));
-                }
-              }}
+              onToggleTag={tagId => controller.assignTag(message, tagId, !assignedTagIds.includes(tagId), accountEmail)}
               onCreateTag={async (input) => {
                 await controller.createTag(input);
               }}
-              onDeleteTag={async (id) => {
-                await controller.deleteTag(id);
-                controller.setMessageTags((previous) => Object.fromEntries(
-                  Object.entries(previous).map(([messageId, tagIds]) => [
-                    messageId,
-                    tagIds.filter((tagId) => tagId !== id),
-                  ]),
-                ));
-              }}
+              onDeleteTag={controller.deleteTag}
             />
           )}
           {message.is_starred && (

@@ -22,7 +22,7 @@ export function MailViewerContent({ controller }: { readonly controller: MailVie
           {controller.activeTagIds.map((tagId) => {
             const tag = controller.mailTags.tags.find((item) => item.id === tagId);
             return tag ? (
-              <TagPill key={tagId} onRemove={(id) => { void controller.setTags(controller.activeTagIds.filter((item) => item !== id)); }} tag={tag} />
+              <TagPill key={tagId} onRemove={controller.toggleTag} tag={tag} />
             ) : null;
           })}
           {controller.allThreadMessages.length > 1 && (

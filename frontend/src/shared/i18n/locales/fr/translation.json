@@ -3048,6 +3048,7 @@
     "gnosi_vault_local": "Gnosi Vault (Local)",
     "load_calendars_error": "Erreur lors du chargement des agendas",
     "loading_calendars": "Chargement des agendas...",
+    "tag_change_error": "Impossible d’enregistrer la modification des étiquettes.",
     "mark_error": "Erreur lors du marquage",
     "mark_spam_title": "Marquer comme indésirable",
     "move_message_error": "Erreur lors du déplacement du message",

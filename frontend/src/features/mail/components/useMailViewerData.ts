@@ -35,7 +35,6 @@ export function useMailViewerData({
   const [extractedEntities, setExtractedEntities] = useState<MailExtractedEntities | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisStatus, setAnalysisStatus] = useState<MailAnalysisStatus>('idle');
-  const [activeTagIds, setActiveTagIds] = useState<string[]>([]);
   const analysisRequestRef = useRef(0);
   const analysisRunningRef = useRef(false);
   const analysisAbortRef = useRef<AbortController | null>(null);
@@ -98,19 +97,9 @@ export function useMailViewerData({
   }, [t]);
 
   useEffect(() => {
-    const id = selectedMail?.id;
-    if (!id) {
-      queueMicrotask(() => { setActiveTagIds([]); });
-      return undefined;
+    if (selectedMail?.id) {
+      void getMessageTags(selectedMail).catch((error: unknown) => { logError('mail-viewer.message-tags', error); });
     }
-    let cancelled = false;
-    void getMessageTags(selectedMail)
-      .then((tags) => { if (!cancelled) setActiveTagIds(tags); })
-      .catch((error: unknown) => {
-        logError('mail-viewer.message-tags', error);
-        if (!cancelled) setActiveTagIds([]);
-      });
-    return () => { cancelled = true; };
   }, [getMessageTags, selectedMail, selectedMail?.id, selectedMailIdentity]);
 
   useEffect(() => {
@@ -134,12 +123,11 @@ export function useMailViewerData({
 
   return {
     ...content,
-    activeTagIds,
+    activeTagIds: selectedMailIdentity ? mailTags.messageTags[selectedMailIdentity] ?? [] : [],
     analysisStatus,
     analyzing,
     extractedEntities,
     scanEntities,
-    setActiveTagIds,
     setExtractedEntities,
   };
 }
