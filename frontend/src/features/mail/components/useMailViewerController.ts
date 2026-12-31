@@ -16,7 +16,6 @@ import {
   fetchMailFolders,
   moveMailMessage,
   snoozeMailMessage,
-  spamMailMessage,
   trashMailMessage,
   type MailFolders,
 } from '../../../shared/api/mail';
@@ -30,6 +29,7 @@ import {
   mailErrorDetail,
 } from './mailViewerModel';
 import { selectMailDisplayMessage } from '../mailIdentity';
+import { saveMailSpam } from '../mailSpam';
 import { saveMailStar } from '../mailStars';
 import { useMailViewerData } from './useMailViewerData';
 import type {
@@ -125,7 +125,7 @@ export function useMailViewerController({
   // A provider UID belongs to the message's mailbox, even during an account switch.
   const effectiveEmail = mailData?.account || mailData?.account_email
     || selectedMail?.account || selectedMail?.account_email || account?.email || '';
-  const spam = isSpamMail(mailData);
+  const spam = isSpamMail(mailData) || activeFolder === 'SPAM';
   const formLinks = useMemo(
     () => detectMailFormLinks(mailData?.body_html, mailData?.body_text),
     [mailData?.body_html, mailData?.body_text],
@@ -340,29 +340,23 @@ export function useMailViewerController({
       });
   };
 
-  const toggleSpam = (): void => {
-    if (!mailData || !effectiveEmail) return;
-    const next = !spam;
-    setMailData((current) => current ? {
-      ...current,
-      category: next ? 'SPAM' : 'Main',
-      is_spam: next,
-    } : current);
-    void spamMailMessage(mailData.id, effectiveEmail, next)
-      .then(() => {
-        toast.success(next ? t('mail.spam_added') : t('mail.spam_removed'));
+  const toggleSpam = async (): Promise<void> => {
+    if (!mailData || !effectiveEmail || moving) return;
+    setMoving(true);
+    try {
+      await saveMailSpam(mailData, effectiveEmail, !spam, activeFolder);
+      toast.success(spam ? t('mail.spam_removed') : t('mail.spam_added'));
+      if (onMoved) onMoved(mailData);
+      else {
         onActionDone?.();
-        if (next) onClose?.();
-      })
-      .catch((error: unknown) => {
-        logError('mail-viewer.spam', error);
-        toast.error(t('mail.error_updating'));
-        setMailData((current) => current ? {
-          ...current,
-          category: next ? 'Main' : 'SPAM',
-          is_spam: !next,
-        } : current);
-      });
+        onClose?.();
+      }
+    } catch (error) {
+      logError('mail-viewer.spam', error);
+      toast.error(t('mail.error_updating'));
+    } finally {
+      setMoving(false);
+    }
   };
 
   const openMove = async (rect: DOMRect): Promise<void> => {

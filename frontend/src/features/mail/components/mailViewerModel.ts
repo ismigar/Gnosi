@@ -372,7 +372,8 @@ export function isSentMail(
 
 export function isSpamMail(message: MailViewerMessage | null): boolean {
   const folder = message?.imap_folder?.toLocaleUpperCase();
-  return message?.category === 'SPAM'
+  return message?.type === 'Spam'
+    || message?.category === 'SPAM'
     || message?.is_spam === true
     || folder === 'SPAM'
     || folder === 'JUNK'
