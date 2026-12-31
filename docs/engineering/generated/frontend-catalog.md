@@ -52,7 +52,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | Group | Files | Lines | Literal API references |
 | --- | ---: | ---: | ---: |
 | `app` | 28 | 3064 | 0 |
-| `features` | 1466 | 154142 | 64 |
+| `features` | 1466 | 154161 | 64 |
 | `generated` | 3 | 62487 | 645 |
 | `shared` | 393 | 40562 | 547 |
 
@@ -455,7 +455,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | [`frontend/src/features/mail/components/MailAddressInput.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/MailAddressInput.tsx) | 212 | `AddressInput` | — |
 | [`frontend/src/features/mail/components/MailAttachments.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/MailAttachments.tsx) | 124 | `MailAttachments` | — |
 | [`frontend/src/features/mail/components/MailAvailabilityOverlay.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/MailAvailabilityOverlay.tsx) | 92 | `MailAvailabilityOverlay` | — |
-| [`frontend/src/features/mail/components/MailBody.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/MailBody.tsx) | 446 | `MailBody` | — |
+| [`frontend/src/features/mail/components/MailBody.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/MailBody.tsx) | 465 | `MailBody` | — |
 | [`frontend/src/features/mail/components/MailCalendarPicker.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/MailCalendarPicker.tsx) | 41 | `MailCalendarPicker` | — |
 | [`frontend/src/features/mail/components/MailComposeButton.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/MailComposeButton.tsx) | 19 | `MailComposeButton` | — |
 | [`frontend/src/features/mail/components/MailComposer.test-harness.tsx`](https://github.com/ismigar/Gnosi/blob/main/frontend/src/features/mail/components/MailComposer.test-harness.tsx) | 170 | `mountedRoots`, `renderComposer` | — |
