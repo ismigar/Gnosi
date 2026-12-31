@@ -11,6 +11,7 @@ import { CalendarPageHeader } from './CalendarPageHeader';
 import { useMediaQuery } from '../../../shared/hooks/useMediaQuery';
 import { useCalendarPage, type CalendarPageController } from './useCalendarPage';
 import { externalEvent } from '../components/calendar-sidebar-right/calendarTestFixtures';
+import { queryClient } from '../../../shared/api/query-client';
 import { calendarQueryKeys } from '../../../shared/api/useCalendarData';
 import { currentRequestContext } from '../../../shared/api/request-context';
 
@@ -86,7 +87,8 @@ beforeEach(() => {
     vi.mocked(useMediaQuery).mockReturnValue(false);
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     host = document.createElement('div'); document.body.append(host); root = createRoot(host);
-    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const defaults = queryClient.getDefaultOptions();
+    client = new QueryClient({ defaultOptions: { ...defaults, queries: { ...defaults.queries, retry: false } } });
     api.fetchVaultPages.mockResolvedValue([]);
     api.fetchVaultTables.mockResolvedValue([]);
     api.fetchIntegrations.mockResolvedValue({});
@@ -218,7 +220,7 @@ it('preserves the calendar instance, selected period and view while refreshing l
     expect(controller.dateRange).toEqual(range);
 }, 15_000);
 
-it('reuses fresh local sources when reopening the calendar immediately', async () => {
+it('reuses fresh sources when reopening the calendar immediately', async () => {
     await mount();
     await ready(() => {
         expect(controller.loading).toBe(false);
@@ -226,10 +228,9 @@ it('reuses fresh local sources when reopening the calendar immediately', async (
     });
     await update(() => { root.render(null); });
     await mount();
-    await ready(() => {
-        expect(api.fetchCalendarList).toHaveBeenCalledTimes(2);
-        expect(host.querySelectorAll('.fc-event-title')).toHaveLength(2);
-    });
+    await ready(() => { expect(host.querySelectorAll('.fc-event-title')).toHaveLength(2); });
+    expect(api.fetchCalendarList).toHaveBeenCalledOnce();
+    expect(api.fetchCalendarEvents).toHaveBeenCalledOnce();
     expect(controller.loading).toBe(false);
     expect(controller.refreshing).toBe(false);
     expect(api.fetchVaultPages).toHaveBeenCalledOnce();
