@@ -1,3 +1,7 @@
+import { useQuery } from '@tanstack/react-query';
+import { fetchMailFolders } from '../../../shared/api/mail';
+import { queryClient } from '../../../shared/api/query-client';
+import { currentRequestContext } from '../../../shared/api/request-context';
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { Folder } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -61,7 +65,7 @@ export function MailPopup({ children, className = '', label, onClose, style }: M
 
 interface MailFolderPopupProps {
   readonly current?: string | null;
-  readonly folders: readonly { readonly name: string }[] | null;
+  readonly email: string;
   readonly label?: string;
   readonly onClose: () => void;
   readonly onMove: (folder: string) => unknown;
@@ -69,9 +73,15 @@ interface MailFolderPopupProps {
 }
 
 
-export function MailFolderPopup({ current, folders, label, onClose, onMove, position }: MailFolderPopupProps) {
+export function MailFolderPopup({ current, email, label, onClose, onMove, position }: MailFolderPopupProps) {
   const { t } = useTranslation();
-  const destinations = folders?.filter((folder) => folder.name !== current);
+  const { data, isError } = useQuery({
+    queryKey: ['mail-folders', currentRequestContext(), email],
+    queryFn: ({ signal }) => fetchMailFolders(email, signal),
+    staleTime: 60_000,
+    retry: false,
+  }, queryClient);
+  const destinations = data?.folders.filter((folder) => folder.name !== current);
   const left = Math.max(12, Math.min(position.x, globalThis.innerWidth - 258));
   const vertical = 'bottom' in position
     ? { bottom: position.bottom, maxHeight: `calc(100dvh - ${String(position.bottom)}px - 8px)` }
@@ -84,7 +94,8 @@ export function MailFolderPopup({ current, folders, label, onClose, onMove, posi
       onClose={onClose}
       style={{ left, ...vertical }}
     >
-      {!destinations && <LoadingIndicator>{t('common.loading', 'Loading...')}</LoadingIndicator>}
+      {isError && <div className="p-3">{t('mail.move_connection_error', 'Connection error while moving the message')}</div>}
+      {!isError && !destinations && <LoadingIndicator>{t('common.loading', 'Loading...')}</LoadingIndicator>}
       {destinations?.length === 0 && <div className="p-3">{t('mail.no_destinations', 'No other folders')}</div>}
       {destinations?.map((folder) => (
         <button className="mail-popup__row" key={folder.name} onClick={() => { void onMove(folder.name); }} type="button">

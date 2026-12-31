@@ -135,7 +135,7 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
             <button
               className="p-2 hover:bg-[var(--bg-secondary)] rounded-xl text-[var(--text-secondary)] transition-all"
               disabled={controller.moving || controller.markingSpam}
-              onClick={(event) => { void controller.openMove(popupAnchor(event.currentTarget)); }}
+              onClick={(event) => { controller.openMove(popupAnchor(event.currentTarget)); }}
               aria-label={t('mail.move_to_folder_title', 'Move to folder')}
               title={t('mail.move_to_folder_title', 'Move to folder')}
               type="button"
@@ -145,8 +145,8 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
             {controller.showMove && createPortal((
               <MailFolderPopup
                 current={controller.mailData?.imap_folder}
-                folders={controller.moveFolders}
-                onClose={() => { controller.setShowMove(false); }}
+                email={controller.effectiveEmail}
+                onClose={controller.closeMove}
                 onMove={controller.moveToFolder}
                 position={controller.moveMenuPos}
               />

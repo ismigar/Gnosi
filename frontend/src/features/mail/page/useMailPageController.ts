@@ -172,7 +172,10 @@ export function useMailPageController(notification?: MailNotificationLink): Mail
       if (status === 'pending') {
         const { selectedMail: mail, messages: visible } = liveView.current;
         if (!mail || !isSameMailMessage(mail, removal.message)) return;
-        setSelectedMail(adjacentMail(visible, mail));
+        const candidates = removal.batch
+          ? visible.filter(row => isSameMailMessage(row, mail) || !removal.batch?.has(mailMessageIdentity(row)))
+          : visible;
+        setSelectedMail(adjacentMail(candidates, mail));
         pendingSelection.current = { removal, mail };
       } else if (pendingSelection.current?.removal === removal) {
         const { mail } = pendingSelection.current;

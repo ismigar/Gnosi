@@ -23,7 +23,7 @@ export function MailListMenus({ controller }: MailListMenusProps) {
       {controller.moveMenu && createPortal((
         <MailFolderPopup
           current={controller.moveMenu.msg.imap_folder}
-          folders={controller.moveMenu.folders}
+          email={controller.moveMenu.email}
           onClose={() => { controller.setMoveMenu(null); }}
           onMove={controller.handleInlineMoveToFolder}
           position={controller.moveMenu}
@@ -32,7 +32,7 @@ export function MailListMenus({ controller }: MailListMenusProps) {
 
       {controller.batchMoveMenu && createPortal((
         <MailFolderPopup
-          folders={controller.batchMoveMenu.folders}
+          email={controller.batchMoveMenu.email}
           label={t('mail.move_batch_menu_title', {
             count: controller.selectedIds.size,
             defaultValue_one: 'Move {{count}} message to...',

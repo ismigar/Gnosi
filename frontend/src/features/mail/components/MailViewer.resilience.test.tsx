@@ -104,6 +104,36 @@ afterEach(() => {
 
 
 describe('MailViewer preview resilience', () => {
+  it('advances before the destination confirms and restores a refused move', async () => {
+    const mail = message('imap_42', { source: 'imap' });
+    const moved = vi.fn();
+    const events: string[] = [];
+    let reject!: (error: Error) => void;
+    mocks.fetchMessage.mockResolvedValue(mail);
+    mocks.folders.mockResolvedValue({ folders: [{ name: 'Projects', type: 'Custom' }] });
+    mocks.move.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
+    const stop = observeMailRemovals(({ message: target }, state) => events.push(target.id + state));
+    try {
+      await act(async () => {
+        root.render(<MailViewer mail={mail} account={{ email: 'reader@example.test' }} onMoved={moved} />);
+        await Promise.resolve();
+      });
+      act(() => { action('Move to folder').click(); });
+      await vi.waitFor(async () => {
+        await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+        expect(document.querySelector('.mail-popup__row')?.textContent).toContain('Projects');
+      });
+      act(() => { document.querySelector<HTMLButtonElement>('.mail-popup__row')?.click(); });
+      expect(events).toEqual(['imap_42pending']);
+      expect(moved).not.toHaveBeenCalled();
+      await act(async () => { reject(new Error('Refused')); await Promise.resolve(); });
+      expect(events).toEqual(['imap_42pending', 'imap_42failed']);
+      expect(moved).not.toHaveBeenCalled();
+    } finally {
+      stop();
+    }
+  });
+
   it('removes immediately before folder discovery and rolls back a refusal', async () => {
     const mail = message('imap_42', { source: 'imap' });
     const moved = vi.fn();

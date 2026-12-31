@@ -383,6 +383,27 @@ describe('MailList message actions', () => {
     expect(mocks.error).toHaveBeenCalled();
   });
 
+  it('keeps a refused UID when a sibling in the same thread was deleted', async () => {
+    const rows = ['1', '2'].map(uid => ({
+      ...message('imap_' + uid), source: 'imap', imap_uid: uid, thread_id: 'shared',
+    }));
+    mocks.fetchMessages.mockResolvedValueOnce(response(rows));
+    mocks.trash.mockImplementation(async id => {
+      await Promise.resolve();
+      if (id === 'imap_1') throw new Error('Refused');
+    });
+    await harness.render();
+    await harness.click(harness.checkbox());
+    await harness.click(harness.button('Select all'));
+    await harness.click(harness.button('Delete selected'));
+    expect(mocks.trash).toHaveBeenCalledTimes(2);
+    expect(harness.container.textContent).toContain('Subject imap_1');
+    expect(harness.container.textContent).not.toContain('Subject imap_2');
+    expect(mocks.purgeCache).toHaveBeenCalledExactlyOnceWith([
+      expect.objectContaining({ id: 'imap_2', thread_id: null }),
+    ]);
+  });
+
   it('restores just the failed message in a multi-message archive', async () => {
     mocks.fetchMessages.mockResolvedValueOnce(response([message('one'), message('two')]));
     mocks.archive.mockRejectedValueOnce(new Error('offline'));
@@ -392,8 +413,7 @@ describe('MailList message actions', () => {
     for (const box of boxes) await harness.click(box);
     await harness.click(harness.button('Archive selected'));
 
-    expect(mocks.purgeCache).toHaveBeenCalledWith([
-      expect.objectContaining({ id: 'one' }),
+    expect(mocks.purgeCache).toHaveBeenCalledExactlyOnceWith([
       expect.objectContaining({ id: 'two' }),
     ]);
     expect(harness.container.textContent).not.toContain('Subject two');
@@ -507,10 +527,14 @@ describe('MailList message actions', () => {
     mocks.move.mockRejectedValueOnce(new Error('move failed'));
     await harness.render();
     await harness.click(harness.button('Move to folder'));
-    const destination = [...document.querySelectorAll('button')].find(
-      (candidate) => candidate.textContent.includes('Projects'),
-    );
-    if (!destination) throw new Error('Missing move destination');
+    const destination = await vi.waitFor(async () => {
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+      const project = [...document.querySelectorAll('button')].find(
+        (candidate) => candidate.textContent.includes('Projects'),
+      );
+      if (!project) throw new Error('Missing move destination');
+      return project;
+    });
     await harness.click(destination);
 
     expect(mocks.move).toHaveBeenCalledWith('one', account.email, {

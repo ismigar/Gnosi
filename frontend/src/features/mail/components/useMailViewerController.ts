@@ -1,4 +1,4 @@
-import { changeMailCounts, removeMail } from '../mailChanges';
+import { removeMail } from '../mailChanges';
 import { addDays, addHours, nextMonday } from 'date-fns';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,11 +13,9 @@ import { fetchIdentity } from '../../../shared/api/identity';
 import {
   archiveMailMessage,
   deleteMailDraft,
-  fetchMailFolders,
   moveMailMessage,
   snoozeMailMessage,
   trashMailMessage,
-  type MailFolders,
 } from '../../../shared/api/mail';
 import { createVaultPage } from '../../../shared/api/vaults';
 import { openBrowserWindow } from '../../../shared/platform/browser-events';
@@ -71,12 +69,11 @@ export function useMailViewerController({
   const { t } = useTranslation();
   const [showSnooze, setShowSnooze] = useState(false);
   const [snoozeMenuPos, setSnoozeMenuPos] = useState({ x: 0, y: 0 });
-  const [showMove, setShowMove] = useState(false);
+  const [moveMenuTarget, setMoveMenuTarget] = useState<string | null>(null);
   const [moveMenuPos, setMoveMenuPos] = useState({ x: 0, y: 0 });
-  const [moveFolders, setMoveFolders] = useState<MailFolders['folders'] | null>(null);
   const [starring, setStarring] = useState(false);
   const [spamTarget, setSpamTarget] = useState<string | null>(null);
-  const [moving, setMoving] = useState(false);
+  const [moveTarget, setMoveTarget] = useState<string | null>(null);
   const [calendarPickerEvent, setCalendarPickerEvent] = useState<MailExtractedEvent | null>(null);
   const [availableCalendars, setAvailableCalendars] = useState<CalendarListItem[]>([]);
   const [showTagPicker, setShowTagPicker] = useState(false);
@@ -341,7 +338,10 @@ export function useMailViewerController({
       });
   };
 
-  const markingSpam = !!mailData && spamTarget === mailMessageIdentity(mailData, effectiveEmail);
+  const identity = mailData ? mailMessageIdentity(mailData, effectiveEmail) : null;
+  const markingSpam = !!identity && spamTarget === identity;
+  const moving = !!identity && moveTarget === identity;
+  const showMove = !!identity && moveMenuTarget === identity;
   const toggleSpam = async (): Promise<void> => {
     if (!mailData || !effectiveEmail || moving || markingSpam) return;
     const target = mailMessageIdentity(mailData, effectiveEmail);
@@ -364,30 +364,23 @@ export function useMailViewerController({
     }
   };
 
-  const openMove = async (rect: DOMRect): Promise<void> => {
-    if (!effectiveEmail) return;
+  const openMove = (rect: DOMRect): void => {
+    if (!effectiveEmail || !identity) return;
     setMoveMenuPos({ x: rect.left, y: rect.bottom + 4 });
-    setShowMove((value) => !value);
-    if (moveFolders?.length) return;
-    setMoveFolders(null);
-    try {
-      setMoveFolders((await fetchMailFolders(effectiveEmail)).folders);
-    } catch (error) {
-      logError('mail-viewer.folders', error);
-      setMoveFolders([]);
-    }
+    setMoveMenuTarget(showMove ? null : identity);
   };
 
   const moveToFolder = async (folderName: string): Promise<void> => {
-    if (!mailData || !effectiveEmail || moving) return;
-    setMoving(true);
-    setShowMove(false);
+    if (!mailData || !effectiveEmail || !showMove || moving || markingSpam) return;
+    setMoveTarget(identity);
+    setMoveMenuTarget(null);
     try {
-      await changeMailCounts(effectiveEmail, mailData, 'move', () => moveMailMessage(mailData.id, effectiveEmail, {
+      const confirmed = await removeMail(effectiveEmail, mailData, 'move', activeFolder, () => moveMailMessage(mailData.id, effectiveEmail, {
         imap_folder: mailData.imap_folder,
         imap_uid: mailData.imap_uid,
         target_folder: folderName,
       }));
+      if (!confirmed) return;
       toast.success(t('mail.moved_to_folder', 'Moved to {{folder}}', { folder: folderName }));
       if (onMoved) onMoved(mailData);
       else onClose?.();
@@ -395,7 +388,7 @@ export function useMailViewerController({
       logError('mail-viewer.move', error);
       toast.error(mailErrorDetail(error) || t('mail.move_message_error', 'Error moving the message'));
     } finally {
-      setMoving(false);
+      setMoveTarget(current => current === identity ? null : current);
     }
   };
 
@@ -456,7 +449,6 @@ export function useMailViewerController({
     mailData: displayMailData,
     messageError,
     mailTags,
-    moveFolders,
     moveMenuPos,
     moveToFolder,
     markingSpam, moving,
@@ -469,7 +461,7 @@ export function useMailViewerController({
     retryThreadMessage,
     selectedMail,
     setCalendarPickerEvent,
-    setShowMove,
+    closeMove: () => { setMoveMenuTarget(null); },
     setShowSnooze,
     setShowTagPicker,
     setSnoozeMenuPos,
