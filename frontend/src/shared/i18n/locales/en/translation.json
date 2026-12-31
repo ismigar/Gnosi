@@ -10541,6 +10541,12 @@
     "tableNotPublishable": "Enable “Publishable to websites” in the table settings to enable this source."
   },
   "recordWebsite": {
+    "scope": "What do you want to publish?",
+    "single": "Only this record",
+    "withSubitems": "This record and all subitems ({{total}})",
+    "excluded": "The record is private, a draft, or excluded by the website source filters.",
+    "excludedSubitems": "Some subitems are private, drafts, or excluded by the website source filters. You can publish just the parent record.",
+    "changedSubitems": "The subitems changed. Reopen the publication dialog.",
     "title": "Website publication",
     "publish": "Publish to website…",
     "withdraw": "Unpublish from website",

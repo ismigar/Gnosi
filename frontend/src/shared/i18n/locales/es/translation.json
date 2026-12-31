@@ -10608,6 +10608,12 @@
     "tableNotPublishable": "Activa «Publicable en la web» en la configuración de la tabla para habilitar esta fuente."
   },
   "recordWebsite": {
+    "scope": "¿Qué quieres publicar?",
+    "single": "Solo este registro",
+    "withSubitems": "Este registro y todos los subelementos ({{total}})",
+    "excluded": "El registro es privado, es un borrador o queda excluido por los filtros de la fuente del sitio web.",
+    "excludedSubitems": "Hay subelementos privados, en borrador o excluidos por los filtros de la fuente del sitio web. Puedes publicar solo el registro principal.",
+    "changedSubitems": "Los subelementos han cambiado. Vuelve a abrir el diálogo de publicación.",
     "title": "Publicación en el sitio web",
     "publish": "Publicar en la web…",
     "withdraw": "Retirar del sitio web",

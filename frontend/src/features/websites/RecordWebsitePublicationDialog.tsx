@@ -24,6 +24,7 @@ function Session({ pageId, title, action: initialAction = 'publish', onClose, co
   const [destinations, setDestinations] = useState<api.RecordWebsiteDestination[]>([]);
   const [selected, setSelected] = useState('');
   const [action, setAction] = useState(initialAction);
+  const [includeSubitems, setIncludeSubitems] = useState(false);
   const [preview, setPreview] = useState<api.SitePreview | null>(null);
   const [job, setJob] = useState<api.SiteJob | null>(null);
   const [busy, setBusy] = useState(true);
@@ -31,6 +32,17 @@ function Session({ pageId, title, action: initialAction = 'publish', onClose, co
   const [error, setError] = useState('');
   const active = () => alive.current && scopeKey(context) === scopeKey(currentRequestContext());
   const destination = destinations.find(value => `${value.site_id}:${value.target_id}` === selected);
+  const subitems = destination?.subitem_ids ?? [];
+  const resetReview = () => { setPreview(null); setError(''); setIncludeSubitems(false); };
+  const errorMessage = (failure: unknown) => {
+    const detail = apiErrorDetail(failure, t('recordWebsite.failed'));
+    switch (detail) {
+      case 'The record is private, a draft, or excluded by the website source filters': return t('recordWebsite.excluded');
+      case 'Some subitems are private, drafts, or excluded by the website source filters': return t('recordWebsite.excludedSubitems');
+      case 'The subitems changed; reopen the publication dialog': return t('recordWebsite.changedSubitems');
+      default: return detail;
+    }
+  };
   useModalKeyboard({ containerRef: ref, isOpen: true, onClose, trapFocus: true, closeOnEscape: !confirming });
   useEffect(() => {
     alive.current = true;
@@ -66,9 +78,9 @@ function Session({ pageId, title, action: initialAction = 'publish', onClose, co
     if (!destination || busy || !active()) return;
     setBusy(true); setPreview(null); setError('');
     try {
-      const result = await api.reviewRecordWebsite(destination.site_id, pageId, destination.target_id, action, context);
+      const result = await api.reviewRecordWebsite(destination.site_id, pageId, destination.target_id, action, context, action === 'publish' && includeSubitems ? subitems : []);
       if (active()) setPreview(result);
-    } catch (failure) { if (active()) setError(apiErrorDetail(failure, t('recordWebsite.failed'))); }
+    } catch (failure) { if (active()) setError(errorMessage(failure)); }
     finally { if (active()) setBusy(false); }
   };
   const confirm = async () => {
@@ -78,7 +90,7 @@ function Session({ pageId, title, action: initialAction = 'publish', onClose, co
       const result = await api.publishSite(destination.site_id, preview.id, null, context);
       if (active()) { setJob(result); setPreview(null); }
     } catch (failure) {
-      if (active()) { setPreview(null); setError(apiErrorDetail(failure, t('recordWebsite.failed'))); }
+      if (active()) { setPreview(null); setError(errorMessage(failure)); }
     } finally { if (active()) { setBusy(false); setConfirming(false); } }
   };
   const published = Boolean(destination?.published_page_ids?.includes(pageId));
@@ -90,9 +102,18 @@ function Session({ pageId, title, action: initialAction = 'publish', onClose, co
         {error && <p role="alert" className="websites-error">{error}</p>}
         {busy && <p role="status"><LoadingIndicator announce={false}>{t('common.loading')}</LoadingIndicator></p>}
         {!busy && destinations.length === 0 && <p>{t('recordWebsite.noDestinations')}</p>}
-        {destinations.length > 0 && <><label className="block">{t('recordWebsite.destination')}<select className="websites-input w-full" disabled={busy || Boolean(job)} value={selected} onChange={event => { setSelected(event.target.value); setPreview(null); }}><option value="">{t('recordWebsite.choose')}</option>{destinations.map(value => <option key={`${value.site_id}:${value.target_id}`} value={`${value.site_id}:${value.target_id}`}>{value.site_name} · {value.target_name} · {t(`websites.environments.${value.environment}`)}</option>)}</select></label>
+        {destinations.length > 0 && <><label className="block">{t('recordWebsite.destination')}<select className="websites-input w-full" disabled={busy || Boolean(job)} value={selected} onChange={event => { setSelected(event.target.value); resetReview(); }}><option value="">{t('recordWebsite.choose')}</option>{destinations.map(value => <option key={`${value.site_id}:${value.target_id}`} value={`${value.site_id}:${value.target_id}`}>{value.site_name} · {value.target_name} · {t(`websites.environments.${value.environment}`)}</option>)}</select></label>
           {destination && <><p className="break-all">{destination.url}</p><p>{t(published ? 'recordWebsite.published' : 'recordWebsite.unpublished')}</p></>}
-          <label className="block">{t('recordWebsite.change')}<select className="websites-input w-full" disabled={busy || Boolean(job)} value={action} onChange={event => { setAction(event.target.value as api.RecordWebsiteAction); setPreview(null); }}><option value="publish">{t('recordWebsite.publish')}</option><option value="withdraw">{t('recordWebsite.withdraw')}</option></select></label>
+          <label className="block">{t('recordWebsite.change')}<select className="websites-input w-full" disabled={busy || Boolean(job)} value={action} onChange={event => { setAction(event.target.value as api.RecordWebsiteAction); resetReview(); }}><option value="publish">{t('recordWebsite.publish')}</option><option value="withdraw">{t('recordWebsite.withdraw')}</option></select></label>
+          {action === 'publish' && subitems.length > 0 && (
+            <label className="block">{t('recordWebsite.scope')}
+              <select className="websites-input w-full" disabled={busy || Boolean(job)} value={includeSubitems ? 'all' : 'single'}
+                onChange={event => { setIncludeSubitems(event.target.value === 'all'); setPreview(null); setError(''); }}>
+                <option value="single">{t('recordWebsite.single')}</option>
+                <option value="all">{t('recordWebsite.withSubitems', { total: subitems.length })}</option>
+              </select>
+            </label>
+          )}
           {!job && <button type="button" className="btn btn-gnosi-primary" disabled={busy || !destination || (action === 'withdraw' && !published)} onClick={() => { void review(); }}>{t('websites.reviewChanges')}</button>}
         </>}
         {preview && <><p className="websites-notice">{t('recordWebsite.wholeSite')}</p><p>{t('websites.expiresAt', { date: preview.expires_at })}</p><ul className="space-y-2">{preview.changes.map((change, index) => <li key={index}><strong>{t(`websites.changeKinds.${change.kind}`)}</strong> · {change.title}<p className="break-all websites-muted">{change.path}</p></li>)}</ul><button type="button" className="btn btn-gnosi-primary" disabled={busy} onClick={() => { void confirm(); }}>{t('recordWebsite.confirm')}</button></>}

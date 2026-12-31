@@ -26434,6 +26434,8 @@ export interface components {
             site_id: string;
             /** Site Name */
             site_name: string;
+            /** Subitem Ids */
+            subitem_ids?: string[];
             /** Target Id */
             target_id: string;
             /** Target Name */
@@ -26450,6 +26452,8 @@ export interface components {
             action: "publish" | "withdraw";
             /** Page Id */
             page_id: string;
+            /** Subitem Ids */
+            subitem_ids?: string[];
             /** Target Id */
             target_id: string;
         };

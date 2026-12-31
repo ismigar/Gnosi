@@ -10609,6 +10609,12 @@
     "tableNotPublishable": "Activez « Publiable sur le web » dans les paramètres de la table pour activer cette source."
   },
   "recordWebsite": {
+    "scope": "Que souhaitez-vous publier ?",
+    "single": "Uniquement cet enregistrement",
+    "withSubitems": "Cet enregistrement et tous ses sous-éléments ({{total}})",
+    "excluded": "Cet enregistrement est privé, à l’état de brouillon ou exclu par les filtres de la source du site web.",
+    "excludedSubitems": "Certains sous-éléments sont privés, à l’état de brouillon ou exclus par les filtres de la source du site web. Vous pouvez publier uniquement l’enregistrement principal.",
+    "changedSubitems": "Les sous-éléments ont changé. Rouvrez la fenêtre de publication.",
     "title": "Publication sur le site",
     "publish": "Publier sur le web…",
     "withdraw": "Retirer du site",

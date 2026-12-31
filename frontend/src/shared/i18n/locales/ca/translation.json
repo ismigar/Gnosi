@@ -10608,6 +10608,12 @@
     "tableNotPublishable": "Activa «Publicable al web» a la configuració de la taula per habilitar aquesta font."
   },
   "recordWebsite": {
+    "scope": "Què vols publicar?",
+    "single": "Només aquest registre",
+    "withSubitems": "Aquest registre i tots els subítems ({{total}})",
+    "excluded": "El registre és privat, és un esborrany o queda exclòs pels filtres de la font del web.",
+    "excludedSubitems": "Hi ha subítems privats, en esborrany o exclosos pels filtres de la font del web. Pots publicar només el registre principal.",
+    "changedSubitems": "Els subítems han canviat. Torna a obrir el diàleg de publicació.",
     "title": "Publicació al web",
     "publish": "Publica al web…",
     "withdraw": "Retira del web",
