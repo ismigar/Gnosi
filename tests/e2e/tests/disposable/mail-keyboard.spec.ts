@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { closeReaderWithEscape } from '../../support/close-reader-with-escape.ts';
 import { integrationsDocumentRoute, mailApiPath } from '../../support/api-routes.ts';
 import { installDisposableNetwork, seedDisposableBrowser } from '../../support/disposable-web.ts';
 
@@ -112,8 +113,7 @@ test('mail stays still during refresh and accepts shortcuts from the list and HT
   await popup.frameLocator('iframe').getByText('Text of First letter').click();
   await popup.keyboard.press('PageDown');
   await expect.poll(() => popup.locator('[data-role="mail-viewer-scroll"]').evaluate(node => node.scrollTop)).toBeGreaterThan(0);
-  await popup.keyboard.down('Escape');
-  await expect.poll(() => popup.isClosed()).toBe(true);
+  await closeReaderWithEscape(popup, page);
   await expect(list).toBeFocused();
   await page.bringToFront();
   // The compact layout displays only the list or the reader at once.
@@ -132,8 +132,7 @@ test('mail stays still during refresh and accepts shortcuts from the list and HT
   await page.keyboard.press('Meta+Enter');
   const detached = await compact;
   await expect(detached.frameLocator('iframe').getByText('Text of Another letter')).toBeVisible();
-  await detached.keyboard.down('Escape');
-  await expect.poll(() => detached.isClosed()).toBe(true);
+  await closeReaderWithEscape(detached, page);
   await expect(list).toBeVisible();
   await expect(list).toBeFocused();
   await page.bringToFront();
