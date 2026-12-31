@@ -1,12 +1,13 @@
 import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
 import { useTranslation } from 'react-i18next';
-import { CheckCircle2, Filter, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 
 import type { Contact, ContactQuery } from '../../../shared/api/contacts';
 import { ContactAvatar } from '../../../shared/ui/avatars/ContactAvatar';
 
 
 export interface ContactListProps {
+  readonly sources?: readonly string[];
   readonly contacts: readonly Contact[];
   readonly filter: ContactQuery;
   readonly loading?: boolean;
@@ -19,169 +20,87 @@ export interface ContactListProps {
 /** Render contact filters and the selectable master list. */
 export default function ContactList({
   contacts,
+  sources = [],
   selectedId,
   onSelect,
   filter,
   onFilterChange,
   loading = false,
 }: ContactListProps) {
-  const { t } = useTranslation();
-
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language;
+  const initial = (name: string) => name.trim().charAt(0).toLocaleUpperCase(locale) || '#';
+  const selector = 'min-w-0 flex-1 rounded-[var(--radius-sm)] border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2 py-1.5 text-xs text-[var(--text-primary)]';
   return (
-    <div
-      className="contact-list"
-      style={{
-        background: 'var(--bg-primary)',
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-      }}
-    >
-      <div
-        className="contact-list__filters"
-        style={{
-          background: 'var(--bg-primary)',
-          borderBottom: '1px solid var(--border-primary)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '8px',
-          padding: '12px 16px',
-        }}
-      >
+    <div className="contact-list flex h-full flex-col bg-[var(--bg-primary)]">
+      <div className="contact-list__filters flex flex-col gap-2 border-b border-[var(--border-primary)] p-3">
         <div className="workspace-list-search">
           <Search size={14} aria-hidden="true" />
-          <input
-            type="text"
-            placeholder={t('contacts.search_placeholder', 'Search contacts...')}
-            aria-label={t('contacts.search_placeholder', 'Search contacts...')}
-            value={filter.search ?? ''}
-            onChange={(event) => {
-              onFilterChange({ ...filter, search: event.target.value });
-            }}
-          />
+          <input type="search" placeholder={t('contacts.search_placeholder', 'Search contacts...')}
+            aria-label={t('contacts.search_placeholder', 'Search contacts...')} value={filter.search ?? ''}
+            onChange={event => { onFilterChange({ ...filter, search: event.target.value }); }} />
         </div>
-        <div style={{ alignItems: 'center', display: 'flex', position: 'relative' }}>
-          <Filter
-            size={12}
-            style={{
-              color: 'var(--text-tertiary)',
-              left: '10px',
-              opacity: 0.6,
-              position: 'absolute',
-            }}
-          />
-          <select
-            value={filter.type ?? ''}
-            onChange={(event) => {
-              onFilterChange({ ...filter, type: event.target.value });
-            }}
-            aria-label={t('contacts.filter_type', 'Filter contacts by type')}
-            style={{
-              appearance: 'none',
-              background: 'var(--bg-secondary)',
-              border: '1px solid var(--border-primary)',
-              borderRadius: '6px',
-              color: 'var(--text-primary)',
-              cursor: 'pointer',
-              fontSize: '12px',
-              outline: 'none',
-              padding: '6px 10px 6px 32px',
-              width: '100%',
-            }}
-          >
+        <div className="flex gap-2">
+          {Boolean(sources.length || filter.source) && (
+            <select className={selector} style={{ flexGrow: 1.4, fontSize: 13 }} value={filter.source ?? ''} aria-label={t('contacts.source_label', 'Source')}
+              onChange={event => { onFilterChange({ ...filter, source: event.target.value }); }}>
+              <option value="">{t('contacts.all_sources', 'All sources')}</option>
+              {sources.map(source => <option key={source} value={source}>
+                {source === 'local' ? t('contacts.source_local', 'Gnosi (Local)') : source}
+              </option>)}
+            </select>
+          )}
+          <select className={selector} style={{ fontSize: 13 }} value={filter.type ?? ''} aria-label={t('contacts.filter_type', 'Filter contacts by type')}
+            onChange={event => { onFilterChange({ ...filter, type: event.target.value }); }}>
             <option value="">{t('contacts.filter_all', 'All')}</option>
             <option value="personal">{t('contacts.type_personal', 'Personal')}</option>
             <option value="b2b">{t('contacts.type_business', 'Business')}</option>
           </select>
         </div>
       </div>
-
-      <div
-        className="contact-list__items" data-visit-scroll="contacts"
-        style={{
-          display: 'flex',
-          flex: 1,
-          flexDirection: 'column',
-          gap: '2px',
-          overflowY: 'auto',
-          padding: '8px',
-        }}
-      >
-        {loading
-          ? (
-              <div style={{ color: 'var(--text-tertiary)', padding: '32px 16px', textAlign: 'center' }}>
-                <LoadingIndicator className="text-xs">{t('common.status.loading')}</LoadingIndicator>
-              </div>
-            )
+      <div className="contact-list__items min-h-0 flex-1 overflow-y-auto px-2" data-visit-scroll="contacts">
+        {loading && contacts.length === 0
+          ? <LoadingIndicator className="text-xs">{t('common.status.loading')}</LoadingIndicator>
           : contacts.length === 0
-            ? (
-                <div style={{ padding: '48px 16px', textAlign: 'center' }}>
-                  <p style={{ color: 'var(--text-tertiary)', fontSize: '13px' }}>
-                    {t('contacts.no_contacts', "You don't have any contacts yet.")}
-                  </p>
-                </div>
-              )
-            : contacts.map((contact) => {
-                const selected = selectedId === contact.id;
-                return (
-                  <button
-                    type="button"
-                    key={contact.id}
-                    aria-current={selected ? 'true' : undefined}
-                    className={selected ? 'bg-[var(--mail-row-selected)]' : 'hover:bg-[var(--bg-secondary)]'}
-                    onClick={() => {
-                      onSelect(contact);
-                    }}
-                    style={{
-                      alignItems: 'center',
-                      borderRadius: 'var(--radius-sm)',
-                      color: 'inherit',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      gap: '10px',
-                      padding: '8px 12px',
-                      textAlign: 'start',
-                      transition: 'background-color 0.1s ease',
-                      width: '100%',
-                    }}
-                  >
+            ? <p className="p-6 text-center text-sm text-[var(--text-secondary)]">
+                {filter.search || filter.type || filter.source
+                  ? t('contacts.no_matches', 'No matching contacts')
+                  : t('contacts.no_contacts', "You don't have any contacts yet.")}
+              </p>
+            : contacts.map((contact, index) => {
+              const selected = selectedId === contact.id;
+              const letter = initial(contact.name);
+              const previous = contacts[index - 1];
+              return (
+                <div key={contact.id}>
+                  {(!previous || letter !== initial(previous.name)) &&
+                    <div className="px-3 pt-3 pb-1 text-xs font-semibold text-[var(--text-secondary)]">{letter}</div>}
+                  <button type="button" aria-current={selected ? 'true' : undefined}
+                    className={`flex w-full cursor-pointer items-center gap-3 rounded-[var(--radius-sm)] px-3 py-2 text-start ${selected ? 'bg-[var(--mail-row-selected)]' : 'hover:bg-[var(--mail-row-hover)]'}`}
+                    onClick={() => { onSelect(contact); }}
+                    onKeyDown={event => {
+                      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+                      event.preventDefault();
+                      const row = event.currentTarget.parentElement;
+                      const next = event.key === 'ArrowDown' ? row?.nextElementSibling : row?.previousElementSibling;
+                      const button = next?.querySelector('button');
+                      button?.focus();
+                      button?.click();
+                    }}>
                     <ContactAvatar name={contact.name} email={contact.email} photoUrl={contact.photo_url} />
-
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ alignItems: 'center', display: 'flex', gap: '6px' }}>
-                        <p
-                          style={{
-                            color: 'var(--text-primary)',
-                            fontSize: '13px',
-                            fontWeight: selected ? '600' : '500',
-                            margin: 0,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {contact.name}
-                        </p>
-                        {contact.google_resource_name && (
-                          <CheckCircle2 size={10} style={{ color: '#4285f4', opacity: 0.8 }} />
-                        )}
-                      </div>
-                      <p
-                        style={{
-                          color: 'var(--text-secondary)',
-                          fontSize: '12px',
-                          margin: 0,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {contact.company || contact.email}
-                      </p>
-                    </div>
+                    <span className="min-w-0 flex-1">
+                      <span className={`block truncate text-[13px] ${selected ? 'font-semibold text-[var(--gnosi-link)]' : 'font-medium text-[var(--text-primary)]'}`}>{contact.name}</span>
+                      <span className="block truncate text-xs text-[var(--text-secondary)]">
+                        {contact.company || (contact.email === 'no-email@placeholder.local' ? contact.phone : contact.email) || contact.phone}
+                      </span>
+                    </span>
                   </button>
-                );
-              })}
+                </div>
+              );
+            })}
+      </div>
+      <div className="border-t border-[var(--border-primary)] p-2 text-center text-xs text-[var(--text-secondary)]" aria-live="polite">
+        {t('contacts.title', 'Contacts')} · {contacts.length}
       </div>
     </div>
   );

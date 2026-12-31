@@ -11,7 +11,7 @@ import type { MailViewerController } from './useMailViewerController';
 export function MailViewerContent({ controller }: { readonly controller: MailViewerController }) {
   const { t } = controller;
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar" data-role="mail-viewer-scroll">
+    <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar" data-role="mail-viewer-scroll" tabIndex={-1}>
       <div className="max-w-5xl mx-auto px-3 sm:px-4 pt-4">
         <h1 className="text-xl font-bold text-[var(--text-primary)] leading-tight mb-2 tracking-tight [overflow-wrap:anywhere]">{controller.mailData?.subject}</h1>
         <div className="flex flex-wrap gap-1.5 items-center mb-3">

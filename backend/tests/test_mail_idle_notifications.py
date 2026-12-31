@@ -25,16 +25,31 @@ def test_idle_inbox_changes(monkeypatch, tmp_path, updates, expected):
     imap.capability.return_value = ("OK", [b"IDLE"])
     imap.select.return_value = ("OK", [b"12"])
     imap._new_tag.return_value = b"A01"
-    lines = iter([b"+ idling\r\n", *(f"* {line}\r\n".encode() for line in updates)])
+    imap.tagged_commands = {}
+    imap._command_complete.return_value = ("OK", [])
+    imap.fetch.return_value = ("NO", [])
+    pending = {}
+    lines = iter(updates)
+    imap.response.side_effect = lambda name: (name, [pending.pop(name, None)])
+    monkeypatch.setattr("backend.domains.mail.sync.idle_push._buffered", lambda _: True)
+
+    def send(command):
+        if command.endswith(b" IDLE\r\n"):
+            pending["continuation"] = True
 
     def read():
+        if pending.pop("continuation", False):
+            return None
         line = next(lines, None)
         if line is None:
             stop.set()
             return b""
-        return line
+        number, kind, *args = line.split()
+        pending[kind] = " ".join([number, *args]).encode()
+        return line.encode()
 
-    imap.readline.side_effect = read
+    imap.send.side_effect = send
+    imap._get_response.side_effect = read
     monkeypatch.setattr(imap_sync_service, "_connect", lambda _: nullcontext(imap))
     monkeypatch.setattr("backend.services.plugin_access.plugins_enabled_now", lambda *a, **k: True)
     notify = Mock()

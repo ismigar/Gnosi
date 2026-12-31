@@ -12,6 +12,25 @@ import { installRemoteMailImageRecovery } from './mailRemoteImageRecovery';
 
 
 describe('mailViewerModel', () => {
+  it('renders only static Outlook reaction icons locally, before remote image consent', () => {
+    const register = vi.fn<(source: string) => string>(() => 'pending');
+    const base = 'https://outlook-1.cdn.office.net/assets/reaction/';
+    const known = ['like', 'heart', 'celebrate', 'laugh', 'surprised', 'sad'];
+    const other = [
+      base + 'like.png?id=123', base + 'other.png',
+      'https://outlook-1.cdn.office.net.example.org/assets/reaction/heart.png',
+      'https://example.test/celebrate.png',
+    ];
+    const html = [...known.map(name => base + name + '.png'), ...other]
+      .map(src => '<img alt="celebrate" src="' + src + '">').join('');
+    const source = buildMailHtmlDocument(html, { themeCss: '', registerRemoteSource: register });
+    const doc = new DOMParser().parseFromString(source, 'text/html');
+    expect(doc.body.textContent).toContain('👍❤️🎉😂😮😢');
+    expect(doc.querySelectorAll('img')).toHaveLength(other.length);
+    expect(register.mock.calls.map(call => call[0])).toEqual(other);
+    expect(source).not.toContain(base);
+  });
+
   it('removes scripts and inline handlers from remote HTML', () => {
     expect(sanitizeMailHtml('<p onclick="bad()">Safe</p><script>bad()</script>'))
       .toBe('<p >Safe</p>');
@@ -115,6 +134,23 @@ describe('mailViewerModel', () => {
     expect(doc.querySelector('p')?.textContent).toBe('A | B');
   });
 
+  it('keeps newsletter insets intact without dropping reply markers inside tables', () => {
+    const source = buildMailHtmlDocument(
+      '<table><tr><td><blockquote style="margin-left: 24px"><p>&nbsp;Editorial</p></blockquote>'
+      + '<blockquote type="cite">Reply</blockquote>'
+      + '<div class="gmail_quote"><blockquote>Gmail reply</blockquote></div>'
+      + '<blockquote>Thread<blockquote>Old reply</blockquote></blockquote></td></tr></table>',
+      { themeCss: '' },
+    );
+    const doc = new DOMParser().parseFromString(source, 'text/html');
+    const [inset, ...replies] = doc.querySelectorAll('blockquote');
+    expect(inset?.style.marginLeft).toBe('24px');
+    expect(inset?.style.borderLeft).toBe('');
+    expect(inset?.textContent).toBe('\u00a0Editorial');
+    expect(replies).toHaveLength(4);
+    for (const reply of replies) expect(reply.style.borderLeftWidth).toBe('3px');
+  });
+
   it('defers safe remote images, blocks unsafe sources and installs a restrictive CSP', () => {
     const source = buildMailHtmlDocument(
       '<base href="https://redirect.invalid/"><picture><source srcset="https://images.example.test/large.png"><img src="https://images.example.test/a.png" srcset="https://images.example.test/a-2x.png 2x"></picture><img src="https://user:secret@images.example.test/private.png">',
@@ -199,9 +235,14 @@ describe('mailViewerModel', () => {
     const offeredFallback = document.querySelector<HTMLElement>(
       '[data-gnosi-remote-image="recovery-offered"]',
     );
-    expect(offeredFallback?.style.inlineSize).toBe('320px');
-    expect(offeredFallback?.style.blockSize).toBe('180px');
-    expect(offeredFallback?.textContent).toContain('Quarterly chart');
+    expect(offeredFallback?.style.inlineSize).toBe('');
+    expect(offeredFallback?.style.blockSize).toBe('');
+    expect(offeredFallback?.getAttribute('title')).toContain('Quarterly chart');
+    const toggle = offeredFallback?.querySelector<HTMLButtonElement>('.gnosi-remote-image-icon');
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    toggle?.click();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+    expect(recoverSource).not.toHaveBeenCalled();
     document.querySelector<HTMLButtonElement>('.gnosi-remote-image-open-original')
       ?.click();
     expect(openOriginalSource).toHaveBeenCalledWith('remote-image-1');
@@ -219,9 +260,9 @@ describe('mailViewerModel', () => {
     expect(fallback?.getAttribute('role')).toBe('group');
     expect(fallback?.getAttribute('aria-label'))
       .toBe('Quarterly chart — Remote image unavailable');
-    expect(fallback?.textContent).toContain('Quarterly chart');
-    expect((fallback as HTMLElement | null)?.style.inlineSize).toBe('320px');
-    expect((fallback as HTMLElement | null)?.style.blockSize).toBe('180px');
+    expect(fallback?.getAttribute('title')).toContain('Quarterly chart');
+    expect((fallback as HTMLElement | null)?.style.inlineSize).toBe('');
+    expect((fallback as HTMLElement | null)?.style.blockSize).toBe('');
     expect(document.querySelector('img')).toBeNull();
     expect(releaseRecoveredSource).toHaveBeenCalledWith('blob:recovered-image');
     cleanup();
@@ -256,12 +297,12 @@ describe('mailViewerModel', () => {
       expect(document.querySelector('[data-gnosi-remote-image="unavailable"]'))
         .not.toBeNull();
     });
-    expect(document.body.textContent).toContain('The safe request timed out');
+    expect(document.querySelector('.gnosi-remote-image-icon')?.getAttribute('aria-label')).toContain('The safe request timed out');
     expect(document.querySelector('[data-gnosi-remote-image-reason="timeout"]'))
       .not.toBeNull();
-    expect(document.body.textContent).toContain('Remote chart');
+    expect(document.querySelector('.gnosi-remote-image-fallback')?.getAttribute('title')).toContain('Remote chart');
     expect(document.body.textContent).not.toContain('images.example.test');
-    const retryButton = document.querySelector<HTMLButtonElement>('button');
+    const retryButton = document.querySelector<HTMLButtonElement>('.gnosi-remote-image-recover');
     expect(retryButton?.textContent).toBe('Try again');
     retryButton?.click();
     await vi.waitFor(() => {
@@ -322,9 +363,9 @@ describe('mailViewerModel', () => {
       '[data-gnosi-remote-image="unavailable"]',
     );
     expect(document.querySelector('img')).toBeNull();
-    expect(fallback?.textContent).toContain('Inline logo');
-    expect(fallback?.style.inlineSize).toBe('120px');
-    expect(fallback?.style.blockSize).toBe('80px');
+    expect(fallback?.getAttribute('title')).toContain('Inline logo');
+    expect(fallback?.style.inlineSize).toBe('');
+    expect(fallback?.style.blockSize).toBe('');
   });
 
   it('keeps an inline image that completed before recovery monitoring began', () => {
@@ -378,9 +419,9 @@ describe('mailViewerModel', () => {
     expect(fallback?.getAttribute('role')).toBe('img');
     expect(fallback?.getAttribute('aria-label'))
       .toBe('Private tracking image — Remote image unavailable');
-    expect(fallback?.textContent).toContain('Private tracking image');
-    expect(fallback?.style.inlineSize).toBe('240px');
-    expect(fallback?.style.blockSize).toBe('90px');
+    expect(fallback?.getAttribute('title')).toContain('Private tracking image');
+    expect(fallback?.style.inlineSize).toBe('');
+    expect(fallback?.style.blockSize).toBe('');
     expect(fallback?.querySelector('button')).toBeNull();
   });
 });

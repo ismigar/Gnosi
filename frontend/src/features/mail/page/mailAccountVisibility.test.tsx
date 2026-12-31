@@ -1,4 +1,5 @@
 import { act, useEffect } from 'react';
+import { queryClient } from '../../../shared/api/query-client';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { useMailPageController, type MailPageController } from './useMailPageController';
@@ -15,7 +16,6 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 vi.mock('../../../shared/api/integrations', () => ({ fetchIntegrations: () => Promise.resolve(fixtures.disabledSelection
   ? { mail_accounts: [{ ...fixtures.accounts[0], enabled: false }], default_mail: fixtures.accounts[0].email }
   : { mail_accounts: fixtures.accounts }) }));
-vi.mock('../../../shared/api/query-client', () => ({ queryClient: { query: ({ queryFn }: { queryFn: (options: {signal: AbortSignal}) => unknown }) => queryFn({signal: new AbortController().signal}) } }));
 vi.mock('../../../shared/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }));
 vi.mock('../../../shared/api/mail', () => ({ fetchMailCounts: () => Promise.resolve({ INBOX: { unread: 2, total: 3 } }), moveMailMessage: vi.fn() }));
 vi.mock('../../../shared/ui/layout/AppHeader', () => ({ AppHeader: () => <header /> }));
@@ -34,9 +34,28 @@ function Harness() {
 }
 async function update(operation: () => void) {
   await act(async () => { operation(); await Promise.resolve(); });
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
 }
 const visibilityKey = defineStorageKey('mail.hiddenAccounts', stringStorageCodec);
-afterEach(() => { removeStorage(visibilityKey); fixtures.lists.length = 0; fixtures.disabledSelection = false; });
+afterEach(() => { queryClient.clear(); removeStorage(visibilityKey); fixtures.lists.length = 0; fixtures.disabledSelection = false; });
+
+it('closes the old reader when changing accounts even if both inboxes reuse a UID', async () => {
+  window.matchMedia = vi.fn().mockReturnValue({ matches: false });
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const mail = { id: 'imap_42', source: 'imap', imap_folder: 'INBOX', imap_uid: '42', account: fixtures.accounts[0].email };
+  try {
+    await update(() => { root.render(<Harness />); });
+    await update(() => { current.setSelectedAccount(fixtures.accounts[0]); });
+    await update(() => { current.handleMailSelected(mail); });
+    expect(current.selectedMail).toMatchObject(mail);
+    await update(() => { current.setSelectedAccount(fixtures.accounts[1]); });
+    await update(() => { current.setMessages([{ ...mail, account: fixtures.accounts[1].username }]); });
+    expect(current.selectedMail).toBeNull();
+    expect(host.querySelector('article')).toBeNull();
+  } finally { act(() => { root.unmount(); }); host.remove(); }
+});
 
 it('applies persistent visibility to every list scope, counts and detail, including all accounts off', async () => {
   window.matchMedia = vi.fn().mockReturnValue({ matches: false });

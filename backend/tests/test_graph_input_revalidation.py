@@ -621,3 +621,35 @@ def test_contextual_vault_scopes_registry_sidecars_and_suggestions(monkeypatch, 
     assert next(node for node in updated_b["nodes"] if node["id"] == "shared")["label"] == "B updated"
     assert build(vault_a) is graph_a
     assert next(node for node in graph_a["nodes"] if node["id"] == "shared")["label"] == "A"
+
+
+def test_graph_omits_brain_infrastructure_but_keeps_manual_and_reading_pages(monkeypatch, tmp_path):
+    cls = service.GraphService
+    cfg = Config(paths={"VAULT": tmp_path, "GNOSI_CONFIG": tmp_path / ".gnosi"}, colors={}, app={})
+    pages = []
+    for key in ("manual", "reading", "log", "schema", "general-index", "dimension-index", "resource-index", "offline"):
+        page = tmp_path / f"{key}.md"
+        role = "" if key in ("manual", "reading", "offline") else f"llm_wiki_role: {key}\n"
+        managed = "" if key == "manual" else "llm_wiki_managed: true\n"
+        body = "<!-- gnosi:llm-wiki:start log -->\n[[manual]]\n<!-- gnosi:llm-wiki:end log -->" if key == "offline" else "[[log]]"
+        if key == "manual":
+            body += " [[missing]] [[schema|Alias]]"
+        page.write_text(f"---\nid: {key}\ntitle: Brain log\ntable_id: brain\n{role}{managed}---\n{body}")
+        pages.append((page, page.stat().st_mtime))
+    monkeypatch.setattr(service, "load_params", lambda **_: cfg)
+    monkeypatch.setattr(service, "_resolve_active_vault_path", lambda _: tmp_path)
+    monkeypatch.setattr(service, "indexed_markdown_files", lambda _: pages)
+    monkeypatch.setattr(cache_inputs, "read_contact_nodes", lambda _: [])
+    monkeypatch.setattr(cls, "_load_registry", lambda _: {})
+    monkeypatch.setattr(cls, "_NODE_CACHE_LOADED", {str(tmp_path)})
+    monkeypatch.setattr(cls, "_NODE_DATA_CACHE", {})
+    monkeypatch.setattr(cls, "_save_node_cache", lambda path: None)
+    result = cls().build_unified_graph()
+    assert {n["id"] for n in result["nodes"] if n["kind"] != "unresolved"} == {"manual", "reading"}
+    assert [n["label"] for n in result["nodes"] if n["kind"] == "unresolved"] == ["missing"]
+    assert len(result["edges"]) == 1
+    # Simulate the cache persisted by the previous version, before block detection.
+    for row in cls._NODE_DATA_CACHE.values():
+        row.pop("brain_block", None)
+    monkeypatch.setattr(cls, "_graph_cache", {})
+    assert cls().build_unified_graph()["nodes"] == result["nodes"]

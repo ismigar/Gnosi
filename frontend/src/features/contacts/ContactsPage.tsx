@@ -1,5 +1,9 @@
+import { ContactMailComposer } from '../mail';
+import { usePlugins } from '../../shared/plugins/usePlugins';
+import { groupContacts, matchesFilter } from './contactGroups';
 import { useVisitState } from '../../shared/routing/visits';
 import {
+  Suspense,
   useEffect,
   useMemo,
   useState,
@@ -33,6 +37,7 @@ import {
 
 
 interface DeleteContactState {
+  readonly number?: string;
   readonly contactId: string | null;
   readonly isOpen: boolean;
 }
@@ -46,7 +51,10 @@ function describeError(error: unknown): string {
 
 /** Coordinate the contact master list, details, and editor panes. */
 export default function ContactsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language;
+  const { isEnabled } = usePlugins();
+  const [recipient, setRecipient] = useState('');
   const [selectedId, setSelectedId] = useVisitState('contacts.id', () => new URLSearchParams(window.location.search).get('contact'));
   const [selection, setSelection] = useState<Contact | null>(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -56,7 +64,7 @@ export default function ContactsPage() {
     contactId: null,
     isOpen: false,
   });
-  const contactsQuery = useContacts(filter);
+  const contactsQuery = useContacts({});
   const integrationsQuery = useIntegrations();
   const createContact = useCreateContact();
   const updateContact = useUpdateContact();
@@ -65,9 +73,15 @@ export default function ContactsPage() {
     () => buildContactIntegrationCatalog(integrationsQuery.data),
     [integrationsQuery.data],
   );
-  const contacts = contactsQuery.data ?? [];
-  const selectedContact = contacts.find(contact => contact.id === selectedId) ?? (selection?.id === selectedId ? selection : null);
-  const displayedContact = selectedContact;
+  const groups = useMemo(() => groupContacts(contactsQuery.data ?? []), [contactsQuery.data]);
+  const sources = useMemo(() => [...new Set(contactsQuery.data?.map(item => item.source))].sort(), [contactsQuery.data]);
+  const order = useMemo(() => new Intl.Collator(locale, { sensitivity: 'base' }), [locale]);
+  const contacts = useMemo(() => groups.filter(group => matchesFilter(group.members, filter))
+    .map(group => group.contact).sort((a, b) => order.compare(a.name, b.name)), [groups, filter, order]);
+  const selectedGroup = groups.find(group => group.members.some(item => item.id === selectedId));
+  const selectedContact = selectedGroup?.members.find(item => item.id === selectedId)
+    ?? (selection?.id === selectedId ? selection : null);
+  const displayedContact = selectedGroup?.contact ?? selectedContact;
   const setSelectedContact = (contact: Contact | null): void => { setSelectedId(contact?.id ?? null); setSelection(contact); };
   const hasActivePane = isEditing || selectedContact !== null;
 
@@ -110,7 +124,7 @@ export default function ContactsPage() {
       return true;
     }
     return false;
-  }, hasActivePane);
+  }, hasActivePane && !recipient);
 
   const handleSave = async (formData: ContactWriteInput): Promise<void> => {
     try {
@@ -151,6 +165,7 @@ export default function ContactsPage() {
       <AppHeader icon={Users} title={t('contacts.title', 'Contacts')}>
         <button
           type="button"
+          disabled={Boolean(recipient) || isEditing}
           onClick={handleCreateNew}
           className="gnosi-button gnosi-button--primary hover:opacity-90"
         >
@@ -160,12 +175,13 @@ export default function ContactsPage() {
       </AppHeader>
 
       <div className="contacts-split">
-        <div className={`contacts-master ${hasActivePane ? 'contacts-master--inactive' : ''}`}>
+        <div inert={Boolean(recipient) || isEditing} className={`contacts-master ${hasActivePane ? 'contacts-master--inactive' : ''}`}>
           <div className="flex-1 overflow-hidden">
             <ContactList
+              sources={sources}
               contacts={contacts}
-              selectedId={selectedContact?.id}
-              onSelect={handleSelectContact}
+              selectedId={displayedContact?.id}
+              onSelect={(row) => { handleSelectContact(groups.find(group => group.contact === row)?.members[0] ?? row); }}
               filter={filter}
               onFilterChange={setFilter}
               loading={contactsQuery.isFetching}
@@ -174,7 +190,11 @@ export default function ContactsPage() {
         </div>
 
         <div className={`contacts-detail-pane ${hasActivePane ? 'contacts-detail-pane--active' : ''}`}>
-          {isEditing
+          {recipient ? (
+            <Suspense fallback={<div className="p-6">{t('common.loading', 'Loading…')}</div>}>
+              <ContactMailComposer to={recipient} close={() => { setRecipient(''); }} />
+            </Suspense>
+          ) : isEditing
             ? (
                 <ContactForm
                   contact={isCreating ? null : selectedContact}
@@ -188,12 +208,14 @@ export default function ContactsPage() {
               ? (
                   <ContactDetail
                     contact={displayedContact}
-                    onEdit={() => {
-                      setSelectedContact(displayedContact);
+                    compose={isEnabled('mail') ? setRecipient : undefined}
+                    members={selectedGroup?.members}
+                    onEdit={(original) => {
+                      setSelectedContact(original);
                       setIsEditing(true);
                     }}
-                    onDelete={(contactId: string) => {
-                      setDeleteModal({ contactId, isOpen: true });
+                    onDelete={(contactId, number) => {
+                      setDeleteModal({ contactId, number, isOpen: true });
                     }}
                     onBack={() => {
                       setSelectedContact(null);
@@ -203,10 +225,10 @@ export default function ContactsPage() {
               : (
                   <div className="h-full flex items-center justify-center p-10 text-center">
                     <div>
-                      <div className="mb-4 inline-flex p-6 rounded-full border border-dashed border-[var(--border-primary)]">
-                        <Users size={48} strokeWidth={1} className="text-[var(--text-secondary)]" />
+                      <div className="mb-3 inline-flex text-[var(--text-secondary)]">
+                        <Users size={32} strokeWidth={1} className="text-[var(--text-secondary)]" />
                       </div>
-                      <p className="text-base text-[var(--text-secondary)]">
+                      <p className="text-sm text-[var(--text-secondary)]">
                         {t(
                           'contacts.select_hint',
                           'Select a contact to view details',
@@ -224,7 +246,9 @@ export default function ContactsPage() {
           setDeleteModal({ contactId: null, isOpen: false });
         }}
         onConfirm={executeDelete}
-        title={t('common.confirm_delete_records', 'Delete Records')}
+        title={[t('common.confirm_delete_records', 'Delete Records'),
+          selectedGroup?.members.find(item => item.id === deleteModal.contactId)?.source, deleteModal.number,
+        ].filter(Boolean).join(' · ')}
         message={t(
           'common.confirm_delete',
           'Are you sure you want to delete this record? This action cannot be undone.',

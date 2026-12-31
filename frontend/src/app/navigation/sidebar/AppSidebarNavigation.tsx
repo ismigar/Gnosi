@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { lazy, Suspense, useState, type RefObject } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
     Gauge,
@@ -17,6 +17,8 @@ import {
     type SidebarNavItem,
 } from './appSidebarModel';
 
+
+const MailInboxBadge = lazy(() => import('../../../features/mail').then(mail => mail.loadMailInboxBadge()));
 
 interface SidebarRailProps {
     readonly items: readonly SidebarNavItem[];
@@ -37,17 +39,21 @@ export function SidebarRail({
     showQuickAccess,
 }: SidebarRailProps) {
     const { t } = useTranslation();
+    const [unread, setUnread] = useState<number>();
     return <div
         className="app-sidebar__nav"
         aria-label={t('sidebar.pinned_applications', 'Pinned applications')}
     >
         {items.map(({ to, icon: Icon, labelKey, shortcut }) => {
             const label = t(labelKey);
+            const description = to === '/mail' && unread
+                ? t('sidebar.notifications.unread_count', '{{count}} unread', { count: unread }) : undefined;
             return <NavLink
                 key={to}
                 to={legacyBrowserPathToCanonical(to)}
                 end={to === '/'}
-                title={label}
+                title={description ? label + ' · ' + description : label}
+                aria-description={description}
                 data-gnosi-tooltip-shortcut={shortcut || undefined}
                 aria-label={label}
                 onPointerEnter={() => { void preloadApplicationRoute(to); }}
@@ -59,6 +65,7 @@ export function SidebarRail({
                 )}
             >
                 <Icon size={16} strokeWidth={1.5} />
+                {to === '/mail' && <Suspense fallback={null}><MailInboxBadge onChange={setUnread} /></Suspense>}
             </NavLink>;
         })}
         {showQuickAccess ? <button
@@ -152,6 +159,7 @@ interface QuickAccessMenuProps {
 
 export function QuickAccessMenu({ items, navigationRef, onSelect }: QuickAccessMenuProps) {
     const { t } = useTranslation();
+    const [unread, setUnread] = useState<number>();
     return <nav
         ref={navigationRef}
         className="app-quick-access"
@@ -161,11 +169,14 @@ export function QuickAccessMenu({ items, navigationRef, onSelect }: QuickAccessM
     >
         {items.map(({ to, icon: Icon, labelKey }) => {
             const label = t(labelKey);
+            const description = to === '/mail' && unread
+                ? t('sidebar.notifications.unread_count', '{{count}} unread', { count: unread }) : undefined;
             return <NavLink
                 key={to}
                 to={legacyBrowserPathToCanonical(to)}
                 role="menuitem"
-                title={label}
+                title={description ? label + ' · ' + description : label}
+                aria-description={description}
                 aria-label={label}
                 onPointerEnter={() => { void preloadApplicationRoute(to); }}
                 onFocus={() => { void preloadApplicationRoute(to); }}
@@ -176,6 +187,7 @@ export function QuickAccessMenu({ items, navigationRef, onSelect }: QuickAccessM
                 )}
             >
                 <Icon size={16} strokeWidth={1.5} />
+                {to === '/mail' && <Suspense fallback={null}><MailInboxBadge onChange={setUnread} /></Suspense>}
             </NavLink>;
         })}
     </nav>;

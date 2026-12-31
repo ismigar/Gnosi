@@ -120,7 +120,11 @@ def _graph(method: str, path: str, token: str, **kwargs: Any) -> http.Response:
 
 
 def _authed_get(email: str, path: str, **kwargs: Any) -> dict[str, Any] | None:
-    """GET with automatic token refresh on 401."""
+    return _authed_read(email, "get", path, **kwargs)
+
+
+def _authed_read(email: str, method: str, path: str, **kwargs: Any) -> dict[str, Any] | None:
+    """Read Graph JSON with automatic token refresh on 401."""
     from backend.services.integration_manager import integration_manager
 
     account = integration_manager.get_mail_account(email)
@@ -131,13 +135,13 @@ def _authed_get(email: str, path: str, **kwargs: Any) -> dict[str, Any] | None:
         token = _refresh_token(account)
     if not token:
         return None
-    resp = _graph("get", path, token, **kwargs)
+    resp = _graph(method, path, token, **kwargs)
     if resp.status_code == 401 and account.get("refresh_token"):
         token = _refresh_token(account)
         if token:
-            resp = _graph("get", path, token, **kwargs)
+            resp = _graph(method, path, token, **kwargs)
     if not resp.ok:
-        log.error(f"[Microsoft] GET {path} → {resp.status_code}: {resp.text[:200]}")
+        log.error(f"[Microsoft] {method} {path} → {resp.status_code}: {resp.text[:200]}")
         return None
     payload = resp.json()
     return payload if isinstance(payload, dict) else None
@@ -373,19 +377,33 @@ def microsoft_get_inline_parts(
 
 
 def microsoft_get_counts(email: str) -> dict[str, dict[str, int]]:
-    data = _authed_get(email, "/me/mailFolders", params={"$top": 20}, timeout=20)
+    # Well-known paths survive localized display names. Match All Mail to
+    # /me/messages instead of counting just the inbox or summing search folders.
+    paths = {
+        key: f"/me/mailFolders/{name}?$select=totalItemCount,unreadItemCount"
+        for name, key in _WELL_KNOWN_FOLDERS.items()
+    }
+    paths["total"] = "/me/messages?$count=true&$select=id&$top=1"
+    paths["unread"] = paths["total"] + "&$filter=isRead%20eq%20false"
+    requests = [{"id": key, "method": "GET", "url": path} for key, path in paths.items()]
+    data = _authed_read(email, "post", "/$batch", json={"requests": requests}, timeout=20)
+    unavailable = "Microsoft mail folder counts are temporarily unavailable"
     if not data:
-        raise RuntimeError("Microsoft mail folder counts are temporarily unavailable")
+        raise RuntimeError(unavailable)
+    results = {item["id"]: item for item in data.get("responses", [])}
     counts: dict[str, dict[str, int]] = {}
-    for folder in data.get("value", []):
-        key = _WELL_KNOWN_FOLDERS.get(folder.get("wellKnownName", "").lower())
-        if key:
-            counts[key] = {
-                "total": folder.get("totalItemCount", 0),
-                "unread": folder.get("unreadItemCount", 0),
-            }
-    counts["all"] = counts.get("INBOX", {"total": 0, "unread": 0})
-    counts["NOT_ARCHIVED"] = counts.get("INBOX", {"total": 0, "unread": 0})
+    for key in paths:
+        item = results.get(key, {})
+        if item.get("status") == 404 and key not in ("INBOX", "total", "unread"):
+            continue
+        if item.get("status") != 200:
+            raise RuntimeError(unavailable)
+        body = item.get("body", {})
+        if key in ("total", "unread"):
+            counts.setdefault("all", {})[key] = body["@odata.count"]
+        else:
+            counts[key] = {"total": body["totalItemCount"], "unread": body["unreadItemCount"]}
+    counts["NOT_ARCHIVED"] = counts["INBOX"]
     return counts
 
 
@@ -464,6 +482,20 @@ def microsoft_reply_message(
     attachments: list[MimeAsset] | None = None,
     inline_images: list[InlineImage] | None = None,
 ) -> bool:
+    from backend.domains.mail.services.reactions import reaction_emoji
+
+    reaction = reaction_emoji(body) if not (attachments or inline_images or cc or bcc) else None
+    if reaction:
+        # Graph /reply uses Reply-To when present. Never let a different
+        # mailbox receive a reaction confirmed for the displayed sender.
+        original = _authed_get(email, f"/me/messages/{message_id}", params={"$select": "from,replyTo"})
+        if not original or not to:
+            return False
+        targets = original.get("replyTo") or [original.get("from") or {}]
+        if len(targets) != 1 or targets[0].get("emailAddress", {}).get("address", "").casefold() != to.casefold():
+            return False
+        return _authed_post(email, f"/me/messages/{message_id}/reply", {"comment": reaction})
+
     is_html = body.strip().startswith("<")
     payload: dict[str, Any] = {
         "comment": body,

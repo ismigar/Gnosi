@@ -18,6 +18,8 @@ source_paths:
   - frontend/src/shared/api/mail.ts
   - frontend/src/shared/api/mail-specialized.ts
 tests:
+  - frontend/src/features/mail/startupInbox.test.ts
+  - tests/e2e/tests/disposable/mail-sidebar-counts.spec.ts
   - backend/tests/test_mail_move_identity.py
   - backend/tests/test_mail_cache_scope.py
   - backend/tests/test_mail_archive_listing.py
@@ -356,3 +358,9 @@ Triar una reacció envia immediatament una resposta a l’únic remitent del mis
 Sis URL exactes d’imatges de l’Outlook es representen amb emojis locals sense accedir a la xarxa. Les altres imatges segueixen la política d’imatges remotes. Una resposta `text/plain` per si sola no acredita que el contingut sigui una imatge segura. El servei valida les dades de la imatge de mapa de bits i retorna el tipus comprovat.
 
 A `MailBody.tsx`, `fitMailLayout` conserva les amplades màximes i les consultes de mitjans CSS del remitent i limita cada taula i imatge a l’amplada del panell. Si el navegador ho admet, utilitza les mides intrínseques. En mode de lectura, `normalizeMailQuotes` conserva els requadres independents dins d’una cel·la si no hi ha indicis d’una resposta. `mail-reader-responsiveness.spec.ts` comprova la disposició dins d’un contenidor de 280 px amb els temes clar i fosc. A banda, canvia manualment l’amplada de la finestra de Gnosi i comprova que les taules hi càpiguen i els logotips mantinguin els límits de mida.
+
+## Preparació de la safata d’entrada a l’inici
+
+`prepareInbox` prepara les deu primeres converses visibles sense marcar-les com a llegides. La bústia pot reutilitzar les peticions pendents només si coincideixen l’espai de treball, el vault, l’usuari i els comptes. Per baixar imatges externes a l’inici cal activar la descàrrega automàtica i disposar de la informació completa del fil. Confiar en un remitent concret no activa aquestes descàrregues.
+
+Per comprovar el traspàs, obre una conversa preparada i verifica que el recompte de missatges sense llegir només canviï quan l’obris. Canvia de compte durant la càrrega i comprova que la bústia nova només mostri els seus missatges.

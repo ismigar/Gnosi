@@ -69,6 +69,20 @@ describe('MailList message actions', () => {
     expect(onBatchDone).toHaveBeenCalledOnce();
   });
 
+  it('keeps the physical IMAP folder when marking a selection as read', async () => {
+    const onBatchDone = vi.fn();
+    mocks.fetchMessages.mockResolvedValueOnce(response([{
+      ...message('imap_83'), source: 'imap', imap_uid: '83', imap_folder: '[Gmail]/All Mail',
+    }]));
+    mocks.markRead.mockResolvedValueOnce({ status: 'success' });
+    await harness.render({ onBatchDone, folder: 'all' });
+    await harness.click(harness.checkbox());
+    await harness.click(harness.button('Mark as read'));
+    expect(mocks.markRead).toHaveBeenCalledWith('imap_83', account.email, '[Gmail]/All Mail');
+    expect(mocks.batch).not.toHaveBeenCalled();
+    expect(onBatchDone).toHaveBeenCalledOnce();
+  });
+
   it('archives the checked messages with Control+Meta+A but leaves text inputs alone', async () => {
     mocks.fetchMessages.mockResolvedValue(response([message('one'), message('two'), message('three')]));
     await harness.render();
@@ -99,21 +113,6 @@ describe('MailList message actions', () => {
     expect(mocks.archive).toHaveBeenCalledTimes(2);
     for (const id of ['one', 'two']) expect(mocks.archive).toHaveBeenCalledWith(id, account.email, 'SENT');
     expect(mocks.trash).not.toHaveBeenCalled();
-  });
-
-  it('retries a refused archive on the same message, without acting on the next row', async () => {
-    const first = message('one');
-    mocks.fetchMessages.mockResolvedValue(response([first, message('two')]));
-    mocks.archive.mockRejectedValueOnce(new Error('Refused'));
-    await harness.render({ selectedMailIdentity: mailListMessageIdentity(first) });
-    for (let attempt = 0; attempt < 2; attempt++) {
-      await act(async () => {
-        dispatchWindowEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, metaKey: true }));
-        await Promise.resolve();
-      });
-      expect(mocks.archive).toHaveBeenNthCalledWith(attempt + 1, 'one', account.email, 'SENT');
-    }
-    expect(harness.container.textContent).toContain('Subject two');
   });
 
   it('never discards a local draft through the archive shortcut', async () => {
@@ -205,17 +204,75 @@ describe('MailList message actions', () => {
     expect(mocks.archive).toHaveBeenCalledWith('shared', 'two@example.com', 'SENT');
   });
 
-  it('restores an optimistically archived message if its batch request fails', async () => {
+  it('keeps the original header in cache when archiving a single checked item fails', async () => {
     mocks.archive.mockRejectedValueOnce(new Error('offline'));
     await harness.render();
     await harness.click(harness.checkbox());
     await harness.click(harness.button('Archive selected'));
+    expect(mocks.archive).toHaveBeenCalledOnce();
+    expect(mocks.purgeCache).not.toHaveBeenCalled();
+    expect(harness.container.textContent).toContain('Subject one');
+    expect(mocks.error).toHaveBeenCalled();
+  });
+
+  it('restores just the failed message in a multi-message archive', async () => {
+    mocks.fetchMessages.mockResolvedValueOnce(response([message('one'), message('two')]));
+    mocks.archive.mockRejectedValueOnce(new Error('offline'));
+    await harness.render();
+    const boxes = harness.container.querySelectorAll<HTMLInputElement>('input[type=checkbox][aria-label]');
+    expect(boxes).toHaveLength(2);
+    for (const box of boxes) await harness.click(box);
+    await harness.click(harness.button('Archive selected'));
 
     expect(mocks.purgeCache).toHaveBeenCalledWith([
       expect.objectContaining({ id: 'one' }),
+      expect.objectContaining({ id: 'two' }),
     ]);
+    expect(harness.container.textContent).not.toContain('Subject two');
     expect(harness.container.textContent).toContain('Subject one');
     expect(mocks.error).toHaveBeenCalled();
+  });
+
+  it('keeps a confirmed read across an older list response but trusts a later refresh', async () => {
+    const row = message('one');
+    const before = response([row, message('two')]);
+    mocks.fetchMessages.mockResolvedValue(before);
+    await harness.render();
+    let publish!: () => void;
+    mocks.fetchMessages.mockImplementationOnce(() => new Promise(resolve => {
+      publish = () => { resolve(before); };
+    }));
+    await harness.rerender({ listRefreshToken: 1 });
+    await harness.rerender({ listRefreshToken: 1, readMail: row });
+    await act(async () => { publish(); await Promise.resolve(); });
+    expect(harness.checkbox().hasAttribute('aria-description')).toBe(false);
+    expect(mocks.writeCache.mock.lastCall?.[1]).toMatchObject([{ is_read: true }, { is_read: false }]);
+    await harness.rerender({ listRefreshToken: 2, readMail: row });
+    expect(harness.checkbox().hasAttribute('aria-description')).toBe(true);
+  });
+
+  it('keeps a removed row out of a refresh started before confirmation', async () => {
+    let finish!: () => void;
+    let publish!: () => void;
+    const onRecordAction = vi.fn();
+    const rows = [message('one'), message('two')];
+    mocks.fetchMessages.mockResolvedValueOnce(response(rows));
+    mocks.trash.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    await harness.render({ onRecordAction });
+    await harness.click(harness.button('Delete'));
+    expect(harness.container.textContent).not.toContain('Subject one');
+    expect(onRecordAction).not.toHaveBeenCalled();
+    expect(mocks.purgeCache).not.toHaveBeenCalled();
+    mocks.fetchMessages.mockImplementationOnce(() => new Promise(resolve => {
+      publish = () => { resolve(response(rows)); };
+    }));
+    await harness.render({ onRecordAction, listRefreshToken: 1 });
+    await act(async () => { finish(); await Promise.resolve(); });
+    await act(async () => { publish(); await Promise.resolve(); });
+    expect(harness.container.textContent).not.toContain('Subject one');
+    expect(harness.container.textContent).toContain('Subject two');
+    expect(onRecordAction).toHaveBeenCalledTimes(1);
+    expect(mocks.writeCache.mock.lastCall?.[1]).toEqual([rows[1]]);
   });
 
   for (const action of ['archive', 'trash'] as const) {

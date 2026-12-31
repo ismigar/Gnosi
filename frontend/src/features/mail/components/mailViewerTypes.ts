@@ -146,6 +146,11 @@ export interface MailActionExtra {
 
 
 export interface MailViewerProps {
+  readonly warningsFor?: (row: MailViewerMessage) => ReadonlySet<string> | undefined;
+  readonly nearbyMail?: readonly MailViewerMessage[];
+  readonly activeFolder?: string | null;
+  readonly imageWarnings?: ReadonlySet<string>;
+  readonly latestMail?: MailViewerMessage | null;
   readonly account?: MailViewerAccount | null;
   readonly mail?: MailViewerMessage | null;
   readonly listStarred?: boolean | null;

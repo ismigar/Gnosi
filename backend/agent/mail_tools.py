@@ -59,7 +59,11 @@ async def read_mail_thread(
 
 @tool
 async def list_mail_folders(account: str) -> str:
-    """List folders for one configured mail account."""
+    """List folders for one configured mail account.
+
+    If the mailbox is unspecified, call with account="" to check availability
+    without reading mail. Never guess an address or delegate this check.
+    """
     from backend.api.mail_routes import get_folders
 
     result = await get_folders(email=_account(account))

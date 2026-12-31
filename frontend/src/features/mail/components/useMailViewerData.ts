@@ -17,6 +17,9 @@ import type {
 
 
 interface MailViewerDataInput {
+  readonly warningsFor?: (row: MailViewerMessage) => ReadonlySet<string> | undefined;
+  readonly nearbyMail?: readonly MailViewerMessage[];
+  readonly activeFolder?: string | null;
   readonly account: MailViewerAccount | null;
   readonly mailTags: MailTagsContextValue;
   readonly onMailRead?: (mail: MailViewerMessage) => void;
@@ -26,9 +29,9 @@ interface MailViewerDataInput {
 
 
 export function useMailViewerData({
-  account, mailTags, onMailRead, selectedMail, t,
+  account, activeFolder, mailTags, nearbyMail, warningsFor, onMailRead, selectedMail, t,
 }: MailViewerDataInput) {
-  const content = useMailReaderContent({ account, onMailRead, selectedMail });
+  const content = useMailReaderContent({ account, activeFolder, nearbyMail, warningsFor, onMailRead, selectedMail });
   const [extractedEntities, setExtractedEntities] = useState<MailExtractedEntities | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisStatus, setAnalysisStatus] = useState<MailAnalysisStatus>('idle');

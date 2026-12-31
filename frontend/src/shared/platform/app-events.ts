@@ -85,6 +85,14 @@ export type PageMembershipEventDetail =
   | { readonly action: 'reset' };
 
 export interface AppEventMap {
+  readonly 'mail-visibility-changed': null;
+  readonly 'mail-drafts-changed': {
+    readonly scope: string;
+    readonly folder: string | null;
+    readonly accounts: readonly string[];
+    readonly removedIdentities: readonly string[];
+  };
+  readonly 'gnosi-mail-reader-keydown': KeyboardEvent;
   readonly 'resource-annotations-updated': null;
   readonly 'gnosi:open-assistant': { readonly sessionId?: string };
   readonly 'gnosi:assistant-closed': null;
@@ -102,6 +110,7 @@ export interface AppEventMap {
     readonly starred: boolean;
   };
   readonly 'gnosi-mail-dark-body-changed': null;
+  readonly 'gnosi-mail-images-changed': null;
   readonly 'gnosi:config-changed': null;
   readonly 'gnosi:create-notebook': {
     readonly resourceIds: readonly string[];

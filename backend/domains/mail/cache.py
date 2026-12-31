@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from itertools import count
 from threading import Lock
 from typing import Any, cast
 from weakref import WeakValueDictionary
@@ -11,6 +12,10 @@ from backend.services.context_vars import active_vault_path
 from backend.utils.cache import SimpleCache
 
 _MAIL_CACHE = SimpleCache(default_ttl=120, max_size=128)
+# A different generation also fences late list/header writes after a flag change.
+# Eviction must never reuse a generation that can still have cached entries.
+_LIST_GENERATIONS = SimpleCache(default_ttl=3600, max_size=128)
+_LIST_IDS = count()
 
 
 class _CountsReadGeneration:
@@ -62,8 +67,24 @@ def _mail_cache_scope(key: str) -> str:
     return key if vault is None else json.dumps([str(vault), key], ensure_ascii=False)
 
 
+def _listing_generation(email: str) -> int:
+    scope = _mail_cache_scope(email.casefold())
+    return cast(int, _LIST_GENERATIONS.get_or_set(scope, _LIST_IDS.__next__))
+
+
+def _listing_key(email: str, *parameters: Any) -> str:
+    return _mail_cache_scope(json.dumps(
+        [email, _listing_generation(email), *parameters], ensure_ascii=False,
+    ))
+
+
+def _invalidate_mail_flags(email: str) -> None:
+    _LIST_GENERATIONS.pop(_mail_cache_scope(email.casefold()))
+    _COUNTS_CACHE.pop(_mail_cache_scope(email))
+
+
 def _cache_key(email: str, folder: str | None, category: str | None) -> str:
-    return _mail_cache_scope(json.dumps([email, folder, category], ensure_ascii=False))
+    return _listing_key(email, folder, category)
 
 
 def _get_cached_messages(email: str, folder: str | None, category: str | None) -> list[Any] | None:
@@ -79,9 +100,12 @@ def _set_cached_messages(
     _MAIL_CACHE.set(_cache_key(email, folder, category), messages)
 
 
-def _invalidate_mail_cache() -> None:
+def _invalidate_mail_cache(email: str | None = None) -> None:
     _MAIL_CACHE.clear()
-    _COUNTS_CACHE.clear()
+    if email:
+        _COUNTS_CACHE.pop(_mail_cache_scope(email))
+    else:
+        _COUNTS_CACHE.clear()
     _INLINE_PARTS_CACHE.clear()
 
 

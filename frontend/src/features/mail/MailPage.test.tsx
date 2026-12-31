@@ -260,17 +260,23 @@ function buttonByLabel(label: string): HTMLButtonElement {
 
 
 async function settle(): Promise<void> {
-  await Promise.resolve();
-  await Promise.resolve();
-  await Promise.resolve();
+  // Batched query observers notify on the next task.
+  await new Promise(resolve => setTimeout(resolve, 0));
 }
 
 
-async function renderPage(): Promise<void> {
-  await act(async () => {
-    root.render(<ApiProvider><MailPage /></ApiProvider>);
-    await settle();
+async function waitForUnread(value: number): Promise<void> {
+  await vi.waitFor(async () => {
+    await act(settle);
+    expect(container.textContent).toContain(`unread:${String(value)}`);
   });
+}
+
+async function renderPage(): Promise<void> {
+  act(() => {
+    root.render(<ApiProvider><MailPage /></ApiProvider>);
+  });
+  await act(settle);
 }
 
 
@@ -331,12 +337,15 @@ describe('MailPage', () => {
       ? Promise.resolve({ INBOX: { total: 10, unread: 4 } })
       : slow);
     await renderPage();
-    expect(container.textContent).toContain('unread:4');
+    await waitForUnread(4);
     expect(container.querySelector('[data-mail-counts-status=pending]')).not.toBeNull();
     expect(container.querySelector('[data-mail-count-account="two@example.test"]')?.textContent).toContain('Updating');
     await act(async () => { rejectSlow(new Error('Unavailable')); await settle(); });
-    expect(container.textContent).toContain('unread:4');
-    expect(container.querySelector('[data-mail-counts-status=unavailable]')).not.toBeNull();
+    await waitForUnread(4);
+    await vi.waitFor(async () => {
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+      expect(container.querySelector('[data-mail-counts-status=unavailable]')).not.toBeNull();
+    });
     expect(container.querySelector('[data-mail-count-account="two@example.test"]')?.textContent).toContain('Unavailable');
     expect(container.textContent).not.toContain('Previous count retained');
   });
@@ -349,7 +358,7 @@ describe('MailPage', () => {
       INBOX: { total: 20, unread: email === 'one@example.test' ? 4 : 7 },
     }));
     await renderPage();
-    expect(container.textContent).toContain('unread:11');
+    await waitForUnread(11);
     expect(container.querySelector('[data-mail-counts-status]')).toBeNull();
     let rejectSlow!: (error: Error) => void;
     const slow = new Promise<Awaited<ReturnType<FetchMailCounts>>>((_resolve, reject) => { rejectSlow = reject; });
@@ -357,23 +366,27 @@ describe('MailPage', () => {
       ? Promise.resolve({ INBOX: { total: 20, unread: 6 } })
       : slow);
     await act(async () => { button('refresh counts').click(); await settle(); });
-    expect(container.textContent).toContain('unread:13');
-    expect(container.querySelector('[data-mail-count-account="two@example.test"]')?.textContent).toContain('Previous count retained');
+    await waitForUnread(13);
+    expect(container.querySelector('[data-mail-counts-status]')).toBeNull();
     await act(async () => { rejectSlow(new Error('Unavailable')); await settle(); });
-    expect(container.textContent).toContain('unread:13');
-    expect(container.querySelector('[data-mail-counts-status=unavailable]')).not.toBeNull();
+    await waitForUnread(13);
+    await vi.waitFor(async () => {
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+      expect(container.querySelector('[data-mail-counts-status=unavailable]')).not.toBeNull();
+    });
+    expect(container.querySelector('[data-mail-count-account="two@example.test"]')?.textContent).toContain('Previous count retained');
     mocks.fetchMailCounts.mockImplementation(email => Promise.resolve({
       INBOX: { total: 20, unread: email === 'one@example.test' ? 6 : 9 },
     }));
     await act(async () => { button('Retry').click(); await settle(); });
-    expect(container.textContent).toContain('unread:15');
+    await waitForUnread(15);
     expect(container.querySelector('[data-mail-counts-status]')).toBeNull();
   });
 
   it('loads, deduplicates, selects the default account, and composes with aliases', async () => {
     await renderPage();
     expect(container.textContent).toContain('accounts:2');
-    expect(container.textContent).toContain('unread:2');
+    await waitForUnread(2);
 
     await act(async () => {
       button('compose').click();

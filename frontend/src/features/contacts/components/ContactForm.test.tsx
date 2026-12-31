@@ -1,3 +1,4 @@
+import { createContactFormData, toContactWriteInput } from './contactFormModel';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -182,4 +183,11 @@ describe('ContactForm', () => {
         if (!(name instanceof HTMLInputElement)) throw new Error('Missing name input');
         expect(name.value).toBe('Grace Hopper');
     });
+});
+
+it('keeps additional primary values and does not restore cleared phone and address', () => {
+    const data = createContactFormData({ ...contact, email: 'primary@example.org' }, []);
+    expect(data.emails.map(item => item.value)).toEqual(['primary@example.org', 'ada@gmail.com']);
+    const blank = [{ label: 'home', value: '' }];
+    expect(toContactWriteInput({ ...data, phones: blank, addresses: blank })).toMatchObject({ phone: '', address: '' });
 });

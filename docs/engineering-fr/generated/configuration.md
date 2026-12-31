@@ -78,7 +78,7 @@ Discovered **142 variables** across **281 source references**.
 | `GNOSI_MEDIA_IMPORT_ORDER` | Python | required | [`backend/tests/test_vault_media_typed_composition.py:123`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_vault_media_typed_composition.py#L123) |
 | `GNOSI_MODE` | Python | unset | [`backend/config/app_config.py:108`](https://github.com/ismigar/Gnosi/blob/main/backend/config/app_config.py#L108) |
 | `GNOSI_NATIVE_FRONTEND_MODE` | Python | 'dev' | [`pipeline/tests/test_native_runtime_wrappers.py:127`](https://github.com/ismigar/Gnosi/blob/main/pipeline/tests/test_native_runtime_wrappers.py#L127) |
-| `GNOSI_NATIVE_NOTIFIER` | Python | '' | [`backend/platform/notifications.py:235`](https://github.com/ismigar/Gnosi/blob/main/backend/platform/notifications.py#L235) |
+| `GNOSI_NATIVE_NOTIFIER` | Python | '' | [`backend/platform/notifications.py:241`](https://github.com/ismigar/Gnosi/blob/main/backend/platform/notifications.py#L241) |
 | `GNOSI_NOTEBOOK_URL_REFRESH_TTL_SECONDS` | Python | '21600' | [`backend/domains/notebooks/resources.py:77`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/notebooks/resources.py#L77) |
 | `GNOSI_OPEN_ROOTS` | Python | '' | [`pipeline/skills/host_open_helper/scripts/host_open_helper.py:100`](https://github.com/ismigar/Gnosi/blob/main/pipeline/skills/host_open_helper/scripts/host_open_helper.py#L100) |
 | `GNOSI_OPTCAT_E2E` | Python | unset | [`backend/tests/test_e2e_option_catalogs.py:31`](https://github.com/ismigar/Gnosi/blob/main/backend/tests/test_e2e_option_catalogs.py#L31) |

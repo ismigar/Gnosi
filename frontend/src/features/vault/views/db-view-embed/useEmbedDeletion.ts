@@ -9,14 +9,15 @@ import { rowScope } from './useEmbedRows';
 
 const BATCH_SIZE = 4;
 
-export function useEmbedDeletion(rows: readonly { id: string }[], t: EmbedIdentity['t'], reload: () => void) {
+export function useEmbedDeletion(t: EmbedIdentity['t'], reload: () => void) {
     const busy = useRef(false);
+    const [pending, setPending] = useState<{ scope: string; ids: ReadonlySet<string> }>();
     const [progress, setProgress] = useState<{ done: number; total: number }>();
     const context = currentRequestContext();
     const scope = rowScope(null, '', '');
     const current = () => scope === rowScope(null, '', '');
 
-    const onDeleteSelectedAdapter = async (ids: Set<string>) => {
+    const deleteSelection = async (ids: Set<string>, rows: readonly { id: string }[]) => {
         if (busy.current || !current()) return;
         const visible = new Set(rows.map(row => row.id));
         const selected = [...ids].filter(id => id && visible.has(id));
@@ -27,6 +28,7 @@ export function useEmbedDeletion(rows: readonly { id: string }[], t: EmbedIdenti
         const missing: string[] = [];
         const failed: string[] = [];
         const loadingToastId = toast.loading(`${t('vault.trashing_records')} (${String(total)})`);
+        setPending({ scope, ids: new Set(selected) });
         setProgress({ done: 0, total });
         try {
             for (let start = 0; start < total; start += BATCH_SIZE) {
@@ -60,8 +62,13 @@ export function useEmbedDeletion(rows: readonly { id: string }[], t: EmbedIdenti
         } finally {
             toast.dismiss(loadingToastId);
             busy.current = false;
+            setPending(undefined);
             setProgress(undefined);
         }
     };
-    return { onDeleteSelectedAdapter, deletionProgress: current() ? progress : undefined };
+    return {
+        deleteSelection,
+        pendingIds: pending?.scope === scope ? pending.ids : undefined,
+        deletionProgress: pending?.scope === scope ? progress : undefined,
+    };
 }

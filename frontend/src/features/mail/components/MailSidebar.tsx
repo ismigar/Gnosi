@@ -8,11 +8,13 @@ import {
   Plus,
   Search,
   Send,
+  Settings,
   Star,
   Trash2,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { emitAppEvent } from '../../../shared/platform/app-events';
 import { GnosiToggle } from '../../../shared/ui/settings/SettingsPrimitives';
 import '../../settings/styles/settings-controls.css';
 import { MailComposeButton } from './MailComposeButton';
@@ -127,9 +129,6 @@ export default function MailSidebar({
   const accountLabel = selectedAccount === null
     ? t('mail.all_accounts')
     : (selectedAccount.email || 'Account');
-  const accountInitial = selectedAccount === null
-    ? '✦'
-    : (selectedAccount.email?.at(0)?.toUpperCase() || 'G');
 
   return (
     <>
@@ -143,9 +142,11 @@ export default function MailSidebar({
               setShowAccountSelector((visible) => !visible);
             }}
           >
-            <div className="w-5 h-5 rounded bg-[var(--gnosi-action-bg)] flex items-center justify-center text-white text-[10px] font-bold shrink-0">
-              {accountInitial}
-            </div>
+            {selectedAccount && (
+              <span aria-hidden="true" className="w-5 h-5 rounded bg-[var(--gnosi-action-bg)] flex items-center justify-center text-white text-[10px] font-bold shrink-0">
+                {selectedAccount.email?.at(0)?.toUpperCase() || 'G'}
+              </span>
+            )}
             <span className="text-[13px] font-medium text-[var(--text-primary)] truncate">
               {accountLabel}
             </span>
@@ -206,6 +207,16 @@ export default function MailSidebar({
                   </div>
                 );
               })}
+              <button
+                type="button"
+                className="flex items-center gap-2 w-full border-t border-[var(--border-primary)] px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]"
+                onClick={() => {
+                  setShowAccountSelector(false);
+                  emitAppEvent('open-settings', 'mail');
+                }}
+              >
+                <Settings size={14} />{t('mail.settings_title')}
+              </button>
             </div>
           )}
         </div>

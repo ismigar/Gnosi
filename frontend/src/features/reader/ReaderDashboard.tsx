@@ -28,7 +28,8 @@ import {
 } from '../../shared/api/useReaderData';
 import { emitAppEvent } from '../../shared/platform/app-events';
 import { useCloseActiveSurface } from '../../shared/platform/close-active-surface';
-import { ReaderArticleContent } from './page/ReaderArticleContent';
+import { ArticlePane } from './page/ArticlePane';
+import { openNewsWindow } from './page/newsWindowChannel';
 import { ReaderArticleList } from './page/ReaderArticleList';
 import { ReaderChannels } from './page/ReaderChannels';
 import {
@@ -53,6 +54,7 @@ function ReaderDashboardContent({ context }: { readonly context: RequestContext 
     const [articleKey, setArticleKey] = useVisitState<number | null | undefined>('reader.article', undefined);
     const [selectedArticle, setSelectedArticle] = useState<ReaderArticle | null>(null);
     const [selectedArticleIsSummary, setSelectedArticleIsSummary] = useState(false);
+    const [focusRequest, setFocusRequest] = useState(0);
     const [syncing, setSyncing] = useState(false);
     const [generatingPodcast, setGeneratingPodcast] = useState(false);
     const [selectedSourceId, setSelectedSourceId] = useVisitState<number | null>('reader.selectedSourceId', null);
@@ -133,9 +135,13 @@ function ReaderDashboardContent({ context }: { readonly context: RequestContext 
     }, []);
 
     const handleOpenArticle = (article: ReaderArticle): void => {
+        setFocusRequest(0);
         setArticleKey(article.id);
         setSelectedArticle(article);
         setSelectedArticleIsSummary(true);
+        markRead(article);
+    };
+    const markRead = (article: ReaderArticle): void => {
         if (article.is_read || readingIds.current.has(article.id)) return;
         readingIds.current.add(article.id);
         void markArticleRead.mutateAsync({ articleId: article.id, sourceId: article.source_id })
@@ -243,15 +249,20 @@ function ReaderDashboardContent({ context }: { readonly context: RequestContext 
         () => sources.find((source) => source.id === selectedSourceId) ?? null,
         [selectedSourceId, sources],
     );
+    const closeArticle = (): void => {
+        setFocusRequest(0);
+        setArticleKey(null);
+        setSelectedArticle(null);
+    };
     const handleSelectSource = (sourceId: number | null): void => {
         setSelectedSourceId(sourceId);
-        setArticleKey(null); setSelectedArticle(null);
+        closeArticle();
         setMobileChannelsOpen(false);
     };
 
     useCloseActiveSurface(() => {
         if (!selectedArticle) return false;
-        setArticleKey(null); setSelectedArticle(null);
+        closeArticle();
         return true;
     }, selectedArticle !== null);
     const handleToggleCategory = (category: string): void => {
@@ -294,18 +305,33 @@ function ReaderDashboardContent({ context }: { readonly context: RequestContext 
                 groups={articleGroups}
                 locale={locale}
                 onSelectArticle={handleOpenArticle}
+                onClose={closeArticle}
+                onEnter={(article, detached) => {
+                    if (detached) {
+                        openNewsWindow(article, context, () => { markRead(article); });
+                        return;
+                    }
+                    if (selectedArticle?.id !== article.id) handleOpenArticle(article);
+                    setFocusRequest(value => value + 1);
+                }}
                 selectedArticle={selectedArticle}
                 selectedSource={selectedSource}
                 totalArticles={articles.length}
             />
-            <div key={selectedArticle?.id} data-visit-scroll={selectedArticle ? "article-" + String(selectedArticle.id) : undefined} className={`flex-1 bg-[var(--bg-primary)] h-full overflow-y-auto ${selectedArticle ? 'block' : 'hidden md:block'}`}>
-                {selectedArticle ? <ReaderArticleContent
-                    article={selectedArticle}
-                    loadFullContent={selectedArticleIsSummary}
-                    locale={locale}
-                    onBack={() => { setArticleKey(null); setSelectedArticle(null); }}
-                /> : <div className="h-full flex items-center justify-center"><p className="text-sm text-[var(--text-tertiary)]">{t('reader_select_article')}</p></div>}
-            </div>
+            {selectedArticle ? <ArticlePane
+                key={selectedArticle.id}
+                article={selectedArticle}
+                focusRequest={focusRequest}
+                loadFullContent={selectedArticleIsSummary}
+                locale={locale}
+                onBack={closeArticle}
+                onDetach={() => {
+                    openNewsWindow(selectedArticle, context, () => { markRead(selectedArticle); });
+                    closeArticle();
+                }}
+            /> : <div className="hidden md:flex flex-1 h-full items-center justify-center bg-[var(--bg-primary)]">
+                <p className="text-sm text-[var(--text-tertiary)]">{t('reader_select_article')}</p>
+            </div>}
         </div>
     </div>;
 }

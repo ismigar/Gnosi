@@ -23,7 +23,7 @@ export function useEmbedDerived(inputs: EmbedInputs, hiddenIds?: ReadonlySet<str
 
     const exposedFilters = useExposedFilters(effectiveView || {}, `${pageId || ""}:${activeViewId || effectiveView?.view_id || ''}`);
     const runtimeTree = exposedFilters.filterTree;
-    const { displayTree, displayWhole, totalCount, pending, sameScope } = useEmbedRows(inputs, runtimeTree, wholeTable);
+    const { displayTree, displayWhole, totalCount, pending, sameScope } = useEmbedRows(inputs, runtimeTree, wholeTable, hiddenIds);
     const creationMetadata = useMemo(() => currentPageFilterDefaults(runtimeTree, pageId), [runtimeTree, pageId]);
     const columns = useMemo(
         () => effectiveView?.visibleProperties || effectiveView?.visible_properties || effectiveView?.columns || ['title'],

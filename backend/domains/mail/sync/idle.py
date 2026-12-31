@@ -23,19 +23,19 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import re
-import socket
 import threading
-import time
 from collections import deque
-from collections.abc import Callable
 from contextvars import Context
 from pathlib import Path
 from typing import Any, Deque, Optional
 
+from backend.domains.mail.sync.idle_push import watch_inbox
+from backend.domains.mail.sync.inbox_notifications import InboxListener
+
 log = logging.getLogger(__name__)
 
 
+_GMAIL_CHECK_S = 10.0
 _IDLE_REFRESH_S = 28 * 60  # renew IDLE every 28 min
 _RECONNECT_BACKOFF_S = (1, 15, 60, 120, 300)  # exponential backoff for reconnect
 # First retry at 1s because Gmail often cuts IDLE at ~60s; we want
@@ -249,6 +249,9 @@ class ImapIdleManager:
         from backend.services.imap_mail_sync_service import imap_sync_service
         from backend.services.plugin_access import plugins_enabled_now
 
+        # Renewing transport must not lose the last observation for this
+        # account and vault. A new worker starts with its own clean baseline.
+        gmail_unread: dict[str, int] = {}
         attempt = 0
         while not stop.is_set():
             if vault is None or not plugins_enabled_now("mail", vault_path=vault):
@@ -277,7 +280,19 @@ class ImapIdleManager:
                         raise OSError("Unable to select INBOX for IDLE")
                     deliver = self._inbox_listener(email_account, int(counts[-1]))
                     attempt = 0  # reset backoff after successful connection
-                    self._idle_session(imap, email_account, stop, deliver)
+                    if "X-GM-EXT-1" in caps.split():
+                        from backend.domains.mail.sync.gmail_idle import watch_gmail
+
+                        watch_gmail(
+                            imap, email_account, stop,
+                            previous=gmail_unread,
+                            subscribed=lambda: self._has_subscriber(email_account),
+                            deliver=deliver,
+                            changed=lambda: self._mail_changed(email_account, "flags_changed", ""),
+                            interval=_GMAIL_CHECK_S, lifetime=_IDLE_REFRESH_S,
+                        )
+                    else:
+                        watch_inbox(imap, stop, deliver, _IDLE_REFRESH_S)
             except Exception as e:
                 log.exception(f"[IDLE] Error al worker {email_account}: {e}")
 
@@ -290,115 +305,22 @@ class ImapIdleManager:
             if stop.wait(delay):
                 return
 
-    def _inbox_listener(self, email_account: str, total: int) -> Callable[[str], None]:
-        """Track the selected mailbox across IDLE windows until the next SELECT."""
-        def deliver(raw_line: str) -> None:
-            nonlocal total
-            match = re.match(r"^\* ([0-9]+) (EXISTS|EXPUNGE|FETCH)(?: |$)", raw_line, re.I)
-            if not match:
-                return
-            number, response = match.groups()
-            kind = response.upper()
-            if kind == "EXISTS":
-                previous, total = total, int(number)
-                if total == previous:
-                    return
-                event_type = "new_message" if total > previous else "message_removed"
-            elif kind == "EXPUNGE":
-                # The number is a sequence position. Each EXPUNGE removes one.
-                total = max(0, total - 1)
-                event_type = "message_removed"
-            else:
-                event_type = "flags_changed"
-            self._mail_changed(email_account, event_type, raw_line)
+    def _inbox_listener(self, email_account: str, total: int) -> InboxListener:
+        return InboxListener(email_account, total, self._mail_changed)
 
-        return deliver
+    def _has_subscriber(self, email: str) -> bool:
+        with self._sub_lock:
+            return any(sub.alive and sub.account_filter in (None, email) for sub in self._subscribers)
 
     def _mail_changed(self, email_account: str, event_type: str, raw_line: str) -> None:
+        from backend.domains.mail.cache import _COUNTS_CACHE, _invalidate_mail_flags, _mail_cache_scope
+
+        # Invalidate before notifying clients, including in-flight STATUS reads.
+        if event_type == "flags_changed":
+            _invalidate_mail_flags(email_account)
+        else:
+            _COUNTS_CACHE.pop(_mail_cache_scope(email_account))
         self._broadcast({"account": email_account, "type": event_type, "raw": raw_line})
-        if event_type == "new_message":
-            try:
-                from backend.platform.notification_i18n import notification_text
-                from backend.platform.notifications import notify
-
-                notify(
-                    notification_text("mail.new.title", account=email_account),
-                    notification_text("mail.new.body"),
-                    level="INFO",
-                    category="mail",
-                    deliver_os=True,
-                    only_when_unfocused=True,
-                    action_target={"view": "mail", "account": email_account},
-                )
-            except Exception as exc:  # noqa: BLE001 - notification failure never disrupts IDLE
-                log.debug("[IDLE] Notification skipped for %s: %s", email_account, exc)
-
-    def _read_idle_lines(
-        self: Any,
-        imap: Any,
-        email_account: str,
-        stop: threading.Event,
-        started_at: float,
-        deliver: Callable[[str], None],
-    ) -> None:
-        while not stop.is_set() and time.monotonic() - started_at <= _IDLE_REFRESH_S:
-            try:
-                line = imap.readline()
-            except socket.timeout:
-                continue
-            except OSError as exc:
-                log.debug(f"[IDLE] Socket OSError per {email_account}: {exc}")
-                return
-            if not line:
-                return
-            deliver(line.decode("utf-8", errors="replace").strip())
-
-    def _idle_session(
-        self, imap: Any, email_account: str, stop: threading.Event, deliver: Callable[[str], None],
-    ) -> None:
-        """An IDLE session: sends IDLE, reads events, exits every ~28 min or on stop."""
-        tag = imap._new_tag().decode()  # noqa: SLF001 — internal protocol access
-        try:
-            imap.send(f"{tag} IDLE\r\n".encode())
-        except OSError as e:
-            log.warning(f"[IDLE] Could not send IDLE to {email_account}: {e}")
-            return
-
-        # Read initial line "+ idling"
-        sock = imap.socket()
-        prev_timeout = sock.gettimeout()
-        try:
-            sock.settimeout(10)
-            try:
-                line = imap.readline()
-            except OSError as e:
-                log.debug(f"[IDLE] Timed out waiting for '+ idling' for {email_account}: {e}")
-                return
-
-            if not line.startswith(b"+ "):
-                log.warning(f"[IDLE] Unexpected IDLE response for {email_account}: {line!r}")
-                return
-
-            log.debug(f"[IDLE] {email_account}: idling…")
-            start = time.monotonic()
-            sock.settimeout(60)  # timeout for regular polling of the stop event
-            self._read_idle_lines(imap, email_account, stop, start, deliver)
-        finally:
-            # DONE to exit IDLE
-            try:
-                sock.settimeout(10)
-                imap.send(b"DONE\r\n")
-                # Consume the final tag confirmation
-                while True:
-                    line = imap.readline()
-                    if not line or line.startswith(tag.encode()):
-                        break
-            except OSError:
-                pass
-            try:
-                sock.settimeout(prev_timeout)
-            except Exception:
-                pass
 
 
 # Singleton

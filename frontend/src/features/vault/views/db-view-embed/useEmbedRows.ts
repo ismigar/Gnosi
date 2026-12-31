@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { getActiveVaultSlug } from '../../../../shared/api/vault-context';
 import { currentRequestContext } from '../../../../shared/api/request-context';
 import type { CandidateClauses } from '../../../../shared/api/vaults';
@@ -38,7 +38,7 @@ async function readBase(tableId: string, clauses: CandidateClauses, signal: Abor
     return { pages, total: pages.filter(page => !page.metadata.is_template).length };
 }
 
-export function useEmbedRows(inputs: EmbedInputs, tree: FilterGroup, whole: boolean) {
+export function useEmbedRows(inputs: EmbedInputs, tree: FilterGroup, whole: boolean, hiddenIds?: ReadonlySet<string>) {
     const { pageId, viewId, view, rowRequest, reloadKey, setRawRecords, setTableRecords,
         setTemplates, setLoadDuration, setLoading, setError, t } = inputs;
     const tableId = view?.source_table_id || view?.table_id || '';
@@ -119,8 +119,16 @@ export function useEmbedRows(inputs: EmbedInputs, tree: FilterGroup, whole: bool
         return () => { controller.abort(); window.clearTimeout(timer); };
     });
     useEffect(() => start(), [cacheKey, rowRequest, ready, planKey]);
+    // Subtract each hidden row still in this snapshot once. A membership
+    // notification and a pending request can refer to the same deletion.
+    const batch = current?.batch;
+    const totalCount = useMemo(() => {
+        if (!batch || !hiddenIds?.size) return batch?.total ?? 0;
+        const hidden = batch.base.reduce((n, row) => n + Number(hiddenIds.has(row.id)), 0);
+        return Math.max(0, batch.total - hidden);
+    }, [batch, hiddenIds]);
     return {
-        totalCount: current?.batch.total ?? 0,
+        totalCount,
         pending: !!current && !enough,
         displayTree: enough ? tree : current?.tree ?? tree,
         displayWhole: enough ? whole : current?.whole ?? whole,

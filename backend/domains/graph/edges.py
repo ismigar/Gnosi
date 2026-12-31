@@ -92,7 +92,9 @@ def add_body_edges(
             for target_label in section_links[heading]:
                 resolved = _resolve_link(graph, target_label, label_ids, stem_ids)
                 if not resolved:
-                    _add_unresolved(graph, node_id, target_label)
+                    key = target_label.split("|")[0].split("#")[0].strip().lower()
+                    if key not in graph.graph.get("brain_targets", ()):
+                        _add_unresolved(graph, node_id, target_label)
                     continue
                 if resolved == node_id or not graph.has_node(resolved):
                     continue

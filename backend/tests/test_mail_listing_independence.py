@@ -134,3 +134,36 @@ def test_overlapping_count_reads_share_work_and_failures_are_retryable(monkeypat
         assert not messages._COUNTS_INFLIGHT
 
     asyncio.run(scenario())
+
+
+def test_draft_identity_lookup_uses_only_matching_headers_and_a_separate_connection(monkeypatch):
+    from backend.domains.mail.services.draft_listing import find_mirrors
+
+    account = "folder@example.test"
+    marker = "gnosi-draft-" + "a" * 32 + "@gnosi.invalid"
+    known = "gnosi-draft-" + "b" * 32 + "@gnosi.invalid"
+    candidates = [
+        {"id": "unknown", "internet_message_id": marker, "imap_uid": None},
+        {"id": "known", "internet_message_id": known, "imap_uid": "2"},
+        {"id": "gone", "internet_message_id": "missing", "imap_uid": "4"},
+    ]
+    connection = Mock(capabilities=())
+    connection.select.return_value = ("OK", [])
+    connection.uid.side_effect = [
+        ("OK", [b"1 2 3"]),
+        ("OK", [b"3"]),
+        ("OK", [(b"1 (UID 2 FLAGS ()", f"Message-ID: <{known}>\r\n\r\n".encode()), b")",
+                (b"2 (UID 3 FLAGS ()", f"Message-ID: <{marker}>\r\n\r\n".encode()), b")"]),
+    ]
+    monkeypatch.setattr(hybrid, "_get_imap_account", lambda _: {"email": account})
+    monkeypatch.setattr(hybrid, "_imap_connect_fresh", lambda _: connection)
+    monkeypatch.setattr(hybrid, "_imap_folder_name", lambda *a, **k: "Drafts")
+    monkeypatch.setattr(hybrid.integration_manager, "is_imap_oauth_account", lambda _: False)
+    monkeypatch.setattr(hybrid, "_imap_pool_acquire", lambda _: pytest.fail("Used visible list connection"))
+    assert find_mirrors(hybrid.imap_list_messages, account, candidates) == {"known", "unknown"}
+    connection.select.assert_called_once_with('"Drafts"', readonly=True)
+    search, lookup, fetch = connection.uid.call_args_list
+    assert search.args == ("search", None, "ALL")
+    assert lookup.args == ("search", None, f'HEADER Message-ID "<{marker}>"')
+    assert fetch.args[:2] == ("fetch", "3,2")
+    assert "BODY.PEEK[HEADER.FIELDS" in fetch.args[2]

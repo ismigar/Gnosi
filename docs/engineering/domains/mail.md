@@ -18,6 +18,8 @@ source_paths:
   - frontend/src/shared/api/mail.ts
   - frontend/src/shared/api/mail-specialized.ts
 tests:
+  - frontend/src/features/mail/startupInbox.test.ts
+  - tests/e2e/tests/disposable/mail-sidebar-counts.spec.ts
   - backend/tests/test_mail_move_identity.py
   - backend/tests/test_mail_cache_scope.py
   - backend/tests/test_mail_archive_listing.py
@@ -319,3 +321,9 @@ Choosing a reaction immediately submits a reply to the single sender of that mes
 Six exact Outlook image URLs map to local emoji without a network request. Other images still follow the remote image policy. A `text/plain` response alone never proves that an image is safe. The service validates the raster data and returns the verified media type.
 
 In `MailBody.tsx`, `fitMailLayout` preserves the sender’s maximum widths and media queries while constraining each table and image to the reading pane. Intrinsic sizes are used where supported. In reader mode `normalizeMailQuotes` preserves a standalone inset in a table cell unless it carries evidence of a reply. `mail-reader-responsiveness.spec.ts` checks the layout inside a 280 px container in light and dark themes. Separately, resize the Gnosi window manually and check that tables fit and logos retain their size limits.
+
+## Preparing the inbox at startup
+
+`prepareInbox` prepares the first ten visible conversations without marking them as read. The mailbox can reuse pending requests only when the workspace, vault, user and accounts match. Downloading external images at startup requires the automatic image setting and complete thread information. Trusting one sender alone does not enable these downloads.
+
+To check the handoff, open a prepared conversation and verify that the unread count changes only when you open it. Switch accounts during loading and check that the new mailbox shows only its own messages.

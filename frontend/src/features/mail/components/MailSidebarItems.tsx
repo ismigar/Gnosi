@@ -39,7 +39,7 @@ export function SidebarNavItem({
     ? activeFolder === item.id
     : activeCategory === item.id;
   const noUnreadBadge = item.id === 'TRASH' || item.id === 'SPAM';
-  const unread = noUnreadBadge ? 0 : (count?.unread ?? 0);
+  const pending = item.id === 'DRAFTS' ? count?.total : noUnreadBadge ? 0 : count?.unread;
   return (
     <button
       className={`w-full flex items-center gap-1.5 px-2 py-2 rounded-lg text-[13.5px] transition-colors text-left ${isActive
@@ -57,9 +57,9 @@ export function SidebarNavItem({
         {item.icon}
       </span>
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{item.label}</span>
-      {unread > 0 && (
+      {pending !== undefined && pending !== null && pending > 0 && (
         <span className="ml-auto shrink-0 text-[11px] font-bold bg-[var(--gnosi-action-bg)] text-white rounded-full px-1.5 py-0.5 min-w-[18px] text-center leading-none">
-          {unread > 99 ? '99+' : unread}
+          {pending}
         </span>
       )}
     </button>

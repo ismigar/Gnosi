@@ -1,9 +1,31 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type FrameLocator } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { integrationsDocumentRoute, mailApiPath } from '../../support/api-routes.ts';
 import { installDisposableNetwork, seedDisposableBrowser } from '../../support/disposable-web.ts';
+
+
+async function expectNewsletterLayout(message: FrameLocator) {
+  const logo = message.getByAltText('Synthetic logo');
+  const banner = message.getByAltText('Wide banner');
+  await expect(logo).toBeVisible();
+  await expect(banner).toBeVisible();
+  await expect(logo).toHaveCSS('width', '160px');
+  await expect(banner).toHaveCSS('width', '280px');
+  await expect(message.getByAltText('Small badge')).toHaveCSS('width', '80px');
+  // The CID fixture has a 1px natural width. A fluid logo must honor that cap.
+  await expect(message.getByAltText('Intrinsic logo')).toHaveCSS('width', '1px');
+  await expect(message.locator('.wide-table')).toHaveCSS('width', '280px');
+  await expect(message.getByAltText('Percentage')).toHaveCSS('width', '280px');
+  await expect(message.getByAltText('Calculated')).toHaveCSS('width', '280px');
+  await expect(message.getByAltText('Variable')).toHaveCSS('width', '280px');
+  await expect(message.locator('blockquote')).toHaveCSS('border-left-width', '0px');
+  await expect(message.locator('blockquote')).toHaveCSS('line-height', 'normal');
+  const bounds = await Promise.all([logo, banner].map(image => image.boundingBox()));
+  const centers = bounds.map(box => box && box.x + box.width / 2);
+  expect(centers[0]).toBe(centers[1]);
+}
 
 
 test('reader reuses a Gmail body, preserves its scope, retries failures and cancels stale selections', async ({ context, page }, testInfo) => {
@@ -61,7 +83,13 @@ test('reader reuses a Gmail body, preserves its scope, retries failures and canc
     ...selected, id: 'imap_99', imap_uid: '99', thread_id: 'imap_99', is_read: true,
     subject: 'Synthetic replacement message', timestamp: selected.timestamp - 180,
   };
-  const summaries = [selected, unavailable, slow, replacement];
+  // Two local headers with tied timestamps can arrive in the opposite order
+  // when reading the whole conversation, including an All Mail alias.
+  const sibling = {
+    ...selected, id: 'imap_41', imap_uid: '41', sender: 'Responder <reply@example.test>',
+    subject: 'Same-date reply', is_read: true, has_attachments: false,
+  };
+  const summaries = [selected, sibling, unavailable, slow, replacement];
   await page.route(integrationsDocumentRoute, route => route.fulfill({ json: {
     mail_accounts: [{ email: account, provider: 'imap', enabled: true }], default_mail: account,
   } }));
@@ -81,7 +109,7 @@ test('reader reuses a Gmail body, preserves its scope, retries failures and canc
         ...selected, id: 'imap_901', imap_uid: '901', imap_folder: '[Gmail]/All Mail',
         sender: 'Alias summary <ada@example.test>', account: ' READER@example.test ',
         internet_message_id: '<synthetic-delivery@example.test>', gm_thrid: '123', thread_id: 'gmail-thread',
-      }] } });
+      }, { ...sibling, sender: 'Updated responder <reply@example.test>' }] } });
     }
     if (request.method() === 'POST' && (pathname.endsWith('/read') || pathname.endsWith('/archive'))) {
       mutations.push({ pathname, ...scope });
@@ -99,19 +127,38 @@ test('reader reuses a Gmail body, preserves its scope, retries failures and canc
       if (id === selected.id) return route.fulfill({ json: {
         ...selected, thread_id: 'gmail-thread', gm_thrid: '123', internet_message_id: '<synthetic-delivery@example.test>',
         body_html: [
+          '<style>body { margin:24px 0; background:#e9e9ee; color:#232326 } .paper { background:#fdf3ed }</style>',
+          '<div class="paper">Newsletter paper</div>',
+          '<img width="650" height="240" alt="Unavailable logo" src="missing.gif">',
           '<style>.copy { color: #111 !important } .intro { background: white !important }</style>',
           '<p class="copy">Synthetic Gmail body stays available</p>',
           '<p class="intro"><strong style="color:black!important">Details</strong></p>',
-          '<table><tr><td style="background:linear-gradient(white,#eee)!important">Newsletter</td></tr></table>',
-          '<a href="https://example.test/visit" style="background:white">Visit</a>',
-          '<img alt="Synthetic logo" src="cid:logo">',
+          '<style>.fluid { width:100% !important } @media screen { .wide { max-width:640px } }',
+          '.variable { max-width:var(--limit) } .wide-table { max-width:none }</style>',
+          '<div style="width:280px">',
+          '<table align="center" cellpadding="0" style="width:100%;max-width:160px"><tr>',
+          '<td style="background:linear-gradient(white,#eee)!important">',
+          '<img class="fluid" alt="Synthetic logo" src="cid:logo">',
+          '<blockquote>Newsletter</blockquote></td></tr></table>',
+          '<img width="640" class="wide" alt="Wide banner" src="cid:logo">',
+          '<img class="fluid" style="max-width:80px !important" alt="Small badge" src="cid:logo">',
+          '<img class="fluid" alt="Intrinsic logo" style="max-width:fit-content" src="cid:logo">',
+          '<table width="640" class="wide-table"><tr><th>Title</th></tr></table>',
+          '<img width="640" alt="Percentage" src="cid:logo" style="max-width:120%">',
+          '<img width="640" alt="Calculated" src="cid:logo" style="max-width:calc(640px - 8px)">',
+          '<img width="640" alt="Variable" src="cid:logo" class="variable" style="--limit:640px"></div>',
+          '<style>.banner { background-color: #163688 !important }</style>',
+          '<div class="banner">Banner</div>',
+          '<a href="https://example.test/bright" style="background:#ffc800;color:white">Bright</a>',
+          '<div style="background:#d52027"><a href="https://example.test/watch" style="color:white;text-decoration:none"><strong>Watch video</strong></a></div>',
+          '<a href="https://example.test/visit" style="background:white">Visit ↗</a>',
         ].join(''),
         attachments: [{ attachment_id: 'part', filename: 'synthetic.txt', content_type: 'text/plain', size: 12 }],
       } });
       if (id === unavailable.id) {
         unavailableReads += 1;
         if (unavailableReads === 1) return route.fulfill({ status: 503, json: { detail: 'Synthetic unavailable body' } });
-        return route.fulfill({ json: { ...unavailable, body_text: 'Synthetic message recovered after retry', attachments: [] } });
+        return route.fulfill({ json: { ...unavailable, body_text: 'Synthetic message recovered after retry https://example.test/plain ↗', attachments: [] } });
       }
       if (id === slow.id) {
         await slowBodyGate;
@@ -136,6 +183,7 @@ test('reader reuses a Gmail body, preserves its scope, retries failures and canc
   });
 
   try {
+    await page.clock.install();
     await page.goto('/@synthetic/mail', { waitUntil: 'domcontentloaded', timeout: 60_000 });
     const closeNotes = page.getByRole('button', { name: 'Close release notes' });
     await closeNotes.waitFor({ state: 'visible', timeout: 2_000 }).then(() => closeNotes.click()).catch(() => {});
@@ -152,21 +200,65 @@ test('reader reuses a Gmail body, preserves its scope, retries failures and canc
     await expect(viewer.frameLocator('iframe').getByText('Synthetic Gmail body stays available', { exact: true })).toBeVisible({ timeout: 20_000 });
     await expect.poll(() => threadReads).toBe(1);
     await expect.poll(() => mutations.filter(item => item.pathname.endsWith('/read')).length).toBe(1);
+    // Keep an actual DOM reference in the parent. Identical HTML in a new
+    // iframe would lose the user's reading position and reload inline assets.
+    const original = await viewer.locator('iframe').evaluateHandle((frame: HTMLIFrameElement) =>
+      frame.contentDocument?.querySelector('.copy'));
+    await expect.poll(() => viewer.evaluate(pane => pane.scrollHeight - pane.clientHeight)).toBeGreaterThan(80);
+    const scroll = await viewer.evaluate(pane => { pane.scrollTop = 64; return pane.scrollTop; });
+    expect(scroll).toBeGreaterThan(0);
+    await expect(viewer.getByRole('button', { name: /Responder/ })).toBeVisible();
     releaseThread();
+    await expect(viewer.getByRole('button', { name: /Updated responder/ })).toBeVisible();
     await expect(viewer.getByRole('button', { name: /Alias summary/ })).toBeVisible();
     await expect(viewer.frameLocator('iframe').getByText('Synthetic Gmail body stays available', { exact: true })).toBeVisible();
     await expect(viewer.locator('[data-mail-body-loading]')).toHaveCount(0);
+    const frame = viewer.locator('iframe');
+    expect(await frame.evaluate((current: HTMLIFrameElement, before) =>
+      !!before && current.contentDocument?.querySelector('.copy') === before, original)).toBe(true);
+    expect(await viewer.evaluate(pane => pane.scrollTop)).toBe(scroll);
+    await original.dispose();
+    await frame.hover({ position: { x: 18, y: 12 } });
+    await expect(frame).toHaveAccessibleName('Message body');
+    await expect(frame).not.toHaveAttribute('title', /.+/);
+    await expect(frame).not.toHaveAttribute('data-gnosi-tooltip', /.+/);
+    await expect(page.getByRole('tooltip').filter({ hasText: 'mail-body' })).toBeHidden();
     const message = viewer.frameLocator('iframe');
-    await expect(message.locator('body')).toHaveCSS('background-color', 'rgb(26, 26, 26)');
-    await expect(message.locator('.copy')).toHaveCSS('color', 'rgb(230, 230, 230)');
-    await expect(message.locator('strong')).toHaveCSS('color', 'rgb(230, 230, 230)');
-    await expect(message.locator('.intro')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    await expect(message.locator('td')).toHaveCSS('background-image', 'none');
-    await expect(message.locator('a')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    const checkCanvas = async () => {
+      await expect.poll(() => frame.evaluate((node: HTMLIFrameElement) =>
+        (node.contentDocument?.documentElement.scrollHeight ?? Infinity) - node.clientHeight,
+      )).toBeLessThanOrEqual(1);
+      await expect(message.locator('body')).toHaveCSS('background-color', 'rgb(233, 233, 238)');
+      await expect(message.locator('.paper')).toHaveCSS('background-color', 'rgb(253, 243, 237)');
+      await expect(message.locator('.paper')).toHaveCSS('color', 'rgb(35, 35, 38)');
+      const missing = message.locator('.gnosi-remote-image-fallback');
+      await expect(missing).toHaveAccessibleName(/Unavailable logo/);
+      await expect(missing).toHaveCSS('width', '18px');
+      await expect(missing).toHaveCSS('height', '18px');
+    };
+    await checkCanvas();
+    await expect(message.locator('.copy')).toHaveCSS('color', 'rgb(17, 17, 17)');
+    const videoLink = message.locator('a[href="https://example.test/watch"]');
+    expect(await videoLink.evaluate(link => getComputedStyle(link, '::after').content)).not.toContain('↗');
+    await expect(message.getByText('Watch video')).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(videoLink.locator('..')).toHaveCSS('background-color', 'rgb(213, 32, 39)');
+    await expect(message.locator('.banner')).toHaveCSS('background-color', 'rgb(22, 54, 136)');
+    await expect(message.getByText('Bright')).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(message.getByText('Bright')).toHaveCSS('background-color', 'rgb(255, 200, 0)');
+    await expect(message.locator('.intro strong')).toHaveCSS('color', 'rgb(0, 0, 0)');
+    await expect(message.locator('.intro')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(message.locator('td')).toHaveCSS('background-image', /linear-gradient/);
+    await expectNewsletterLayout(message);
+    await expect(message.locator('a').last()).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await page.screenshot({ path: testInfo.outputPath('newsletter-dark.png') });
     await page.emulateMedia({ colorScheme: 'light' });
-    await expect(message.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await checkCanvas();
+    await expect(message.getByText('Visit ↗')).toHaveCSS('color', 'rgb(0, 107, 96)');
+    expect(await videoLink.evaluate(link => getComputedStyle(link, '::after').content)).not.toContain('↗');
+    await expect(message.getByText('Watch video')).toHaveCSS('color', 'rgb(255, 255, 255)');
     await expect(message.locator('.copy')).toHaveCSS('color', 'rgb(17, 17, 17)');
     await expect(message.locator('td')).toHaveCSS('background-image', /linear-gradient/);
+    await expectNewsletterLayout(message);
     expect(detailGets).toEqual([{ id: selected.id, folder: 'INBOX', email: account }]);
     expect(mutations).toEqual([{ pathname: `/api/mail/messages/${selected.id}/read`, folder: 'INBOX', email: account }]);
     await expect.poll(() => assetGets.length).toBeGreaterThan(0);
@@ -180,6 +272,8 @@ test('reader reuses a Gmail body, preserves its scope, retries failures and canc
     await page.screenshot({ path: testInfo.outputPath('reader-gmail-alias.png') });
 
     await detail.getByRole('button', { name: 'Archive', exact: true }).click();
+    expect(mutations.some(item => item.pathname.endsWith('/archive'))).toBe(false);
+    await page.clock.fastForward(8_100);
     await expect.poll(() => mutations.filter(item => item.pathname.endsWith('/archive'))).toEqual([
       { pathname: `/api/mail/messages/${selected.id}/archive`, folder: 'INBOX', email: account },
     ]);
@@ -189,7 +283,9 @@ test('reader reuses a Gmail body, preserves its scope, retries failures and canc
     await expect(viewer.locator('[data-mail-body-loading]')).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath('reader-body-retry.png') });
     await failure.getByRole('button', { name: 'Try again', exact: true }).click();
-    await expect(viewer).toContainText('Synthetic message recovered after retry');
+    await expect(viewer).toContainText('Synthetic message recovered after retry https://example.test/plain ↗');
+    const plainLink = viewer.locator('a[href="https://example.test/plain"]');
+    expect(await plainLink.evaluate(link => getComputedStyle(link, '::after').content)).not.toContain('↗');
     await expect(failure).toHaveCount(0);
     expect(unavailableReads).toBe(2);
 

@@ -268,6 +268,7 @@ async function mailAction(
 ): Promise<MailStatus> {
   return unwrapApiResult<MailStatus, unknown>(
     await apiClient.POST(path, {
+      keepalive: path.endsWith('/archive'),
       params: { path: { message_id: messageId }, query: { email, folder } },
     }),
   );

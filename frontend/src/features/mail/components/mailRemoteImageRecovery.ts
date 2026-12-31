@@ -3,6 +3,10 @@ import type { RemoteMailImageFailureReason } from '../../../shared/api/mail-spec
 
 
 interface RemoteMailImageRecoveryOptions {
+  readonly loadAll?: boolean;
+  readonly waitingForThread?: boolean;
+  readonly subscribeAccess?: (update: () => void) => () => void;
+  readonly canRestore?: (token: string) => boolean;
   readonly fallbackLabel: string;
   readonly fallbackDetail: string;
   readonly failureDetail?: (reason: RemoteMailImageFailureReason) => string;
@@ -21,31 +25,8 @@ interface RemoteMailImageRecoveryOptions {
 
 
 export type RemoteImageRecoveryResult =
-  | { readonly source: string }
+  | { readonly source: string; readonly onLoaded?: () => void }
   | { readonly error: RemoteMailImageFailureReason };
-
-
-interface RemoteImagePresentation {
-  readonly alt: string;
-  readonly height: number | null;
-  readonly width: number | null;
-}
-
-
-function boundedDimension(value: string | null, maximum: number): number | null {
-  if (!value || !/^\d+(?:\.\d+)?$/.test(value.trim())) return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, maximum) : null;
-}
-
-
-function readPresentation(image: HTMLImageElement): RemoteImagePresentation {
-  return {
-    alt: image.getAttribute('alt')?.trim() || '',
-    height: boundedDimension(image.getAttribute('height'), 1200),
-    width: boundedDimension(image.getAttribute('width'), 1600),
-  };
-}
 
 
 export function installRemoteMailImageRecovery(
@@ -58,16 +39,18 @@ export function installRemoteMailImageRecovery(
 
   const monitor = (image: HTMLImageElement): void => {
     if (image.dataset.gnosiRecoveryInstalled === 'true') return;
+    const originalState = image.dataset.gnosiRemoteImage;
     image.dataset.gnosiRecoveryInstalled = 'true';
     let active = true;
     let phase: 'pending' | 'offered' | 'recovering' | 'recovered' | 'failed' | 'loaded'
       = 'pending';
     let recoveredSource: string | null = null;
+    let remember: (() => void) | undefined;
     let activeFallback: HTMLElement | null = null;
     let timeoutTimer: ReturnType<typeof setTimeout> | undefined;
     let recoveryAttempts = 0;
     let failureReason: RemoteMailImageFailureReason = 'unavailable';
-    const presentation = readPresentation(image);
+    const alt = image.alt.trim();
     const localImage = image.dataset.gnosiLocalImage === 'pending';
 
     const clearTimers = (): void => {
@@ -81,45 +64,15 @@ export function installRemoteMailImageRecovery(
       options.releaseRecoveredSource?.(recoveredSource);
       recoveredSource = null;
     };
-    const applyPresentation = (fallback: HTMLElement): void => {
-      if (presentation.width !== null) {
-        fallback.style.inlineSize = `${String(presentation.width)}px`;
-        fallback.style.minInlineSize = `${String(presentation.width)}px`;
-      }
-      if (presentation.height !== null) {
-        fallback.style.blockSize = `${String(presentation.height)}px`;
-        fallback.style.minBlockSize = `${String(presentation.height)}px`;
-      }
-      if (presentation.width !== null && presentation.height !== null) {
-        fallback.style.aspectRatio = `${String(presentation.width)} / ${String(presentation.height)}`;
-      }
-    };
-    const renderCopy = (
-      fallback: HTMLElement,
-      labelText: string,
-      detailText?: string,
-    ): void => {
-      applyPresentation(fallback);
-      fallback.setAttribute(
-        'aria-label',
-        presentation.alt ? `${presentation.alt} — ${labelText}` : labelText,
-      );
-      fallback.replaceChildren();
-      const label = document.createElement('span');
-      label.textContent = `▧ ${labelText}`;
-      fallback.append(label);
-      if (presentation.alt) {
-        const alt = document.createElement('span');
-        alt.className = 'gnosi-remote-image-alt';
-        alt.textContent = presentation.alt;
-        fallback.append(alt);
-      }
-      if (detailText) {
-        const detail = document.createElement('span');
-        detail.className = 'gnosi-remote-image-detail';
-        detail.textContent = detailText;
-        fallback.append(detail);
-      }
+    const renderCopy = (fallback: HTMLElement, label: string, detail?: string): void => {
+      const description = alt ? `${alt} — ${label}` : label;
+      fallback.setAttribute('aria-label', description);
+      fallback.title = detail ? `${description}. ${detail}` : description;
+      const icon = document.createElement('span');
+      icon.className = 'gnosi-remote-image-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = '▧';
+      fallback.replaceChildren(icon);
     };
     const renderFinalCopy = (fallback: HTMLElement): void => {
       fallback.dataset.gnosiRemoteImage = 'unavailable';
@@ -138,7 +91,7 @@ export function installRemoteMailImageRecovery(
       phase = 'recovering';
       fallback.dataset.gnosiRemoteImage = 'recovering';
       fallback.setAttribute('aria-live', 'polite');
-      const button = fallback.querySelector<HTMLButtonElement>('button');
+      const button = fallback.querySelector<HTMLButtonElement>('.gnosi-remote-image-recover');
       if (button) {
         button.disabled = true;
         button.textContent = options.recoveringLabel;
@@ -154,6 +107,7 @@ export function installRemoteMailImageRecovery(
           return;
         }
         recoveredSource = result.source;
+        remember = result.onLoaded;
         phase = 'recovered';
         image.dataset.gnosiRemoteImage = 'recovered';
         timeoutTimer = setTimeout(showFailedImage, timeoutMs);
@@ -175,7 +129,11 @@ export function installRemoteMailImageRecovery(
       button.className = className;
       button.type = 'button';
       button.textContent = label;
-      const unsubscribeClick = subscribeElementEvent(button, 'click', action);
+      const unsubscribeClick = subscribeElementEvent(button, 'click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        action();
+      });
       cleanups.push(unsubscribeClick);
       fallback.append(button);
     };
@@ -200,7 +158,23 @@ export function installRemoteMailImageRecovery(
           'gnosi-remote-image-action gnosi-remote-image-open-original',
         );
       }
-      fallback.append(actions);
+      if (!actions.childElementCount) return;
+      actions.hidden = true;
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'gnosi-remote-image-icon';
+      toggle.textContent = '▧';
+      toggle.setAttribute('aria-label', fallback.title);
+      toggle.setAttribute('aria-expanded', 'false');
+      cleanups.push(subscribeElementEvent(toggle, 'click', event => {
+        // A missing image may itself be wrapped in a newsletter link.
+        event.preventDefault();
+        event.stopPropagation();
+        actions.hidden = !actions.hidden;
+        toggle.setAttribute('aria-expanded', String(!actions.hidden));
+        options.onStateChange?.();
+      }));
+      fallback.replaceChildren(toggle, actions);
     };
     const renderFailure = (fallback: HTMLElement, token: string): void => {
       clearTimers();
@@ -243,8 +217,16 @@ export function installRemoteMailImageRecovery(
       fallback.dataset.gnosiRemoteImage = 'recovery-offered';
       fallback.setAttribute('role', 'group');
       renderCopy(fallback, options.recoveryPromptLabel);
-      appendActions(fallback, token, options.recoveryActionLabel);
       image.replaceWith(fallback);
+      const update = () => {
+        if (!active || phase !== 'offered') return;
+        if (!options.waitingForThread && !fallback.querySelector('.gnosi-remote-image-actions')) {
+          appendActions(fallback, token, options.recoveryActionLabel);
+        }
+        if (options.loadAll || options.canRestore?.(token)) startRecovery(fallback, token);
+      };
+      if (options.subscribeAccess) cleanups.push(options.subscribeAccess(update));
+      update();
       options.onStateChange?.();
     };
     const markLoaded = (): void => {
@@ -258,6 +240,8 @@ export function installRemoteMailImageRecovery(
       if (phase !== 'recovered' || !activeFallback?.isConnected) return;
       phase = 'loaded';
       clearTimers();
+      remember?.();
+      remember = undefined;
       image.dataset.gnosiRemoteImage = 'loaded';
       activeFallback.replaceWith(image);
       activeFallback = null;
@@ -275,6 +259,16 @@ export function installRemoteMailImageRecovery(
       releaseRecoveredSource();
       unsubscribeLoad();
       unsubscribeError();
+      // A revoked permission or late junk warning must remove the old blob
+      // before paint. Restore only the sanitized image, never its remote URL.
+      if (originalState === 'pending') {
+        image.removeAttribute('src');
+        image.dataset.gnosiRemoteImage = originalState;
+        activeFallback?.replaceWith(image);
+        delete image.dataset.gnosiRecoveryInstalled;
+      } else if (localImage && phase === 'pending') {
+        delete image.dataset.gnosiRecoveryInstalled;
+      }
     });
 
     if (image.dataset.gnosiRemoteImage === 'blocked') {

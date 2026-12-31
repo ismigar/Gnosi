@@ -1,7 +1,12 @@
+import { ACTIVE_VAULT_ID_KEY, storageSet } from '../../../shared/api/vault-context';
+import { currentRequestContext } from '../../../shared/api/request-context';
+import { defineStorageKey, removeStorage, stringStorageCodec } from '../../../shared/platform/browser-storage';
+import { type ReactElement } from 'react';
+import { recordScope } from './recordBatch';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as vault from '../../../shared/api/vaults';
 import * as views from '../../../shared/api/vault-views';
-import { CATALOG, DETAIL, PAGE, PAGE_ID, OTHER_ID, installApiDefaults, pageBookmarks, renderActions } from './test-support';
+import { CATALOG, DETAIL, PAGE, PAGE_ID, OTHER_ID, installApiDefaults, pageBookmarks, renderActions, toastMocks } from './test-support';
 vi.mock('../../../shared/api/vaults');
 vi.mock('../../../shared/api/vault-views');
 vi.mock('../../../shared/api/daily-notes');
@@ -16,23 +21,57 @@ beforeEach(async () => {
 afterEach(async () => { await harness.unmount(); });
 describe('editor and page mutations', () => {
     it('tracks only confirmed bulk deletions and treats 404 as already deleted', async () => {
-        vi.mocked(vault.deleteVaultPage).mockRejectedValueOnce({ response: { status: 404 } }).mockRejectedValueOnce({ response: { status: 403 } });
+        vi.mocked(vault.deleteVaultPageInBatch).mockRejectedValueOnce({ response: { status: 404 } }).mockRejectedValueOnce({ response: { status: 403 } });
         await harness.run(state => state.handleDeleteSelected(new Set([PAGE_ID, OTHER_ID])));
-        expect(harness.current.undoStack).toEqual([{ type: 'delete', ids: [PAGE_ID] }]);
+        expect(harness.current.undoStack).toEqual([{ type: 'delete', scope: recordScope(), ids: [PAGE_ID] }]);
         expect(harness.current.redoStack).toEqual([]);
     });
+    it('pins undo and queued writes to their originating vault', async () => {
+        const original = currentRequestContext().vaultId;
+        const key = defineStorageKey(ACTIVE_VAULT_ID_KEY, stringStorageCodec);
+        const reset = () => {
+            if (original) storageSet(ACTIVE_VAULT_ID_KEY, original);
+            else removeStorage(key);
+        };
+        try {
+            await harness.run(state => state.handleDeleteSelected(new Set([PAGE_ID])));
+            const render = toastMocks.call.mock.lastCall?.[0] as (item: { id: string }) =>
+                ReactElement<{ children: ReactElement<{ onClick: () => void }>[] }>;
+            const undo = render({ id: 'notice' }).props.children[1];
+            expect(undo).toBeDefined();
+            storageSet(ACTIVE_VAULT_ID_KEY, 'another-vault');
+            await harness.run(state => { undo?.props.onClick(); return state.undoLastOperation(); });
+            expect(vault.restoreVaultPageInBatch).not.toHaveBeenCalled();
+            reset();
+            const remove = vi.mocked(vault.deleteVaultPageInBatch).mockClear();
+            let finish!: () => void;
+            const pending = new Promise<void>(resolve => { finish = resolve; });
+            remove.mockImplementation(async id => {
+                await pending;
+                return { id, status: 'soft_deleted', retention_days: 90 };
+            });
+            await harness.run(async state => {
+                const done = state.handleDeleteSelected(new Set(['a', 'b', 'c', 'd', 'e']));
+                storageSet(ACTIVE_VAULT_ID_KEY, 'another-vault');
+                finish();
+                await done;
+            });
+            expect(remove).toHaveBeenCalledTimes(4);
+            expect(harness.current.undoStack).toHaveLength(1);
+        } finally { reset(); }
+    });
     it('keeps a completely failed undo available for retry', async () => {
-        vi.mocked(vault.restoreVaultPage).mockRejectedValueOnce({ response: { status: 503 } });
-        await harness.run(state => { state.setUndoStack([{ type: 'delete', ids: [PAGE_ID] }]); });
+        vi.mocked(vault.restoreVaultPageInBatch).mockRejectedValueOnce({ response: { status: 503 } });
+        await harness.run(state => { state.setUndoStack([{ type: 'delete', scope: recordScope(), ids: [PAGE_ID] }]); });
         await harness.run(state => state.undoLastOperation());
-        expect(harness.current.undoStack).toEqual([{ type: 'delete', ids: [PAGE_ID] }]);
+        expect(harness.current.undoStack).toEqual([{ type: 'delete', scope: recordScope(), ids: [PAGE_ID] }]);
         expect(harness.current.redoStack).toEqual([]);
     });
     it('moves only successful redo IDs back to undo after partial failure', async () => {
-        vi.mocked(vault.deleteVaultPage).mockRejectedValueOnce({ response: { status: 404 } }).mockRejectedValueOnce({ response: { status: 403 } });
-        await harness.run(state => { state.setRedoStack([{ type: 'delete', ids: [PAGE_ID, OTHER_ID] }]); });
+        vi.mocked(vault.deleteVaultPageInBatch).mockRejectedValueOnce({ response: { status: 404 } }).mockRejectedValueOnce({ response: { status: 403 } });
+        await harness.run(state => { state.setRedoStack([{ type: 'delete', scope: recordScope(), ids: [PAGE_ID, OTHER_ID] }]); });
         await harness.run(state => state.redoLastOperation());
-        expect(harness.current.undoStack).toEqual([{ type: 'delete', ids: [PAGE_ID] }]);
+        expect(harness.current.undoStack).toEqual([{ type: 'delete', scope: recordScope(), ids: [PAGE_ID] }]);
         expect(harness.current.redoStack).toEqual([]);
     });
     it('rolls back relation undo locally when its metadata patch fails', async () => {

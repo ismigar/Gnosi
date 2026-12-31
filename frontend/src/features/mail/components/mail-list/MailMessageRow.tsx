@@ -19,7 +19,6 @@ import {
 } from './mailListModel';
 import type { MailListMessage } from './mailListTypes';
 import type { MailListController } from './useMailListController';
-import type { MailMessagePreviewController } from './useMailMessagePreview';
 import './MailMessageRow.css';
 
 
@@ -29,7 +28,6 @@ interface MailMessageRowProps {
   readonly index: number;
   readonly isComposing: boolean;
   readonly message: MailListMessage;
-  readonly messagePreview: MailMessagePreviewController;
   readonly selectedMailIdentity?: string;
 }
 
@@ -40,7 +38,6 @@ export function MailMessageRow({
   index,
   isComposing,
   message,
-  messagePreview,
   selectedMailIdentity,
 }: MailMessageRowProps) {
   const { t } = useTranslation();
@@ -57,13 +54,8 @@ export function MailMessageRow({
       tabIndex={-1}
       onClick={(event) => {
         event.currentTarget.focus({ preventScroll: true });
-        messagePreview.close();
         controller.onSelectMail(message);
       }}
-      onMouseEnter={(event) => {
-        messagePreview.openHover(message, event.currentTarget.getBoundingClientRect());
-      }}
-      onMouseLeave={messagePreview.scheduleClose}
       onContextMenu={(event) => {
         event.preventDefault();
         controller.setContextMenu({

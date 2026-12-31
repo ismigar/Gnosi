@@ -88,7 +88,13 @@ function fallbackField(
     label: string,
     value: string | null,
 ): ContactFieldItem[] {
-    return items.length > 0 ? items : [{ label, value: value || '' }];
+    if (!items.length) return [{ label, value: value || '' }];
+    if (!value) return items;
+    const comparable = (text: string) => label === 'mobile'
+        ? text.replace(/[\s().-]/g, '').replace(/^00/, '+')
+        : text.trim().toLowerCase();
+    return items.some(item => comparable(item.value) === comparable(value))
+        ? items : [{ label, value }, ...items];
 }
 
 function accountSource(
@@ -144,7 +150,7 @@ export function toContactWriteInput(formData: ContactFormData): ContactWriteInpu
     return {
         ...formData,
         email: formData.emails[0]?.value || formData.email,
-        phone: formData.phones[0]?.value || formData.phone,
-        address: formData.addresses[0]?.value || formData.address,
+        phone: formData.phones.find(item => item.value.trim())?.value ?? '',
+        address: formData.addresses.find(item => item.value.trim())?.value ?? '',
     };
 }

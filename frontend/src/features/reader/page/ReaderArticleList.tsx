@@ -1,5 +1,5 @@
 import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { ReaderArticle, ReaderSource } from '../../../shared/api/reader';
@@ -12,6 +12,8 @@ interface ReaderArticleListProps {
     readonly articlesLoading: boolean;
     readonly groups: readonly ReaderArticleGroup[];
     readonly locale: string;
+    readonly onClose: () => void;
+    readonly onEnter: (article: ReaderArticle, detached: boolean) => void;
     readonly onSelectArticle: (article: ReaderArticle) => void;
     readonly selectedArticle: ReaderArticle | null;
     readonly selectedSource: ReaderSource | null;
@@ -22,6 +24,8 @@ export function ReaderArticleList({
     articlesLoading,
     groups,
     locale,
+    onClose,
+    onEnter,
     onSelectArticle,
     selectedArticle,
     selectedSource,
@@ -43,12 +47,29 @@ export function ReaderArticleList({
         timerRef.current = null;
     };
     useEffect(() => cancelOpen, [selectedSource?.id]);
+    const previousId = useRef(selectedArticle?.id);
+    useLayoutEffect(() => {
+        const id = previousId.current;
+        previousId.current = selectedArticle?.id;
+        if (selectedArticle || id === undefined) return;
+        const list = listRef.current;
+        const row = list?.querySelector<HTMLElement>(`[data-article-id="${String(id)}"]`);
+        (row ?? list)?.focus({ preventScroll: true });
+        cancelOpen();
+    }, [selectedArticle]);
     const focusArticle = (article: ReaderArticle): void => {
         cancelOpen();
         setFocusedId(article.id);
         timerRef.current = setTimeout(() => { onSelectRef.current(article); }, 500);
     };
     const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+        if (event.key === 'Escape' && selectedArticle && !event.repeat && !event.nativeEvent.isComposing
+            && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+            event.preventDefault();
+            cancelOpen();
+            onClose();
+            return;
+        }
         if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         const buttons = Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>('[data-article-id]') ?? []);
@@ -94,6 +115,12 @@ export function ReaderArticleList({
                     return <button
                         key={article.id}
                         data-article-id={article.id}
+                        onKeyDown={(event) => {
+                            if (event.key !== 'Enter' || event.ctrlKey || event.altKey || event.shiftKey || event.nativeEvent.isComposing) return;
+                            event.preventDefault();
+                            cancelOpen();
+                            if (!event.repeat) onEnter(article, event.metaKey);
+                        }}
                         onFocus={() => { focusArticle(article); }}
                         onBlur={cancelOpen}
                         onClick={() => { cancelOpen(); onSelectArticle(article); }}

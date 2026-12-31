@@ -1,3 +1,4 @@
+import { ContactOrigins } from './ContactOrigins';
 import type { Contact } from '../../../shared/api/contacts';
 import {
     ContactDetailAdditional,
@@ -9,12 +10,16 @@ import { ContactDetailInfo } from './ContactDetailInfo';
 export interface ContactDetailProps {
     readonly contact?: Contact | null;
     readonly onBack: () => void;
-    readonly onDelete: (contactId: string) => unknown;
-    readonly onEdit: () => void;
+    readonly onDelete: (contactId: string, title?: string) => unknown;
+    readonly compose?: (email: string) => void;
+    readonly members?: Contact[];
+    readonly onEdit: (original: Contact) => void;
 }
 
 export default function ContactDetail({
     contact,
+    members = [],
+    compose,
     onBack,
     onDelete,
     onEdit,
@@ -24,31 +29,22 @@ export default function ContactDetail({
     return (
         <div
             className="contact-detail"
-            style={{
-                padding: '40px',
-                maxWidth: '1000px',
-                margin: '0 auto',
-                color: 'var(--text-primary)',
-            }}
+            style={{ padding: 'clamp(16px, 3vw, 36px)', maxWidth: '780px', margin: '0 auto', color: 'var(--text-primary)', overflowWrap: 'anywhere' }}
         >
             <ContactDetailHeader
                 contact={contact}
                 onBack={onBack}
                 onDelete={onDelete}
-                onEdit={onEdit}
+                hideActions={members.length > 1}
+                onEdit={() => { onEdit(contact); }}
             />
-            <div
-                className="contact-detail__grid"
-                style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-                    gap: '32px',
-                }}
-            >
-                <ContactDetailInfo contact={contact} />
+            <div className="contact-detail__grid">
+                <ContactDetailInfo contact={contact} compose={compose} />
                 <ContactDetailAdditional contact={contact} />
             </div>
-            <ContactDetailMetadata contact={contact} />
+            {members.length > 1
+                ? <ContactOrigins members={members} onEdit={onEdit} onDelete={onDelete} />
+                : <ContactDetailMetadata contact={contact} />}
         </div>
     );
 }

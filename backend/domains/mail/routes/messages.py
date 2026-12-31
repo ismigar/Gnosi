@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import importlib
-import json
 import logging
 import time
 from collections.abc import AsyncIterator
@@ -20,17 +19,20 @@ from backend.domains.mail.cache import (
     _MAIL_CACHE,
     _CountsReadGeneration,
     _invalidate_mail_cache,
+    _listing_key,
     _mail_cache_scope,
 )
 from backend.domains.mail.repositories.vault import (
     _find_message_files,
     _load_vault_drafts,
+    resident_draft_identities,
     get_mail_vault_path,
     get_unix_timestamp,
     parse_frontmatter,
 )
 from backend.domains.mail.routing import router
 from backend.domains.mail import schemas as mail_schemas
+from backend.domains.mail.services.draft_listing import find_mirrors, imap_draft_page, merge_draft_page
 from backend.domains.mail.services.accounts import _is_imap_account
 from backend.services.google_mail_service import (
     get_thread_details,
@@ -69,6 +71,7 @@ async def _load_mail_counts(email: str) -> Any:
     from backend.services.integration_manager import integration_manager
 
     acc = await asyncio.to_thread(integration_manager.get_mail_account, email, resolve_secrets=False)
+    listing = None
     if acc and integration_manager.is_microsoft_account(acc):
         from backend.services.microsoft_mail_service import microsoft_get_counts
 
@@ -78,8 +81,16 @@ async def _load_mail_counts(email: str) -> Any:
             importlib.import_module, "backend.services.hybrid_mail_service"
         )
         counts = await asyncio.to_thread(provider.imap_get_counts, email)
+        listing = provider.imap_list_messages
     else:
         raise RuntimeError("Mail account configuration is unavailable")
+    drafts = counts.get("DRAFTS", {"total": 0, "unread": 0})
+    identities = await asyncio.to_thread(resident_draft_identities, email)
+    local = len(identities)
+    if local and listing and drafts.get("total"):
+        local -= len(await asyncio.to_thread(find_mirrors, listing, email, identities))
+    if local:
+        counts = {**counts, "DRAFTS": {**drafts, "total": drafts["total"] + local}}
     return counts
 
 
@@ -154,9 +165,7 @@ async def get_messages(
     """Hybrid: query IMAP (Google and manual accounts) or Microsoft Graph directly."""
     from backend.services.integration_manager import integration_manager
 
-    cache_key = _mail_cache_scope(json.dumps(
-        [email, folder, category, page_token, offset, search, limit], ensure_ascii=False,
-    ))
+    cache_key = _listing_key(email, folder, category, page_token, offset, search, limit)
     if not force:
         cached = _MAIL_CACHE.get(cache_key)
         if cached is not None:
@@ -170,6 +179,16 @@ async def get_messages(
     # blocking the frontend tab. 30s aligns with the IMAP socket timeout in
     # imap_mail_sync_service and the axios default on the frontend.
     REMOTE_LIST_TIMEOUT_S = 30
+    include_drafts = bool(folder and folder.upper() in ("DRAFTS", "DRAFT"))
+    vault_drafts = await asyncio.to_thread(_load_vault_drafts, email) if include_drafts else []
+    term = (search or "").strip().casefold()
+    matching = [
+        draft for draft in vault_drafts if not term or any(
+            term in str(draft.get(key) or "").casefold()
+            for key in ("subject", "sender", "recipient", "cc", "bcc", "body_text")
+        )
+    ]
+    local = matching
     try:
         if acc and integration_manager.is_microsoft_account(acc):
             from backend.services.microsoft_mail_service import microsoft_list_messages
@@ -190,39 +209,29 @@ async def get_messages(
             provider = await asyncio.to_thread(
                 importlib.import_module, "backend.services.hybrid_mail_service"
             )
-            result = await asyncio.wait_for(
-                asyncio.to_thread(
-                    provider.imap_list_messages,
-                    email,
-                    folder=folder or "INBOX",
-                    search=search,
-                    limit=limit,
-                    offset=offset,
-                ),
-                timeout=REMOTE_LIST_TIMEOUT_S,
-            )
+            if include_drafts:
+                result, local = await asyncio.wait_for(
+                    asyncio.to_thread(imap_draft_page, provider.imap_list_messages, email,
+                                      folder or "DRAFTS", search, limit, offset, matching),
+                    timeout=REMOTE_LIST_TIMEOUT_S,
+                )
+            else:
+                result = await asyncio.wait_for(
+                    asyncio.to_thread(provider.imap_list_messages, email, folder=folder or "INBOX",
+                                      search=search, limit=limit, offset=offset),
+                    timeout=REMOTE_LIST_TIMEOUT_S,
+                )
     except asyncio.TimeoutError:
-        return {
-            "messages": [],
-            "next_page_token": None,
-            "total": 0,
-            "error": (
-                "Mail server timed out while listing messages. Try again shortly."
-            ),
-        }
+        result = {"error": "Mail server timed out while listing messages. Try again shortly."}
     except Exception as read_error:
         log.warning("Mail message list unavailable (%s)", type(read_error).__name__)
-        return {
-            "messages": [], "next_page_token": None, "total": 0,
-            "error": "Mail server temporarily unavailable. Try again shortly.",
-        }
-    if not (acc and integration_manager.is_microsoft_account(acc)):
-        if folder and folder.upper() in ("DRAFTS", "DRAFT"):
-            vault_drafts = await asyncio.to_thread(_load_vault_drafts, email)
-            existing_ids = {m.get("id") for m in result.get("messages", [])}
-            extra = [d for d in vault_drafts if d["id"] not in existing_ids]
-            result = dict(result)
-            result["messages"] = extra + result.get("messages", [])
+        result = {"error": "Mail server temporarily unavailable. Try again shortly."}
+    if include_drafts:
+        # Keep local work accessible even when the remote folder cannot be
+        # opened. Preserve any error so the UI can report partial results.
+        if result.get("error") or not result.get("total", len(result.get("messages", []))):
+            local = matching
+        result = merge_draft_page(result, vault_drafts, local, not offset and not page_token)
 
     error = result.get("error")
     data = {

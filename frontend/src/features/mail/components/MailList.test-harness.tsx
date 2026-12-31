@@ -21,6 +21,7 @@ const hoistedMocks = vi.hoisted(() => ({
   getTags: vi.fn<
     (messages: readonly MailListMessage[]) => Promise<Record<string, string[]>>
   >(),
+  markRead: vi.fn<typeof import('../../../shared/api/mail').markMailRead>(),
   move: vi.fn<(...args: readonly unknown[]) => Promise<void>>(),
   purgeCache: vi.fn<(messages: readonly MailListMessage[]) => void>(),
   readCache: vi.fn<(key: string) => MailListMessage[] | null>(),
@@ -49,6 +50,7 @@ vi.mock('../../../shared/api/mail', () => ({
   fetchMailFolders: hoistedMocks.fetchFolders,
   fetchMailMessages: hoistedMocks.fetchMessages,
   moveMailMessage: hoistedMocks.move,
+  markMailRead: hoistedMocks.markRead,
   starMailMessage: hoistedMocks.star,
   trashMailMessage: hoistedMocks.trash,
 }));
@@ -191,6 +193,7 @@ export interface MailListTestHarness {
   readonly intersectionRoot: () => Element | Document | null;
   readonly render: (overrides?: Partial<MailListProps>) => Promise<void>;
   readonly rerender: (overrides?: Partial<MailListProps>) => Promise<void>;
+  readonly remount: (overrides: Partial<MailListProps>) => Promise<void>;
 }
 
 export function setupMailListTestHarness(): MailListTestHarness {
@@ -281,5 +284,9 @@ export function setupMailListTestHarness(): MailListTestHarness {
     intersectionRoot: () => observers.at(-1)?.root ?? null,
     render,
     rerender: render,
+    remount: async overrides => {
+      act(() => { root.render(null); });
+      await render(overrides);
+    },
   };
 }

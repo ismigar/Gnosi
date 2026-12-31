@@ -120,3 +120,21 @@
   .mail-popup button { min-height: 44px; min-width: 44px; }
   .mail-tag-picker__palette { grid-template-columns: repeat(4, 1fr); }
 }
+
+.mail-popup.mail-reaction {
+  width: min(292px, 100vw - 24px);
+  max-height: min(216px, 100dvh - 16px);
+}
+
+.mail-reaction__choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-evenly;
+  padding-block: 8px;
+}
+
+.mail-reaction__choices button {
+  width: 44px;
+  min-height: 44px;
+  font-size: 24px;
+}

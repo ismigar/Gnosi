@@ -7,22 +7,31 @@ import {
   type ConfigurationDocument,
   type ConfigurationUpdateInput,
 } from '../../../shared/api/configuration';
-import { fetchVaultGraph, graphQueryKey } from '../../../shared/api/graph';
+import { fetchVaultGraph, graphQueryKey, graphScopeKey } from '../../../shared/api/graph';
 import {
   fetchVaultGlobalIndex,
   fetchVaultTables,
 } from '../../../shared/api/vaults';
+import { prepareQuery } from '../../../shared/api/prepareQuery';
+import type { RequestContext } from '../../../shared/api/request-context';
 import { getActiveVaultId } from '../../../shared/api/vault-context';
 import { graphSettingsFromDocument } from './graphPageModel';
 
 
 export const graphServerQueryKeys = {
   all: ['graph-page'] as const,
-  configuration: (vaultId = getActiveVaultId()) => ['graph-page', 'configuration', vaultId] as const,
+  configuration: (vaultId = getActiveVaultId()) => ['graph-page', 'configuration', ...graphScopeKey(vaultId)] as const,
   graph: graphQueryKey,
   globalIndex: (vaultId = getActiveVaultId()) => ['graph-page', 'global-index', vaultId] as const,
   tables: (vaultId = getActiveVaultId()) => ['graph-page', 'tables', vaultId] as const,
 };
+
+
+export function prepareGraph(scope: RequestContext, owner: AbortSignal) {
+  prepareQuery(scope, owner, graphQueryKey(scope.vaultId), signal => fetchVaultGraph(signal));
+  prepareQuery(scope, owner, graphServerQueryKeys.configuration(scope.vaultId),
+    signal => fetchGraphConfiguration(signal));
+}
 
 
 export function useGraphServerData() {

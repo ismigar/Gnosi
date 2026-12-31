@@ -1,3 +1,5 @@
+import { onNotificationClick } from '../../desktop/notificationClicks';
+import { legacyBrowserPathToCanonical } from '../../../shared/routing/vaultRouting';
 import { useVisits } from '../../../shared/routing/visits';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Bell, CheckCheck, Settings } from 'lucide-react';
@@ -12,7 +14,7 @@ import {
   type SystemNotification,
 } from '../../../shared/api/system';
 import { resolveNotificationRoute } from '../../../shared/notifications/navigationTarget';
-import { emitAppEvent, subscribeAppEvent } from '../../../shared/platform/app-events';
+import { emitAppEvent } from '../../../shared/platform/app-events';
 
 const MAX_ITEMS = 20;
 
@@ -20,10 +22,17 @@ export function NotificationBellMenu() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const visits = useVisits();
-  const openRoute = (route: string) => {
+  const openRoute = (target: SystemNotification['action_target']) => {
+    const route = resolveNotificationRoute(target);
+    if (!route) return;
+    const go = () => {
+      if (route === '/mail') {
+        void navigate(legacyBrowserPathToCanonical(route), { state: { notification: target } });
+      } else void navigate(route);
+    };
     const controls = visits?.current.overlay.actions;
-    if (controls) controls.leave(() => { void navigate(route); });
-    else void navigate(route);
+    if (controls) controls.leave(go);
+    else go();
   };
   const openIncoming = useEffectEvent(openRoute);
   const [open, setOpen] = useState(false);
@@ -72,15 +81,14 @@ export function NotificationBellMenu() {
           });
           webNotif.onclick = () => {
             window.focus();
-            const route = resolveNotificationRoute(incoming.action_target);
-            if (route) openIncoming(route);
+            openIncoming(incoming.action_target);
             webNotif.close();
           };
         }
       },
     });
 
-    const unsubscribeNavigate = subscribeAppEvent('navigate-notification', (detail) => {
+    const unsubscribeNavigate = onNotificationClick((detail) => {
       if (detail.id) {
         const wasUnread = itemsRef.current.some((item) => item.id === detail.id && !item.is_read);
         void markSystemNotificationRead(detail.id).catch(() => {});
@@ -91,8 +99,7 @@ export function NotificationBellMenu() {
           setUnreadCount((count) => Math.max(0, count - 1));
         }
       }
-      const route = resolveNotificationRoute(detail.actionTarget);
-      if (route) openIncoming(route);
+      openIncoming(detail.actionTarget);
     });
 
     return () => {
@@ -124,10 +131,7 @@ export function NotificationBellMenu() {
       void markSystemNotificationRead(item.id).catch(() => {});
     }
     setOpen(false);
-    const route = resolveNotificationRoute(item.action_target);
-    if (route) {
-      openRoute(route);
-    }
+    openRoute(item.action_target);
   };
 
   const handleMarkAllRead = async () => {

@@ -1,26 +1,29 @@
 import { vaultAppFromPath } from '../shared/routing/vaultRouting';
 
 
-// Routes and navigation share these loaders; preloading only fetches modules.
-// It never mounts a screen or starts its data requests.
+// Keep the build's route dependency manifest off the initial Home path.
+// Browser module caching shares the import across startup, hover and navigation.
+async function routes() {
+  return (await import('./routeModules')).applicationRouteLoaders;
+}
+
 export const applicationRouteLoaders = {
-  knowledge: () => import('../features/vault/VaultDashboard'),
-  dashboard: () => import('../features/control-center/Dashboard'),
-  social: () => import('../features/social/SocialDashboard'),
-  composer: () => import('../features/social/ComposerPage'),
-  media: () => import('../features/media/MediaCenter'),
-  automations: () => import('../features/automations/SchedulerPage'),
-  notebooks: () => import('../features/notebooks/NotebooksPage'),
-  mail: () => import('../features/mail/MailPage'),
-  calendar: () => import('../features/calendar/CalendarPage'),
-  graph: () => import('../features/graph/GraphPage'),
-  reader: () => import('../features/reader/ReaderDashboard'),
-  contacts: () => import('../features/contacts/ContactsPage'),
-  resources: () => import('../features/literature/LiteraturePage'),
-  planning: () => import('../features/planning/ProjectPlanningPage'),
-  websites: () => import('../features/websites/WebsitesPage'),
-  document: () => import('../features/reader/zotero/ZoteroReaderTab')
-    .then(module => ({ default: module.ZoteroReaderPage })),
+  knowledge: async () => (await routes()).knowledge(),
+  dashboard: async () => (await routes()).dashboard(),
+  social: async () => (await routes()).social(),
+  composer: async () => (await routes()).composer(),
+  media: async () => (await routes()).media(),
+  automations: async () => (await routes()).automations(),
+  notebooks: async () => (await routes()).notebooks(),
+  mail: async () => (await routes()).mail(),
+  calendar: async () => (await routes()).calendar(),
+  graph: async () => (await routes()).graph(),
+  reader: async () => (await routes()).reader(),
+  contacts: async () => (await routes()).contacts(),
+  resources: async () => (await routes()).resources(),
+  planning: async () => (await routes()).planning(),
+  websites: async () => (await routes()).websites(),
+  document: async () => (await routes()).document(),
 };
 
 

@@ -348,7 +348,9 @@ describe('MailList data loading', () => {
     >();
     await harness.render({ onMessagesLoaded });
     expect(harness.container.textContent).toContain('Subject cached');
-    expect(onMessagesLoaded).toHaveBeenCalledWith([cached]);
+    expect(onMessagesLoaded).toHaveBeenCalledWith([{
+      ...cached, thread_count: 1, thread_messages: [cached], thread_senders: ['Sender'], thread_unread: 1,
+    }]);
 
     await act(async () => {
       resolveFresh(response([message('fresh')]));

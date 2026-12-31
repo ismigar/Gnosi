@@ -18,6 +18,8 @@ source_paths:
   - frontend/src/shared/api/mail.ts
   - frontend/src/shared/api/mail-specialized.ts
 tests:
+  - frontend/src/features/mail/startupInbox.test.ts
+  - tests/e2e/tests/disposable/mail-sidebar-counts.spec.ts
   - backend/tests/test_mail_move_identity.py
   - backend/tests/test_mail_cache_scope.py
   - backend/tests/test_mail_archive_listing.py
@@ -328,3 +330,9 @@ Elegir una reacción envía de inmediato una respuesta al único remitente del m
 Seis URL exactas de imágenes de Outlook se representan con emojis locales sin acceder a la red. Las demás imágenes siguen la política de imágenes remotas. Una respuesta `text/plain` por sí sola no acredita que el contenido sea una imagen segura. El servicio valida los datos de la imagen de mapa de bits y devuelve el tipo comprobado.
 
 En `MailBody.tsx`, `fitMailLayout` conserva los anchos máximos y las consultas de medios CSS del remitente y limita cada tabla e imagen al ancho del panel. Usa los tamaños intrínsecos cuando el navegador lo permite. En modo de lectura, `normalizeMailQuotes` conserva los recuadros independientes dentro de una celda si no hay indicios de respuesta. `mail-reader-responsiveness.spec.ts` comprueba la disposición dentro de un contenedor de 280 px con los temas claro y oscuro. Por separado, cambia manualmente el ancho de la ventana de Gnosi y comprueba que las tablas quepan y los logotipos respeten los límites de tamaño.
+
+## Preparación de la bandeja de entrada al iniciar
+
+`prepareInbox` prepara las diez primeras conversaciones visibles sin marcarlas como leídas. El buzón puede reutilizar las solicitudes pendientes solo si coinciden el espacio de trabajo, el vault, el usuario y las cuentas. Para descargar imágenes externas al iniciar hay que activar la descarga automática y disponer de la información completa del hilo. Confiar en un remitente concreto no activa estas descargas.
+
+Para comprobar el traspaso, abre una conversación preparada y verifica que el recuento de mensajes sin leer solo cambie al abrirla. Cambia de cuenta durante la carga y comprueba que el nuevo buzón solo muestre sus propios mensajes.

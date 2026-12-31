@@ -21,7 +21,7 @@ from backend.domains.llm_wiki import legacy_ports as llm_wiki_legacy_ports
 from backend.domains.llm_wiki import search_index as llm_wiki_search_index
 from backend.domains.vault.pages.foundation_values import PageMetadata
 from backend.domains.vault.registry.records import is_record
-from backend.services import llm_wiki_config, llm_wiki_storage
+from backend.services import llm_wiki_config, llm_wiki_storage, llm_wiki_system_pages
 from backend.utils.open_values import (
     get_value,
     integer_value,
@@ -75,47 +75,8 @@ _INDEX_UNKNOWN: ContextVar[bool] = ContextVar("llm_wiki_index_unknown", default=
 
 def ensure_system_pages(brain_table_id: object, config: dict[str, object]) -> dict[str, str]:
     """Create the three system pages without adopting same-title manual pages."""
-    migrate_managed_frontmatter(brain_table_id)
-    brain_table = _table(brain_table_id) or {}
-    props_by_id = {
-        str(prop.get("id") or ""): prop
-        for prop in iterable_values(brain_table.get("properties") or [])
-        if isinstance(prop, dict) and prop.get("id")
-    }
-    index_metadata: dict[str, object] = {}
-    system_metadata: dict[str, object] = {}
-    _set_visible_note_type(index_metadata, config, props_by_id, "index")
-    _set_visible_note_type(system_metadata, config, props_by_id, "system")
-    schema_content = _schema_content(config)
-    general = _upsert_managed_page(
-        brain_table_id,
-        _system_title(ROLE_GENERAL_INDEX, config),
-        ROLE_GENERAL_INDEX,
-        "general",
-        "_There are no resource or field indexes yet._",
-        index_metadata,
-    )
-    schema = _upsert_managed_page(
-        brain_table_id,
-        _system_title(ROLE_SCHEMA, config),
-        ROLE_SCHEMA,
-        "schema",
-        schema_content,
-        system_metadata,
-    )
-    log_page = _upsert_managed_page(
-        brain_table_id,
-        _system_title(ROLE_LOG, config),
-        ROLE_LOG,
-        "log",
-        "_The log is empty._",
-        system_metadata,
-    )
-    return {
-        ROLE_GENERAL_INDEX: str(general["id"]),
-        ROLE_SCHEMA: str(schema["id"]),
-        ROLE_LOG: str(log_page["id"]),
-    }
+    with _INDEX_LOCK:
+        return llm_wiki_system_pages.ensure_system_pages(brain_table_id, config)
 
 
 def migrate_managed_frontmatter(brain_table_id: object) -> int:
@@ -323,10 +284,8 @@ def append_log(
     if not page:
         config = llm_wiki_config.load_config()
         title = _system_title(ROLE_LOG, config)
-        record = _upsert_managed_page(brain_table_id, title, ROLE_LOG, "log", "_The log is empty._")
-        # A scoped snapshot intentionally contains only the rows from before this write.
-        page = next((candidate for candidate in _brain_pages(brain_table_id)
-                     if _page_id(candidate) == record["id"]), None)
+        _upsert_managed_page(brain_table_id, title, ROLE_LOG, "log", "_The log is empty._", initialize_only=True)
+        page = _find_managed_page(brain_table_id, ROLE_LOG)
     if not page:
         return
     path = _path(page)
@@ -626,8 +585,19 @@ def _upsert_managed_page(
     content: str,
     extra_metadata: Optional[dict[str, object]] = None,
     selector: Optional[dict[str, object]] = None,
+    *,
+    initialize_only: bool = False,
 ) -> dict[str, object]:
-    page = _find_managed_page(brain_table_id, role, selector=selector)
+    known: set[Path] = set()
+    page = _find_managed_page(brain_table_id, role, selector=selector, known=known)
+    brain_dir = None
+    if not page:
+        if _INDEX_UNKNOWN.get():
+            raise MetadataUnavailable()
+        brain_dir = llm_wiki_legacy_ports.resolve_table_folder({"table_id": brain_table_id})
+        if not brain_dir:
+            raise RuntimeError("Could not resolve the Brain table folder")
+        page = llm_wiki_system_pages.recover_managed_page(brain_dir, brain_table_id, managed_key, role, selector, known)
     metadata: object = {
         "title": title,
         "table_id": brain_table_id,
@@ -644,7 +614,7 @@ def _upsert_managed_page(
     if page:
         path = _path(page)
         old_meta, body = _read_page(path)
-        updated_body = _replace_managed_block(body, managed_key, content)
+        updated_body = body if initialize_only else _replace_managed_block(body, managed_key, content)
         snapshot = _INDEX_PAGES.get()
         visible = get_value(page, "metadata") or {} if snapshot is not None else {}
         unchanged = snapshot is not None and body.rstrip() == updated_body.rstrip() and all(
@@ -659,11 +629,7 @@ def _upsert_managed_page(
             "title": str(old_meta.get("title") or title),
         }
 
-    if _INDEX_UNKNOWN.get():
-        raise MetadataUnavailable()
-    brain_dir = llm_wiki_legacy_ports.resolve_table_folder({"table_id": brain_table_id})
-    if not brain_dir:
-        raise RuntimeError("Could not resolve the Brain table folder")
+    assert brain_dir is not None
     brain_dir.mkdir(parents=True, exist_ok=True)
     metadata["id"] = str(uuid.uuid4())
     path = llm_wiki_legacy_ports.unique_filepath(brain_dir, title, ".md")
@@ -673,6 +639,9 @@ def _upsert_managed_page(
         _replace_managed_block("", managed_key, content),
     )
     llm_wiki_legacy_ports.register_page(path)
+    snapshot = _INDEX_PAGES.get()
+    if snapshot is not None:
+        snapshot.append({"id": metadata["id"], "title": title, "path": path, "metadata": metadata})
     return {"id": metadata["id"], "title": title}
 
 
@@ -681,10 +650,15 @@ def _find_managed_page(
     role: str,
     *,
     selector: Optional[dict[str, object]] = None,
+    known: set[Path] | None = None,
 ) -> object:
     snapshot = _INDEX_PAGES.get()
     for page in _brain_pages(brain_table_id) if snapshot is None else snapshot:
         meta = _meta(page) if snapshot is None else cast(PageMetadata, get_value(page, "metadata") or {})
+        if known is not None and (meta.get("llm_wiki_role") or meta.get("llm_wiki_managed")):
+            path = _path(page)
+            if path:
+                known.add(path)
         if meta.get("llm_wiki_role") != role:
             continue
         if selector and any(

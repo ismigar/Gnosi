@@ -1,7 +1,6 @@
 """Remote read failures remain distinguishable from empty mailboxes."""
 
 import asyncio
-import json
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -42,7 +41,7 @@ def test_failed_imap_reads_have_an_error(monkeypatch, failure):
 @pytest.mark.parametrize("failure", ["provider", "exception", "timeout"])
 def test_revalidation_failure_preserves_valid_message_cache_and_expiry(monkeypatch, failure):
     email = "fixture@example.test"
-    cache_key = json.dumps([email, None, None, None, 0, None, 50], ensure_ascii=False)
+    cache_key = messages._listing_key(email, None, None, None, 0, None, 50)
     cached = {"messages": [{"id": "previous"}], "next_page_token": None, "total": 1}
     messages._MAIL_CACHE.clear()
     messages._MAIL_CACHE.set(cache_key, cached)
@@ -178,14 +177,26 @@ def test_counts_invalidating_another_account_keeps_the_current_read_generation()
 
 
 def test_microsoft_count_failure_is_not_an_empty_success(monkeypatch):
-    monkeypatch.setattr(microsoft_mail_service, "_authed_get", lambda *a, **k: None)
+    monkeypatch.setattr(microsoft_mail_service, "_authed_read", lambda *a, **k: None)
     with pytest.raises(RuntimeError, match="temporarily unavailable"):
         microsoft_mail_service.microsoft_get_counts("fixture@example.test")
 
 
 @pytest.mark.parametrize("read", [microsoft_mail_service.microsoft_list_messages, microsoft_mail_service.microsoft_get_counts])
 def test_microsoft_list_and_count_network_reads_have_a_socket_deadline(monkeypatch, read):
-    request = Mock(return_value={"value": []})
-    monkeypatch.setattr(microsoft_mail_service, "_authed_get", request)
-    read("fixture@example.test")
+    request = Mock(return_value={"value": [], "responses": [
+        {"id": key, "status": 200, "body": {"totalItemCount": 11, "unreadItemCount": 2}}
+        for key in microsoft_mail_service._WELL_KNOWN_FOLDERS.values()
+    ] + [
+        {"id": "total", "status": 200, "body": {"@odata.count": 80}},
+        {"id": "unread", "status": 200, "body": {"@odata.count": 19}},
+    ]})
+    monkeypatch.setattr(microsoft_mail_service, "_authed_read", request)
+    result = read("fixture@example.test")
     assert request.call_args.kwargs["timeout"] == 20
+    if read is microsoft_mail_service.microsoft_get_counts:
+        assert result["INBOX"]["unread"] == 2
+        assert result["DRAFTS"]["total"] == 11
+        assert result["all"] == {"total": 80, "unread": 19}
+        assert request.call_args.args[1:] == ("post", "/$batch")
+        assert all(item["method"] == "GET" for item in request.call_args.kwargs["json"]["requests"])

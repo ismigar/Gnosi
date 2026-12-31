@@ -1,0 +1,19 @@
+export const applicationRouteLoaders = {
+  knowledge: () => import('../features/vault/VaultDashboard'),
+  dashboard: () => import('../features/control-center/Dashboard'),
+  social: () => import('../features/social/SocialDashboard'),
+  composer: () => import('../features/social/ComposerPage'),
+  media: () => import('../features/media/MediaCenter'),
+  automations: () => import('../features/automations/SchedulerPage'),
+  notebooks: () => import('../features/notebooks/NotebooksPage'),
+  mail: () => import('../features/mail/MailPage'),
+  calendar: () => import('../features/calendar/CalendarPage'),
+  graph: () => import('../features/graph/GraphPage'),
+  reader: () => import('../features/reader/ReaderDashboard'),
+  contacts: () => import('../features/contacts/ContactsPage'),
+  resources: () => import('../features/literature/LiteraturePage'),
+  planning: () => import('../features/planning/ProjectPlanningPage'),
+  websites: () => import('../features/websites/WebsitesPage'),
+  document: () => import('../features/reader/zotero/ZoteroReaderTab')
+    .then(module => ({ default: module.ZoteroReaderPage })),
+};

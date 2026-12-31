@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 from threading import Event
 from types import SimpleNamespace
 
@@ -111,10 +110,7 @@ def test_cold_provider_loading_leaves_loop_available(monkeypatch, tmp_path, endp
             else:
                 if endpoint == "cached-list":
                     messages._MAIL_CACHE.set(
-                        messages._mail_cache_scope(json.dumps(
-                            ["a@example.test", None, None, None, 0, None, 20],
-                            ensure_ascii=False,
-                        )),
+                        messages._listing_key("a@example.test", None, None, None, 0, None, 20),
                         {"messages": []},
                     )
                 result = await messages.get_messages(

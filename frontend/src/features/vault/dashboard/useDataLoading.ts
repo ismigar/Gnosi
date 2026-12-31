@@ -14,12 +14,13 @@ import { errorStatus } from './readers';
 import type { Page, TranslatedResult } from './types';
 import type { DashboardState } from './useDashboardState';
 import type { useRecordCatalog } from './useRecordCatalog';
+type TableRefresh = (removed?: ReadonlySet<string>) => Promise<void>;
 type Context = Pick<DashboardState, 'fetchPagesRetryTimerRef' | 'fullPageCatalogLoadedRef' | 'setIsRegistryLoading' | 'setLoading' | 'setRegistry' | 't'> & Pick<ReturnType<typeof useRecordCatalog>, 'syncPagesState'>;
 export function useDataLoading(context: Context) {
     const { fetchPagesRetryTimerRef, fullPageCatalogLoadedRef, setIsRegistryLoading, setLoading, setRegistry, syncPagesState, t } = context;
-    const readers = useRef(new Map<string, Set<() => Promise<void>>>());
-    const registerTableRefresh = useCallback((id: string, refresh: () => Promise<void>) => {
-        const group = readers.current.get(id) ?? new Set<() => Promise<void>>();
+    const readers = useRef(new Map<string, Set<TableRefresh>>());
+    const registerTableRefresh = useCallback((id: string, refresh: TableRefresh) => {
+        const group = readers.current.get(id) ?? new Set<TableRefresh>();
         group.add(refresh);
         readers.current.set(id, group);
         return () => {
@@ -27,10 +28,10 @@ export function useDataLoading(context: Context) {
             if (!group.size) readers.current.delete(id);
         };
     }, []);
-    const fetchPagesByTable = useCallback(async (id: string | null) => {
+    const fetchPagesByTable = useCallback(async (id: string | null, removed?: ReadonlySet<string>) => {
         const groups = id ? [readers.current.get(id)] : [...readers.current.values()];
         const refreshers = new Set(groups.flatMap(group => [...(group ?? [])]));
-        await Promise.all([...refreshers].map(refresh => refresh()));
+        await Promise.all([...refreshers].map(refresh => refresh(removed)));
     }, []);
     const FETCH_PAGES_MAX_ATTEMPTS = 8;
     const fetchPages = useCallback(async function fetchPages(attempt = 0): Promise<Page[]> {

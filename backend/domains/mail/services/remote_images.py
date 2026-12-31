@@ -54,6 +54,8 @@ _ACCEPTED_MIME_TYPES = frozenset(_MIME_BY_FORMAT.values())
 _DECLARED_MIME_TYPES = {
     "": None,
     "application/octet-stream": None,
+    # Some CDNs label reaction images as text. Use only the verified raster type.
+    "text/plain": None,
     "image/avif": "image/avif",
     "image/gif": "image/gif",
     "image/jpeg": "image/jpeg",
@@ -316,6 +318,7 @@ def _validate_raster_image(body: bytes) -> str:
         Image.DecompressionBombError,
         Image.DecompressionBombWarning,
         OSError,
+        SyntaxError,
         UnidentifiedImageError,
         ValueError,
     ) as error:

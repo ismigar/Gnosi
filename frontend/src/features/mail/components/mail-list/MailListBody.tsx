@@ -4,14 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { MailMessageRow } from './MailMessageRow';
 import { mailListMessageIdentity } from './mailListModel';
 import type { MailListController } from './useMailListController';
-import type { MailMessagePreviewController } from './useMailMessagePreview';
 
 
 interface MailListBodyProps {
   readonly accountEmail?: string | null;
   readonly controller: MailListController;
   readonly listElementRef: (element: HTMLDivElement | null) => void;
-  readonly messagePreview: MailMessagePreviewController;
   readonly selectedMailIdentity?: string;
   readonly sentinelElementRef: (element: HTMLDivElement | null) => void;
 }
@@ -21,7 +19,6 @@ export function MailListBody({
   accountEmail,
   controller,
   listElementRef,
-  messagePreview,
   selectedMailIdentity,
   sentinelElementRef,
 }: MailListBodyProps) {
@@ -54,7 +51,6 @@ export function MailListBody({
       <div
         ref={listElementRef}
         data-role="mail-list-scroll"
-        onScroll={messagePreview.close}
         className={`mail-message-list flex-1 overflow-y-auto ${controller.selectedIds.size ? 'pb-28 md:pb-20' : ''}`}
         tabIndex={0}
         style={{ outline: 'none' }}
@@ -91,7 +87,6 @@ export function MailListBody({
                   )}
                   isComposing={controller.isComposing}
                   message={message}
-                  messagePreview={messagePreview}
                   selectedMailIdentity={selectedMailIdentity}
                 />
               ))}

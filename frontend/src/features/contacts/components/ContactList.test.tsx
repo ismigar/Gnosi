@@ -8,7 +8,7 @@ import ContactList from './ContactList';
 
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
+  useTranslation: () => ({ i18n: { language: 'en' },
     t: (key: string, fallback?: string) => fallback ?? key,
   }),
 }));

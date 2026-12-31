@@ -24,7 +24,7 @@ Activa Correu, Calendari i Contactes segons calgui. Els comptes externs necessit
 
 La barra adaptable, les reaccions i el nou ajust dels butlletins depenen de la versió de Gnosi que tinguis instal·lada. Si no veus el selector de reaccions, pots respondre al missatge amb un esborrany.
 
-Amaga un compte a la barra lateral per filtrar la bústia. Es continua sincronitzant i el pots fer servir per enviar. Mou-te amb ↑ i ↓. Si t’atures mig segon en una fila, s’obre el missatge. Retorn l’obre immediatament. Passa-hi el cursor per previsualitzar-lo sense marcar-lo com a llegit. A Aparença pots fer que els missatges HTML segueixin el tema de l’aplicació o tinguin sempre el fons clar o fosc.
+Amaga un compte a la barra lateral per filtrar la bústia. Es continua sincronitzant i el pots fer servir per enviar. Mou-te amb ↑ i ↓. Prem Retorn o fes clic al cos del missatge per desplaçar-te pel text amb les fletxes. ⌘Retorn obre el missatge en una finestra nova. Esc tanca la lectura i torna el focus a la llista. A la configuració del correu pots gestionar les imatges externes i els remitents autoritzats. A Aparença pots fer que els missatges HTML segueixin el tema de l’aplicació o tinguin sempre el fons clar o fosc.
 
 Per veure millor un butlletí, amplia la finestra de Gnosi o amaga la barra lateral de bústies. Les taules i les imatges s’adapten a l’espai disponible i els logotips petits conserven el límit de mida del remitent.
 

@@ -5,6 +5,7 @@ import { ApplicationRoutes, SharedRoutes } from './routes';
 import { routeAnnouncementLabel } from './routeAnnouncement';
 import { isPublicTokenPath } from '../shared/routing/publicRoutes';
 import {
+  lazy,
   Suspense,
   useEffect,
   useLayoutEffect,
@@ -34,7 +35,7 @@ import { useAuth, type AuthContextValue } from '../shared/auth/auth-context';
 import { LoginPage } from '../features/auth';
 import { DesktopUpdateNotice } from './desktop/DesktopUpdateNotice';
 import { vaultAgentContextRefs } from '../features/agent-context/model/vaultAgentContext';
-import { PluginSurface } from '../shared/plugins/PluginGate';
+import { PluginRoute, PluginSurface } from '../shared/plugins/PluginGate';
 import { usePlugins } from '../shared/plugins/usePlugins';
 import { PluginLoadingState } from '../shared/plugins/PluginLoadingState';
 import {
@@ -59,6 +60,9 @@ function Toaster({ floating = false }: { floating?: boolean }) {
     } }}
   />;
 }
+
+const MailReaderWindow = lazy(() => import('../features/mail').then(mail => mail.loadMailReaderWindow()));
+const NewsReaderWindow = lazy(() => import('../features/reader').then(reader => reader.loadNewsReaderWindow()));
 
 interface ModuleContextOverride {
   readonly locationKey: string;
@@ -210,6 +214,20 @@ function ApplicationShell() {
   // Vault's explicit state so an old Vault can never flash a feature that is
   // disabled in the new one.
   if (!pluginState.loaded) return <PluginLoadingState state={pluginState} fullPage />;
+
+  const reader = /^#(news|mail)-reader=([a-f0-9-]{36})$/.exec(location.hash);
+  if (reader?.[2]) {
+    const mail = reader[1] === 'mail';
+    const ReaderWindow = mail ? MailReaderWindow : NewsReaderWindow;
+    return (
+      <PluginRoute pluginId={mail ? 'mail' : 'feeds-reader'}>
+        <Suspense fallback={<PageLoadingState viewport>{t('common.loading')}</PageLoadingState>}>
+          <ReaderWindow token={reader[2]} />
+        </Suspense>
+        <Toaster />
+      </PluginRoute>
+    );
+  }
 
   return (
     <VisitProvider key={JSON.stringify([vaultRevision, user?.id])}

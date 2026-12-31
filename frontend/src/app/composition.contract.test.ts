@@ -49,14 +49,18 @@ describe('application composition extraction contracts', () => {
       .toEqual(['<Route path="/s/:token" element={<SharedPage />}/>', ...additions]);
     const legacy = routes.filter(route => !additions.includes(route) && !websites.includes(route));
     expect(legacy).toHaveLength(32);
-    expect(createHash('sha256').update(JSON.stringify(legacy)).digest('hex'))
+    const mail = '<MailPage key={notificationKey} navigationState={state}/>';
+    expect(legacy).toContain(`<Route path="/:vaultHandle/mail/*" element={<VaultRouteScope><PluginRoute pluginId="mail">${mail}</PluginRoute></VaultRouteScope>}/>`);
+    // Check the original ordered route contract independently of the two new props.
+    const original = legacy.map(route => route.replace(mail, '<MailPage />'));
+    expect(createHash('sha256').update(JSON.stringify(original)).digest('hex'))
       .toBe('e224a66814a7d55998fabd012f35fc4fb496d2a35e7a7e66a070ec2482d2224d');
   });
 
   it('keeps reviewed optional imports deferred and the Home page eager', () => {
     const sourceRoot = new URL('../', import.meta.url).pathname;
     const entries = ['automations', 'calendar', 'contacts', 'control-center', 'graph', 'literature', 'mail', 'media', 'meetings', 'notebooks', 'planning', 'reader', 'sharing', 'social'];
-    const files = ['./App.tsx', '../features/agent/AgentChatLauncher.tsx', './routes.tsx', './routePreload.ts', ...entries.map(feature => `../features/${feature}/index.ts`)];
+    const files = ['./App.tsx', '../features/agent/AgentChatLauncher.tsx', './routes.tsx', './routePreload.ts', './routeModules.ts', ...entries.map(feature => `../features/${feature}/index.ts`)];
     const imports = [...new Set(files.flatMap(name => collect(source(name), node => {
       if (!ts.isCallExpression(node) || node.expression.kind !== ts.SyntaxKind.ImportKeyword) return undefined;
       const target = node.arguments[0];
@@ -65,16 +69,16 @@ describe('application composition extraction contracts', () => {
         : undefined;
     })))];
     expect(imports.sort()).toEqual([
-      'features/reader/zotero/ZoteroReaderTab', 'features/agent/AgentChat', 'features/automations/SchedulerPage',
+      'app/routeModules', 'features/reader/zotero/ZoteroReaderTab', 'features/agent/AgentChat', 'features/automations/SchedulerPage',
       'features/booking/BookingPage', 'features/calendar/CalendarPage', 'features/contacts/ContactsPage',
       'features/forms/FormPage',
       'features/control-center/Dashboard', 'features/graph/GraphPage', 'features/literature/LiteraturePage',
       'features/literature/records/AppleReadingPanel', 'features/literature/records/AppleReadingMonitor',
       'features/literature/records/process-resource/ResourceProcessingMonitor',
-      'features/mail/MailPage', 'features/media/MediaCenter', 'features/notebooks/NotebooksPage',
+      'features/mail', 'features/mail/ContactMailComposer', 'features/mail/page/MailReaderWindow', 'features/mail/page/MailInboxBadge', 'features/mail/MailPage', 'features/media/MediaCenter', 'features/notebooks/NotebooksPage',
       'features/meetings/MeetingRecorder', 'features/meetings/MeetingReminderWatcher',
       'features/notebooks/create/NotebookCreateDialog',
-      'features/planning/ProjectPlanningPage', 'features/reader/ReaderDashboard',
+      'features/planning/ProjectPlanningPage', 'features/reader', 'features/reader/page/NewsReaderWindow', 'features/reader/ReaderDashboard',
       'features/sharing/SharedPage', 'features/sharing/publishing/publicBootstrap',
       'features/social/ComposerPage', 'features/social/SocialDashboard',
       'features/vault/VaultDashboard',

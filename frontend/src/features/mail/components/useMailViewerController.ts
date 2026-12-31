@@ -1,3 +1,4 @@
+import { changeMailCounts, removeMail } from '../mailChanges';
 import { addDays, addHours, nextMonday } from 'date-fns';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -54,8 +55,13 @@ function mailAddressValues(
 
 export function useMailViewerController({
   account = null,
+  activeFolder,
+  imageWarnings,
+  latestMail,
   listStarred,
   mail: selectedMail = null,
+  warningsFor,
+  nearbyMail,
   onActionDone,
   onClose,
   onCompose,
@@ -78,8 +84,11 @@ export function useMailViewerController({
   const mailTags = useMailTags();
   const data = useMailViewerData({
     account,
+    activeFolder,
     mailTags,
     onMailRead,
+    warningsFor,
+    nearbyMail,
     selectedMail,
     t,
   });
@@ -113,7 +122,9 @@ export function useMailViewerController({
     trapFocus: true,
   });
 
-  const effectiveEmail = account?.email || mailData?.account || '';
+  // A provider UID belongs to the message's mailbox, even during an account switch.
+  const effectiveEmail = mailData?.account || mailData?.account_email
+    || selectedMail?.account || selectedMail?.account_email || account?.email || '';
   const spam = isSpamMail(mailData);
   const formLinks = useMemo(
     () => detectMailFormLinks(mailData?.body_html, mailData?.body_text),
@@ -297,8 +308,10 @@ export function useMailViewerController({
 
   const archive = (): void => {
     if (!mailData || !effectiveEmail) return;
-    void archiveMailMessage(mailData.id, effectiveEmail, mailData.imap_folder || undefined)
-      .then(() => { onActionDone?.(mailData.id, 'archive', effectiveEmail, { imap_uid: mailData.imap_uid, imap_folder: mailData.imap_folder }, mailData); })
+    void removeMail(effectiveEmail, mailData, 'archive', activeFolder, () => (
+      archiveMailMessage(mailData.id, effectiveEmail, mailData.imap_folder || undefined)
+    ))
+      .then(confirmed => { if (confirmed) onActionDone?.(mailData.id, 'archive', effectiveEmail, { imap_uid: mailData.imap_uid, imap_folder: mailData.imap_folder }, mailData); })
       .catch((error: unknown) => {
         logError('mail-viewer.archive', error);
         toast.error(t('mail.archive_error'));
@@ -317,8 +330,10 @@ export function useMailViewerController({
       return;
     }
     if (!effectiveEmail) return;
-    void trashMailMessage(mailData.id, effectiveEmail, mailData.imap_folder || undefined)
-      .then(() => { onActionDone?.(mailData.id, 'trash', effectiveEmail, { imap_uid: mailData.imap_uid, imap_folder: mailData.imap_folder }, mailData); })
+    void removeMail(effectiveEmail, mailData, 'trash', activeFolder, () => (
+      trashMailMessage(mailData.id, effectiveEmail, mailData.imap_folder || undefined)
+    ))
+      .then(confirmed => { if (confirmed) onActionDone?.(mailData.id, 'trash', effectiveEmail, { imap_uid: mailData.imap_uid, imap_folder: mailData.imap_folder }, mailData); })
       .catch((error: unknown) => {
         logError('mail-viewer.trash', error);
         toast.error(t('mail.delete_error'));
@@ -369,11 +384,11 @@ export function useMailViewerController({
     setMoving(true);
     setShowMove(false);
     try {
-      await moveMailMessage(mailData.id, effectiveEmail, {
+      await changeMailCounts(effectiveEmail, mailData, 'move', () => moveMailMessage(mailData.id, effectiveEmail, {
         imap_folder: mailData.imap_folder,
         imap_uid: mailData.imap_uid,
         target_folder: folderName,
-      });
+      }));
       toast.success(t('mail.moved_to_folder', 'Moved to {{folder}}', { folder: folderName }));
       if (onMoved) onMoved(mailData);
       else onClose?.();
@@ -412,6 +427,11 @@ export function useMailViewerController({
 
   return {
     account,
+    imageCache: data.imageCache,
+    threadRowKey: data.threadRowKey,
+    activeFolder,
+    imageWarnings,
+    latestMail,
     activeTagIds,
     addExtractedContact,
     addExtractedEvent,
@@ -466,6 +486,7 @@ export function useMailViewerController({
     tagPickerAnchor,
     threadMessageData,
     threadError,
+    threadLoading: data.threadLoading,
     threadMessageErrors,
     toggleSpam,
     isStarred,

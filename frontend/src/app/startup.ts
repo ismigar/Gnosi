@@ -1,3 +1,4 @@
+import { listenForNotificationClicks } from './desktop/notificationClicks';
 import { syncActiveVaultCookie } from '../shared/resources/fileResourcePaths';
 import { initializeVaultRouting } from '../shared/routing/vaultRouting';
 import { preloadApplicationRoute } from './routePreload';
@@ -40,6 +41,7 @@ export async function startApplication(
     await (await loadPublicApplication()).bootstrapPublication();
     return;
   }
+  if (!isPublicTokenPath(window.location.pathname)) listenForNotificationClicks();
   // Begin reading routing data before React DOM and the application shell have
   // finished downloading. Rendering still waits for both routing and language.
   const { routingReady, importsReady } = beginStartup();

@@ -8,12 +8,12 @@ export function MailComposeButton({ onCompose }: { readonly onCompose: () => unk
   return (
     <button
       aria-label={label}
-      className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--gnosi-action-bg)] text-white hover:brightness-95 pointer-coarse:size-11"
+      className="relative grid size-9 shrink-0 place-items-center rounded-[10px] bg-[var(--gnosi-action-bg)] text-white hover:brightness-95 pointer-coarse:after:absolute pointer-coarse:after:-inset-1"
       onClick={onCompose}
       title={label}
       type="button"
     >
-      <SquarePen aria-hidden="true" size={19} />
+      <SquarePen aria-hidden="true" size={17} />
     </button>
   );
 }

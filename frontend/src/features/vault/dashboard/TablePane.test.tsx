@@ -189,3 +189,29 @@ it('refreshes private rows after imports and suppresses connections after a fail
   expect(mounted.container.querySelector('[role="alert"]')).not.toBeNull();
   expect(header.mock.lastCall?.[0].brainTableId).toBeUndefined();
 });
+
+it('hides selected rows while deleting and restores only refusals even if the table refresh is stale', async () => {
+  const pages = ['first', 'second', 'last'].map(id => ({ ...PAGE, id, title: id }));
+  vi.mocked(vault.fetchTableCandidates).mockResolvedValue({
+    table_id: 'table', pages, templates: [], raw_count: 3, visible_count: 3,
+  });
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  vi.mocked(vault.deleteVaultPageInBatch).mockImplementation(async id => {
+    await held;
+    if (id === 'second') throw new Error('Locked');
+    return { id, status: 'soft_deleted', retention_days: 90 };
+  });
+  harness = await renderController('table/table/view/main', c => <TablePane dashboard={c} tableId="table" mode="tab" />);
+  const rows = () => probe.mock.lastCall?.[0]?.notes?.map(row => row.id);
+  expect(rows()).toEqual(['first', 'second', 'last']);
+  let done: unknown;
+  await harness.run(() => {
+    done = probe.mock.lastCall?.[0]?.onDeleteSelected?.(new Set(['first', 'second']));
+  });
+  expect(rows()).toEqual(['last']);
+  expect(harness.current.undoStack).toEqual([]);
+  await harness.run(async () => { release(); await done; });
+  expect(rows()).toEqual(['second', 'last']);
+  expect(harness.current.undoStack.map(entry => entry.type === 'delete' && entry.ids)).toEqual([['first']]);
+});

@@ -1,123 +1,94 @@
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { account, action, container, message, mocks, render, runSmartAnalysis } from './MailViewer.test-harness';
 import type { MailMessage } from '../../../shared/api/mail';
-import MailViewer from './MailViewer';
-import type { MailViewerProps } from './mailViewerTypes';
-
-
-const mocks = vi.hoisted(() => ({
-  archive: vi.fn<typeof import('../../../shared/api/mail').archiveMailMessage>(),
-  deleteDraft: vi.fn<typeof import('../../../shared/api/mail').deleteMailDraft>(),
-  extractEntities: vi.fn<typeof import('../../../shared/api/mail').extractMailEntities>(),
-  fetchMessage: vi.fn<typeof import('../../../shared/api/mail').fetchMailMessage>(),
-  fetchThread: vi.fn<typeof import('../../../shared/api/mail').fetchMailThread>(),
-  getTags: vi.fn<() => Promise<string[]>>(),
-  markRead: vi.fn<typeof import('../../../shared/api/mail').markMailRead>(),
-  trash: vi.fn<typeof import('../../../shared/api/mail').trashMailMessage>(),
-  toastError: vi.fn(),
-  toastSuccess: vi.fn(),
-  t: (key: string, fallback?: unknown): string => typeof fallback === 'string' ? fallback : key,
-}));
-
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: mocks.t }) }));
-vi.mock('./MailPdfViewer', () => ({ MailPdfViewer: () => null }));
-vi.mock('../../../shared/notifications/toast', () => ({
-  toast: { error: mocks.toastError, success: mocks.toastSuccess },
-}));
-vi.mock('../hooks/useMailTags', () => ({
-  useMailTags: () => ({
-    getMessageTags: mocks.getTags,
-    tags: [],
-  }),
-}));
-vi.mock('../../../shared/api/mail', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../../../shared/api/mail')>(),
-  archiveMailMessage: mocks.archive,
-  deleteMailDraft: mocks.deleteDraft,
-  extractMailEntities: mocks.extractEntities,
-  fetchMailMessage: mocks.fetchMessage,
-  fetchMailThread: mocks.fetchThread,
-  markMailRead: mocks.markRead,
-  trashMailMessage: mocks.trash,
-}));
-
-
-let container: HTMLDivElement;
-let root: Root;
-const account = { email: 'reader@example.test' };
-
-function message(id: string, extra: Partial<MailMessage> = {}): MailMessage {
-  return {
-    account: account.email,
-    body_text: 'Message body',
-    date: '2026-08-30',
-    has_attachments: false,
-    id,
-    imap_folder: 'INBOX',
-    imap_uid: '42',
-    is_read: true,
-    is_starred: false,
-    recipient: account.email,
-    sender: 'Ada <ada@example.test>',
-    subject: `Subject ${id}`,
-    thread_id: id,
-    timestamp: 0,
-    ...extra,
-  };
-}
-
-async function render(props: MailViewerProps): Promise<void> {
-  await act(async () => {
-    root.render(<MailViewer account={account} {...props} />);
-    await Promise.resolve();
-  });
-}
-
-function action(title: string): HTMLButtonElement {
-  const button = [...container.querySelectorAll('button')].find((item) => item.title === title);
-  if (!button) throw new Error(`Missing mail action: ${title}`);
-  return button;
-}
-
-async function runSmartAnalysis(): Promise<void> {
-  await act(async () => {
-    action('Smart analysis').click();
-    await Promise.resolve();
-  });
-}
-
-beforeAll(() => {
-  const testGlobal = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
-  testGlobal.IS_REACT_ACT_ENVIRONMENT = true;
-});
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  mocks.extractEntities.mockResolvedValue({ contacts: [], events: [] });
-  mocks.fetchThread.mockResolvedValue({ messages: [] });
-  mocks.getTags.mockResolvedValue([]);
-  mocks.markRead.mockResolvedValue({ status: 'success' });
-  mocks.archive.mockResolvedValue({ status: 'success' });
-  mocks.trash.mockResolvedValue({ status: 'success' });
-  mocks.deleteDraft.mockResolvedValue({ status: 'success' });
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
-});
-
-afterEach(() => {
-  act(() => { root.unmount(); });
-  container.remove();
-});
-
+import { MailSubmissionError } from '../../../shared/api/mail-specialized';
 
 function analysisContact() {
   return { company: '', email: 'ada@example.test', name: 'Ada Lovelace', notes: '', phone: '' };
 }
 
 describe('MailViewer', () => {
+  it.each([
+    'reader@example.test', 'a@example.test, b@example.test', 'Ada', 'Ada <a@example.test> <b@example.test>',
+    'a@example.test, Bob <bob@example.test>', 'Alice <a@example.test>, Bob <bob@example.test>',
+  ])(
+    'does not offer a reaction for an ambiguous or own sender %s', async (sender) => {
+      const mail = message('imap_42', { sender });
+      mocks.fetchMessage.mockResolvedValue(mail);
+      await render({ mail });
+      expect(container.textContent).toContain('Message body');
+      expect(container.querySelector('button[aria-label="mail.react"]')).toBeNull();
+      expect(mocks.react).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    '"Support @ Company" <support@example.test>',
+    'Support @ Company <support@example.test>',
+    'ada@example.test <ada@example.test>',
+    'Ben <subreader@example.test>',
+  ])('recognizes a single received mailbox in %s', async (sender) => {
+    const mail = message('imap_42', { sender, type: 'Received', source: 'imap' });
+    mocks.fetchMessage.mockResolvedValue(mail);
+    await render({ mail });
+    expect(action('mail.react').disabled).toBe(false);
+  });
+
+  it.each([true, false])('keeps a reaction across delayed thread headers (pending %s)', async (pending) => {
+    const mail = message('imap_42', {
+      source: 'imap', gm_thrid: '3847', thread_id: '3847', internet_message_id: 'item@example.test',
+    });
+    const copy = { ...mail, id: 'imap_94', imap_uid: '94', imap_folder: '[Gmail]/All Mail' };
+    let loadThread!: () => void;
+    let confirm!: () => void;
+    mocks.fetchMessage.mockResolvedValue(mail);
+    mocks.fetchThread.mockReturnValueOnce(new Promise(resolve => {
+      loadThread = () => { resolve({ messages: [copy] }); };
+    }));
+    mocks.react.mockReturnValueOnce(new Promise(resolve => {
+      confirm = () => { resolve({ status: 'success' }); };
+    }));
+    await render({ mail });
+    act(() => { action('mail.react').click(); });
+    const like = document.querySelector<HTMLButtonElement>('.mail-reaction button[aria-label="mail.reaction_like"]');
+    if (!like) throw new Error('Reaction menu missing');
+    await act(async () => {
+      like.click();
+      if (!pending) confirm();
+      await Promise.resolve();
+    });
+    await act(async () => { loadThread(); await Promise.resolve(); });
+    expect(action(pending ? 'mail.react' : 'mail.reaction_sent').disabled).toBe(true);
+    if (pending) await act(async () => { confirm(); await Promise.resolve(); });
+    expect(action('mail.reaction_sent').disabled).toBe(true);
+    expect(mocks.react).toHaveBeenCalledTimes(1);
+    expect(mocks.react).toHaveBeenCalledWith('imap_42', account.email, 'INBOX', expect.any(FormData));
+  });
+
+  it('sends a single direct reaction and reports ambiguous delivery without automatic retry', async () => {
+    const mail = message('imap_42', { sender: 'Example, Ada <ada@example.test>' });
+    mocks.fetchMessage.mockResolvedValue(mail);
+    mocks.react.mockRejectedValueOnce(new MailSubmissionError('unknown'));
+    await render({ mail });
+    act(() => { action('mail.react').click(); });
+    const heart = document.querySelector<HTMLButtonElement>('.mail-reaction button[aria-label="mail.reaction_heart"]');
+    if (!heart) throw new Error('Reaction menu missing');
+    expect(mocks.react).not.toHaveBeenCalled();
+    await act(async () => {
+      heart.click();
+      heart.click();
+      await Promise.resolve();
+    });
+    expect(mocks.react).toHaveBeenCalledTimes(1);
+    expect(mocks.react).toHaveBeenCalledWith('imap_42', account.email, 'INBOX', expect.any(FormData));
+    expect(mocks.react.mock.calls[0]?.[3].get('to')).toBe('ada@example.test');
+    expect(mocks.toastError).toHaveBeenCalledWith('mail.reaction_unknown');
+    expect(mocks.toastSuccess).not.toHaveBeenCalled();
+    expect(action('mail.react').disabled).toBe(false);
+  });
+
   it('dismisses the extra actions on Escape and delegates the selected action', async () => {
     const mail = message('actions');
     mocks.fetchMessage.mockResolvedValue(mail);

@@ -10,9 +10,12 @@ export {
   bulkApplyVaultTemplate,
   createVaultPage,
   deleteVaultPage,
+  deleteVaultPageInBatch,
   duplicateVaultPage,
   patchVaultPage,
+  refreshAfterPageDeletes,
   restoreVaultPage,
+  restoreVaultPageInBatch,
   saveVaultPage,
 } from './vault-page-mutations';
 

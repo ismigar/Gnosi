@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type SetStateAction } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { queryClient } from '../../../shared/api/query-client';
 import { fetchIntegrations } from '../../../shared/api/integrations';
 import { fetchVaultPages, fetchVaultTables } from '../../../shared/api/vaults';
 import { calendarPrincipalKey, calendarQueryKeys } from '../../../shared/api/useCalendarData';
@@ -30,7 +31,7 @@ class PartialCalendarSources extends Error {
     }
 }
 
-async function readLocalSources(querySignal: AbortSignal, context: RequestContext): Promise<CalendarLocalSources> {
+export async function readLocalSources(querySignal: AbortSignal, context: RequestContext, preparing = false): Promise<CalendarLocalSources> {
     const controller = new AbortController();
     const timer = globalThis.setTimeout(() => {
         controller.abort(new DOMException('Calendar sources read timed out', 'TimeoutError'));
@@ -43,17 +44,20 @@ async function readLocalSources(querySignal: AbortSignal, context: RequestContex
     else querySignal.addEventListener('abort', abortFromCaller, { once: true });
     try {
         controller.signal.throwIfAborted();
-        return await readLocalSourcesWithSignal(controller.signal, context);
+        return await readLocalSourcesWithSignal(controller.signal, context, preparing);
     } finally {
         globalThis.clearTimeout(timer);
         querySignal.removeEventListener('abort', abortFromCaller);
     }
 }
 
-async function readLocalSourcesWithSignal(signal: AbortSignal, context: RequestContext): Promise<CalendarLocalSources> {
+async function readLocalSourcesWithSignal(signal: AbortSignal, context: RequestContext, preparing: boolean): Promise<CalendarLocalSources> {
     const [pagesResult, settingsResult, tablesResult] = await Promise.allSettled([
         fetchVaultPages({ only_calendar: true }, signal, context),
-        fetchIntegrations(signal, context),
+        preparing ? queryClient.query({
+            queryKey: ['integrations', context], staleTime: 15_000, retry: false,
+            queryFn: ({ signal: shared }) => fetchIntegrations(shared, context),
+        }) : fetchIntegrations(signal, context),
         fetchVaultTables(undefined, signal, context),
     ]);
     signal.throwIfAborted();
@@ -98,7 +102,7 @@ export function useCalendarLocalSources(vaultId: string, notifyErrors = true) {
             if (getActiveVaultId() !== vaultId) throw new DOMException('The active vault changed', 'AbortError');
             return readLocalSources(signal, { ...context, vaultId });
         },
-        staleTime: 0,
+        staleTime: 15_000,
         retry: false,
     });
     const source = query.data ?? (query.error instanceof PartialCalendarSources ? query.error.sources : EMPTY_SOURCES);

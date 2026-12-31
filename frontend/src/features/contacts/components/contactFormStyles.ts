@@ -2,13 +2,13 @@ import type { CSSProperties } from 'react';
 
 export const inputStyle: CSSProperties = {
     width: '100%',
-    padding: '10px 14px',
-    borderRadius: '8px',
+    minWidth: 0,
+    padding: '7px 10px',
+    borderRadius: 'var(--radius-sm)',
     background: 'var(--bg-secondary)',
     border: '1px solid var(--border-primary)',
     color: 'var(--text-primary)',
-    fontSize: '14px',
-    outline: 'none',
+    fontSize: '13px',
     transition: 'all 0.2s',
     marginTop: '6px',
 };
@@ -35,7 +35,7 @@ export const sectionTitleStyle: CSSProperties = {
     color: 'var(--text-secondary)',
     textTransform: 'uppercase',
     letterSpacing: '0.05em',
-    marginBottom: '16px',
+    marginBottom: '8px',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',

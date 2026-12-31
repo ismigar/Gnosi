@@ -389,17 +389,15 @@ it('removes deleted rows immediately and reloads when gnosi:page-deleted or gnos
     await render();
     expect(fixture.body?.notes?.map(n => n.id)).toEqual(['a', 'b']);
 
-    let resolveReload: ((rows: Awaited<ReturnType<typeof api.fetchVaultPagesByTable>>) => void) | undefined;
-    vi.mocked(api.fetchVaultPagesByTable).mockImplementationOnce(
-        () => new Promise(resolve => { resolveReload = resolve; }),
-    );
+    let finishReload!: (rows: Awaited<ReturnType<typeof api.fetchVaultPagesByTable>>) => void;
+    vi.mocked(api.fetchVaultPagesByTable).mockReturnValueOnce(new Promise(resolve => { finishReload = resolve; }));
     await act(async () => {
         emitContextEvent('gnosi:page-deleted', { pageId: 'a' });
         await Promise.resolve();
     });
     expect(fixture.body?.notes?.map(n => n.id)).toEqual(['b']);
     await act(async () => {
-        resolveReload?.([{ id: 'b', title: 'B', metadata: { table_id: 'table-1' } }]);
+        finishReload([{ id: 'b', title: 'B', metadata: { table_id: 'table-1' } }]);
         await Promise.resolve();
     });
     expect(fixture.body?.notes?.map(n => n.id)).toEqual(['b']);
@@ -465,6 +463,8 @@ it('shows progress for 528 selected notes, bounds requests and records one undo'
         expect(remove.mock.calls.length).toBeGreaterThan(0);
         expect(remove.mock.calls.length).toBeLessThanOrEqual(4);
         expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuemax')).toBe('528');
+        expect(fixture.body?.notes?.map(row => row.id)).toEqual(['other']);
+        expect(undo).toEqual([]);
         await act(async () => { release(); await pending; });
         expect(remove.mock.calls.map(([id]) => id)).toEqual(ids);
         expect(undo).toEqual([ids]);

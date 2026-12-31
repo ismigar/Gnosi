@@ -47,12 +47,12 @@ export function ContactIdentityFields({
 
     return (
         <>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '16px' }}>
                 <div style={{ gridColumn: 'span 2' }}>
                     <label style={labelStyle}><User size={14} /> {t('contacts.name_label', "Name")} *</label>
                     <input
                         type="text"
-                        name="name"
+                        aria-label={t('contacts.name_label', 'Name')} name="name"
                         value={formData.name}
                         onChange={handleNamedInput}
                         required
@@ -67,16 +67,16 @@ export function ContactIdentityFields({
                             name={formData.name}
                             email={primaryEmail}
                             photoUrl={formData.photo_url}
-                            size={64}
-                            borderRadius={12}
+                            size={48}
+                            borderRadius={24}
                             fallback={<User size={32} />}
                             style={{ border: '1px solid var(--border-primary)', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
                         />
-                        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
                             <div style={{ display: 'flex', gap: '8px' }}>
                                 <input
                                     type="text"
-                                    name="photo_url"
+                                    aria-label={t('contacts.photo_url_label', 'Photo URL')} name="photo_url"
                                     value={formData.photo_url}
                                     onChange={handleNamedInput}
                                     placeholder={t('contacts.photo_url_placeholder', "https://example.com/photo.jpg")}
@@ -102,7 +102,7 @@ export function ContactIdentityFields({
                                 onTypeChange(type);
                             }}
                             style={{
-                                padding: '12px',
+                                padding: '7px',
                                 borderRadius: '8px',
                                 background: formData.type === type
                                     ? 'var(--sidebar-item-active)'
@@ -127,26 +127,28 @@ export function ContactIdentityFields({
                     ))}
                 </div>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '16px' }}>
                 <div>
                     <label style={labelStyle}><Building2 size={14} /> {t('contacts.company_label', "Company")}</label>
-                    <input type="text" name="company" value={formData.company} onChange={handleNamedInput} placeholder={t('contacts.company_placeholder', "Optional")} style={inputStyle} />
+                    <input type="text" aria-label={t('contacts.company_label', 'Company')} name="company" value={formData.company} onChange={handleNamedInput} placeholder={t('contacts.company_placeholder', "Optional")} style={inputStyle} />
                 </div>
                 <div>
                     <label style={labelStyle}><Briefcase size={14} /> {t('contacts.job_label', "Job Title")}</label>
-                    <input type="text" name="job_title" value={formData.job_title} onChange={handleNamedInput} placeholder={t('contacts.job_placeholder', "E.g.: IT Director")} style={inputStyle} disabled={formData.type !== 'b2b'} />
+                    <input type="text" aria-label={t('contacts.job_label', 'Job Title')} name="job_title" value={formData.job_title} onChange={handleNamedInput} placeholder={t('contacts.job_placeholder', "E.g.: IT Director")} style={inputStyle} disabled={formData.type !== 'b2b'} />
                 </div>
             </div>
             <div>
                 <label style={labelStyle}><Globe size={14} /> {t('contacts.sync_with_account', "Sync with account")}</label>
-                <select name="source" value={formData.source} onChange={handleNamedInput} style={{ ...inputStyle, cursor: 'pointer' }}>
+                <select aria-label={t('contacts.sync_with_account', 'Sync with account')} name="source" value={formData.source} onChange={handleNamedInput} style={{ ...inputStyle, cursor: 'pointer' }}>
                     <option value="local">{t('contacts.source_local', "Gnosi (Local)")}</option>
+                    {formData.source !== 'local' && !accounts.some(account => (account.email || account.provider) === formData.source) &&
+                        <option value={formData.source}>{formData.source}</option>}
                     {accounts.map((account, index) => {
                         const provider = account.provider || '';
                         const displayName = account.name || (provider === 'google' ? 'Google' : provider.toUpperCase());
                         return (
                             <option key={account.id || account.email || `${provider}-${String(index)}`} value={account.email || provider}>
-                                {displayName} ({account.email})
+                                {[displayName, account.email].filter(Boolean).join(' · ')}
                             </option>
                         );
                     })}
