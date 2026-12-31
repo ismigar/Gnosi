@@ -1,10 +1,9 @@
 import { fetchMailFolders, moveMailMessage, spamMailMessage } from '../../shared/api/mail';
 import { currentRequestContext } from '../../shared/api/request-context';
 import type { MailViewerMessage } from './components/mailViewerTypes';
-import { changeMailCounts } from './mailChanges';
 
 export async function saveMailSpam(
-  mail: MailViewerMessage, email: string, spam: boolean, activeFolder?: string | null,
+  mail: MailViewerMessage, email: string, spam: boolean,
 ): Promise<void> {
   const scope = currentRequestContext();
   if (mail.source !== 'imap' && mail.source !== 'microsoft') {
@@ -24,9 +23,9 @@ export async function saveMailSpam(
     }
   }
   if (JSON.stringify(scope) !== JSON.stringify(currentRequestContext())) throw new Error('Mailbox context changed');
-  await changeMailCounts(email, mail, 'move', () => moveMailMessage(mail.id, email, {
+  await moveMailMessage(mail.id, email, {
     imap_folder: mail.imap_folder,
     imap_uid: mail.imap_uid,
     target_folder: target,
-  }), activeFolder, scope);
+  });
 }

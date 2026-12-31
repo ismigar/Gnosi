@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MailMessage } from '../../../shared/api/mail';
+import { observeMailRemovals } from '../mailChanges';
 import MailViewer from './MailViewer';
 
 
@@ -103,6 +104,37 @@ afterEach(() => {
 
 
 describe('MailViewer preview resilience', () => {
+  it('removes immediately before folder discovery and rolls back a refusal', async () => {
+    const mail = message('imap_42', { source: 'imap' });
+    const moved = vi.fn();
+    const events: string[] = [];
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    mocks.fetchMessage.mockResolvedValue(mail);
+    mocks.folders.mockImplementationOnce(async () => {
+      await pending;
+      return { folders: [{ name: 'Junk', type: 'Spam' }] };
+    });
+    mocks.move.mockRejectedValueOnce(new Error('Refused'));
+    const stop = observeMailRemovals(({ message: target }, state) => events.push(target.id + state));
+    try {
+      await act(async () => {
+        root.render(<MailViewer mail={mail} account={{ email: 'reader@example.test' }} onMoved={moved} />);
+        await Promise.resolve();
+      });
+      act(() => { action('Mark as spam').click(); });
+      const before = [...events];
+      expect(moved).not.toHaveBeenCalled();
+      expect(mocks.move).not.toHaveBeenCalled();
+      await act(async () => { release(); await pending; });
+      expect(before).toEqual(['imap_42pending']);
+      expect(events).toEqual(['imap_42pending', 'imap_42failed']);
+      expect(moved).not.toHaveBeenCalled();
+    } finally {
+      stop();
+    }
+  });
+
   it.each([
     ['INBOX', 'Received', 'Mark as spam', 'INBOX.Junk'],
     ['INBOX.Junk', 'Spam', 'Not spam (Move to inbox)', 'INBOX'],

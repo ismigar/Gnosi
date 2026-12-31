@@ -134,7 +134,7 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
           <div className="relative">
             <button
               className="p-2 hover:bg-[var(--bg-secondary)] rounded-xl text-[var(--text-secondary)] transition-all"
-              disabled={controller.moving}
+              disabled={controller.moving || controller.markingSpam}
               onClick={(event) => { void controller.openMove(popupAnchor(event.currentTarget)); }}
               aria-label={t('mail.move_to_folder_title', 'Move to folder')}
               title={t('mail.move_to_folder_title', 'Move to folder')}
@@ -182,7 +182,7 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
           </div>
 
           <ToolbarButton className="hover:text-[var(--status-error)]" onClick={controller.remove} title={t('mail.delete_action')}><Trash2 size={16} /></ToolbarButton>
-          <button className={`p-2 rounded-xl transition-all flex items-center gap-2 text-sm font-medium ${controller.spam ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] hover:text-amber-600'}`} disabled={controller.moving} onClick={() => { void controller.toggleSpam(); }} aria-label={spamLabel} title={spamLabel} type="button"><ShieldAlert fill={controller.spam ? 'currentColor' : 'none'} size={16} /></button>
+          <button className={`p-2 rounded-xl transition-all flex items-center gap-2 text-sm font-medium ${controller.spam ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] hover:text-amber-600'}`} disabled={controller.moving || controller.markingSpam} onClick={() => { void controller.toggleSpam(); }} aria-label={spamLabel} title={spamLabel} type="button">{controller.markingSpam ? <BusySpinner /> : <ShieldAlert fill={controller.spam ? 'currentColor' : 'none'} size={16} />}</button>
         </MailReaderActions>
       </div>
       <div className="mail-reader__end flex items-center shrink-0 border-l border-[var(--border-primary)]">

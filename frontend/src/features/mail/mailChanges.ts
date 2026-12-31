@@ -225,7 +225,7 @@ export function pendingRemovals(scope: string) {
 }
 
 export async function removeMail(
-  email: string, message: Message, action: 'trash' | 'archive', folder: string | null | undefined,
+  email: string, message: Message, action: 'trash' | 'archive' | 'move', folder: string | null | undefined,
   request: () => Promise<unknown>,
 ) {
   const context = currentRequestContext();

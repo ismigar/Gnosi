@@ -28,7 +28,7 @@ import {
   isSpamMail,
   mailErrorDetail,
 } from './mailViewerModel';
-import { selectMailDisplayMessage } from '../mailIdentity';
+import { mailMessageIdentity, selectMailDisplayMessage } from '../mailIdentity';
 import { saveMailSpam } from '../mailSpam';
 import { saveMailStar } from '../mailStars';
 import { useMailViewerData } from './useMailViewerData';
@@ -75,6 +75,7 @@ export function useMailViewerController({
   const [moveMenuPos, setMoveMenuPos] = useState({ x: 0, y: 0 });
   const [moveFolders, setMoveFolders] = useState<MailFolders['folders'] | null>(null);
   const [starring, setStarring] = useState(false);
+  const [spamTarget, setSpamTarget] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
   const [calendarPickerEvent, setCalendarPickerEvent] = useState<MailExtractedEvent | null>(null);
   const [availableCalendars, setAvailableCalendars] = useState<CalendarListItem[]>([]);
@@ -340,11 +341,15 @@ export function useMailViewerController({
       });
   };
 
+  const markingSpam = !!mailData && spamTarget === mailMessageIdentity(mailData, effectiveEmail);
   const toggleSpam = async (): Promise<void> => {
-    if (!mailData || !effectiveEmail || moving) return;
-    setMoving(true);
+    if (!mailData || !effectiveEmail || moving || markingSpam) return;
+    const target = mailMessageIdentity(mailData, effectiveEmail);
+    setSpamTarget(target);
     try {
-      await saveMailSpam(mailData, effectiveEmail, !spam, activeFolder);
+      const confirmed = await removeMail(effectiveEmail, mailData, 'move', activeFolder,
+        () => saveMailSpam(mailData, effectiveEmail, !spam));
+      if (!confirmed) return;
       toast.success(spam ? t('mail.spam_removed') : t('mail.spam_added'));
       if (onMoved) onMoved(mailData);
       else {
@@ -355,7 +360,7 @@ export function useMailViewerController({
       logError('mail-viewer.spam', error);
       toast.error(t('mail.error_updating'));
     } finally {
-      setMoving(false);
+      setSpamTarget(current => current === target ? null : current);
     }
   };
 
@@ -454,7 +459,7 @@ export function useMailViewerController({
     moveFolders,
     moveMenuPos,
     moveToFolder,
-    moving,
+    markingSpam, moving,
     onClose,
     openCalendarPicker,
     openMove,
