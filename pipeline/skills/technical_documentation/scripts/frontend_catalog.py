@@ -40,26 +40,59 @@ LAZY_LOADER_RE = re.compile(
     r"const\s+([A-Za-z_$][\w$]*)\s*=\s*lazy\(\s*"
     r"([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)\s*\)",
 )
-JS_STRUCTURE_RE = re.compile(
-    r"//[^\n]*|/\*[\s\S]*?\*/|\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|"
-    r"`(?:\\.|[^`\\])*`|[{}()\[\],]",
+_JS_TOKEN = re.compile(
+    r"//[^\n]*|/\*[\s\S]*?\*/|\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*'|"
+    r"[A-Za-z_$][\w$]*|\S",
 )
+_TEMPLATE_TOKEN = re.compile(r"\\[\s\S]|`|\${")
+
+
+def _code_tokens(text: str, start: int = 0) -> Iterator[re.Match[str]]:
+    """Skip comments and template content, tracking nested interpolation scopes."""
+    template = False
+    braces: list[int] = []
+    pos = start
+    while token := (_TEMPLATE_TOKEN if template else _JS_TOKEN).search(text, pos):
+        pos = token.end()
+        value = token.group()
+        if template:
+            if value == "`":
+                template = False
+            elif value == "${":
+                braces.append(0)
+                template = False
+            continue
+        if value.startswith(("//", "/*")):
+            continue
+        if not braces:
+            yield token
+        if value == "`":
+            template = True
+        elif braces and value == "{":
+            braces[-1] += 1
+        elif braces and value == "}":
+            if braces[-1]:
+                braces[-1] -= 1
+            else:
+                braces.pop()
+                template = True
 
 
 def _module_declarations(text: str, pattern: re.Pattern[str]) -> Iterator[re.Match[str]]:
-    """Exclude matches within comments, strings and nested expressions or blocks."""
-    tokens = JS_STRUCTURE_RE.finditer(text)
-    token = next(tokens, None)
+    """Only accept declarations at an unambiguous module statement boundary."""
     depth = 0
-    for match in pattern.finditer(text):
-        while token is not None and token.end() <= match.start():
-            if token.group() in {"{", "(", "["}:
-                depth += 1
-            elif token.group() in {"}", ")", "]"}:
-                depth -= 1
-            token = next(tokens, None)
-        if depth == 0 and (token is None or token.start() > match.start()):
-            yield match
+    boundary = True
+    for token in _code_tokens(text):
+        if depth == 0 and boundary:
+            match = pattern.match(text, token.start())
+            if match:
+                yield match
+        value = token.group()
+        if value in {"{", "(", "["}:
+            depth += 1
+        elif value in {"}", ")", "]"}:
+            depth -= 1
+        boundary = value in {";", "}"}
 
 
 def _loader_members(text: str, registry: str) -> dict[str, str]:
@@ -70,7 +103,7 @@ def _loader_members(text: str, registry: str) -> dict[str, str]:
         return {}
     imports: dict[str, str] = {}
     depth, start = 1, opening.end()
-    for token in JS_STRUCTURE_RE.finditer(text, start):
+    for token in _code_tokens(text, start):
         value = token.group()
         if value in {"{", "(", "["}:
             depth += 1
@@ -128,7 +161,7 @@ _FORWARD_LOADER = re.compile(
     r"\.([A-Za-z_$][\w$]*)\(\s*\)",
 )
 _REGISTRY_FACTORY = re.compile(
-    r"^\s*async\s+function\s+([A-Za-z_$][\w$]*)\(\s*\)\s*\{\s*return\s+"
+    r"async\s+function\s+([A-Za-z_$][\w$]*)\(\s*\)\s*\{\s*return\s+"
     r"""\(\s*await\s+import\(['"](\.[^'"]+)['"]\)\s*\)\.([A-Za-z_$][\w$]*)\s*;?\s*\}""",
     re.MULTILINE,
 )
