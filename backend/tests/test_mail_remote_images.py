@@ -7,15 +7,17 @@ import os
 import socket
 import ssl
 import zlib
+from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
-from typing import AsyncIterator, Iterable
+from typing import AsyncIterator, Iterable, Iterator
 
 import httpcore
 import httpx
 import pytest
 from fastapi import HTTPException
 from PIL import Image
+from starlette.types import Message
 
 from backend.domains.mail.routes import remote_images as remote_image_routes
 from backend.domains.mail.services import remote_image_cache
@@ -424,6 +426,15 @@ def test_corrupt_durable_cache_is_a_miss_and_is_replaced(
     assert requests == 2
 
 
+async def _read_and_refresh_stale(
+    url: str, *, transport: httpx.MockTransport
+) -> remote_images.RemoteMailImage:
+    image = await remote_images.fetch_remote_mail_image(url, transport=transport)
+    assert image.needs_revalidation
+    await remote_images.revalidate_remote_mail_image(url, transport=transport)
+    return image
+
+
 def test_valid_body_repairs_corrupt_metadata_when_origin_is_down(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -453,11 +464,9 @@ def test_valid_body_repairs_corrupt_metadata_when_origin_is_down(
     metadata_path.write_text("{broken", encoding="utf-8")
     remote_images._clear_remote_image_cache()
 
-    recovered = asyncio.run(
-        remote_images.fetch_remote_mail_image(url, transport=transport)
-    )
+    recovered = asyncio.run(_read_and_refresh_stale(url, transport=transport))
 
-    assert recovered == first
+    assert recovered == replace(first, needs_revalidation=True)
     assert requests == 2
     repaired_metadata = metadata_path.read_text(encoding="utf-8")
     assert "images.example.test" not in repaired_metadata
@@ -578,12 +587,18 @@ def test_stale_cache_revalidates_with_etag_and_accepts_304(
     )
     now += remote_images.CACHE_TTL_SECONDS + 1
     second = asyncio.run(
-        remote_images.fetch_remote_mail_image(
+        _read_and_refresh_stale(
             "https://images.example.test/revalidate.png", transport=transport
         )
     )
 
-    assert second == first
+    assert second == replace(first, needs_revalidation=True)
+    again = asyncio.run(
+        remote_images.fetch_remote_mail_image(
+            "https://images.example.test/revalidate.png", transport=transport
+        )
+    )
+    assert again == first
     assert len(requests) == 2
 
 
@@ -618,12 +633,12 @@ def test_durable_stale_cache_survives_revalidation_timeout(
     )
     now += 365 * 24 * 60 * 60
     second = asyncio.run(
-        remote_images.fetch_remote_mail_image(
+        _read_and_refresh_stale(
             "https://images.example.test/stale.png", transport=transport
         )
     )
 
-    assert second == first
+    assert second == replace(first, needs_revalidation=True)
     assert requests == 2
 
 
@@ -658,7 +673,7 @@ def test_stale_cache_survives_an_expired_signed_url(
     )
     now += remote_images.CACHE_TTL_SECONDS + 1
     stale = asyncio.run(
-        remote_images.fetch_remote_mail_image(
+        _read_and_refresh_stale(
             "https://images.example.test/denied.png", transport=transport
         )
     )
@@ -1012,3 +1027,319 @@ def test_route_exposes_only_stable_failure_code(
         )
     assert error.value.status_code == 400
     assert error.value.detail == "blocked_url"
+
+
+def _expired_photo(url: str) -> None:
+    remote_image_cache.store_cached_image(
+        url,
+        body=_png_bytes(),
+        content_type="image/png",
+        etag='"v1"',
+        last_modified="",
+        final_url=url,
+        now=remote_images._now() - 3_600,
+    )
+
+
+def test_reader_sends_cached_bytes_before_checking_for_a_replacement(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    url = "https://images.example.test/photo.png"
+    _expired_photo(url)
+    remote_images._clear_remote_image_cache()
+    payload = remote_image_routes.RemoteMailImageRequest(url=url)
+    new_photo = BytesIO()
+    Image.new("RGB", (4, 4), color=(0, 60, 120)).save(new_photo, format="PNG")
+    sent: list[bytes] = []
+    requests: list[httpx.Request] = []
+
+    async def exercise() -> None:
+        started, release = asyncio.Event(), asyncio.Event()
+
+        async def validate(source: str) -> remote_images.ValidatedRemoteImageUrl:
+            # Even DNS must wait until the entire first image is sent.
+            assert sent == [_png_bytes()]
+            return _target(source)
+
+        async def origin(request: httpx.Request) -> httpx.Response:
+            requests.append(request)
+            assert request.headers["if-none-match"] == '"v1"'
+            started.set()
+            await release.wait()
+            return httpx.Response(
+                200,
+                headers={"Content-Type": "image/png", "ETag": '"v2"'},
+                content=new_photo.getvalue(),
+                request=request,
+            )
+
+        async def receive() -> Message:
+            raise AssertionError("Unexpected request read")
+
+        async def send(message: Message) -> None:
+            if message["type"] == "http.response.body":
+                assert not message.get("more_body")
+                sent.append(message["body"])
+
+        monkeypatch.setattr(remote_images, "_validate_remote_image_url", validate)
+        monkeypatch.setattr(
+            remote_images, "_PinnedTransport", lambda _: httpx.MockTransport(origin)
+        )
+        response = await remote_image_routes.fetch_remote_image(payload)
+        delivery = asyncio.create_task(response({"type": "http"}, receive, send))
+        try:
+            await asyncio.wait_for(started.wait(), 2)
+            # A second reader need not join the slow origin request.
+            second = await asyncio.wait_for(remote_image_routes.fetch_remote_image(payload), 2)
+            assert second.body == _png_bytes()
+            assert second.background is not None
+            await asyncio.wait_for(second.background(), 2)
+            assert len(requests) == 1
+        finally:
+            release.set()
+            await delivery
+
+        remote_images._clear_remote_image_cache()
+        reopened = await remote_image_routes.fetch_remote_image(payload)
+        assert reopened.body == new_photo.getvalue()
+        assert reopened.background is None
+        assert len(requests) == 1
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("malformed", ["png", "compression", "truncated_gif"])
+def test_failed_background_image_validation_preserves_the_last_good_copy(
+    monkeypatch: pytest.MonkeyPatch,
+    malformed: str,
+) -> None:
+    url = "https://images.example.test/invalid-replacement.png"
+    _expired_photo(url)
+
+    async def validate(source: str) -> remote_images.ValidatedRemoteImageUrl:
+        return _target(source)
+
+    def origin(request: httpx.Request) -> httpx.Response:
+        if malformed == "compression":
+            raise httpx.DecodingError("invalid compression", request=request)
+        if malformed == "truncated_gif":
+            # Pillow's verify() accepts a complete header with incomplete pixels.
+            image = BytesIO()
+            Image.new("RGB", (89, 70), color=(30, 80, 224)).save(image, format="GIF")
+            return httpx.Response(
+                200, headers={"Content-Type": "image/gif"}, content=image.getvalue()[:48],
+                request=request,
+            )
+        return httpx.Response(
+            200,
+            headers={"Content-Type": "image/png"},
+            content=_png_with_bad_checksum(),
+            request=request,
+        )
+
+    monkeypatch.setattr(remote_images, "_validate_remote_image_url", validate)
+    transport = httpx.MockTransport(origin)
+    asyncio.run(remote_images.revalidate_remote_mail_image(url, transport=transport))
+    cached = asyncio.run(remote_images.fetch_remote_mail_image(url, transport=transport))
+    assert cached.body == _png_bytes()
+    assert cached.needs_revalidation
+
+
+def test_background_refresh_limits_concurrency_and_skips_an_evicted_entry(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    urls = [f"https://images.example.test/{index}.png" for index in range(5)]
+    for url in urls:
+        _expired_photo(url)
+    started: list[str] = []
+
+    async def validate(source: str) -> remote_images.ValidatedRemoteImageUrl:
+        return _target(source)
+
+    async def exercise() -> None:
+        busy, release = asyncio.Event(), asyncio.Event()
+
+        async def origin(request: httpx.Request) -> httpx.Response:
+            started.append(str(request.url))
+            if len(started) == 3:
+                busy.set()
+            await release.wait()
+            return httpx.Response(304, request=request)
+
+        def refresh(url: str) -> asyncio.Task[None]:
+            return asyncio.create_task(
+                remote_images.revalidate_remote_mail_image(
+                    url, transport=httpx.MockTransport(origin)
+                )
+            )
+
+        active = [refresh(url) for url in urls[:3]]
+        try:
+            await asyncio.wait_for(busy.wait(), 2)
+            active.extend(refresh(url) for url in urls[3:])
+            await asyncio.sleep(0)
+            for path in (tmp_path / "remote-images").glob(
+                remote_image_cache.cache_key(urls[4]) + ".*"
+            ):
+                assert path.is_file()
+                path.unlink()
+            assert sorted(started) == urls[:3]
+        finally:
+            release.set()
+            await asyncio.gather(*active)
+        assert sorted(started) == urls[:4]
+
+    monkeypatch.setattr(remote_images, "_validate_remote_image_url", validate)
+    asyncio.run(exercise())
+
+
+def test_cancelled_follower_cannot_cancel_another_cached_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    url = "https://images.example.test/shared.png"
+    _expired_photo(url)
+    read = remote_images._load_cached_remote_image
+
+    async def exercise() -> None:
+        started, release = asyncio.Event(), asyncio.Event()
+
+        async def hold(
+            source: str, *, now: float
+        ) -> tuple[remote_image_cache.CachedRemoteMailImage, bool] | None:
+            started.set()
+            await release.wait()
+            return await read(source, now=now)
+
+        monkeypatch.setattr(remote_images, "_load_cached_remote_image", hold)
+        first = asyncio.create_task(remote_images.fetch_remote_mail_image(url))
+        await asyncio.wait_for(started.wait(), 2)
+        follower = asyncio.create_task(remote_images.fetch_remote_mail_image(url))
+        await asyncio.sleep(0)
+        follower.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await follower
+        release.set()
+        result = await asyncio.wait_for(first, 2)
+        assert result.needs_revalidation and result.body == _png_bytes()
+
+    asyncio.run(exercise())
+
+
+def test_pruning_preserves_an_image_published_after_the_directory_scan(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    root = tmp_path / "remote-images"
+    url = "https://images.example.test/published-during-prune.png"
+    _expired_photo(url)
+    original_glob = Path.glob
+    published = False
+    image = BytesIO()
+    Image.new("RGB", (3, 3), color=(200, 190, 185)).save(image, format="PNG")
+
+    def interleave_write(path: Path, pattern: str) -> Iterator[Path]:
+        nonlocal published
+        yield from original_glob(path, pattern)
+        if path == root and pattern == "*.bin" and not published:
+            # Writer B finishes after A has taken its snapshot of the cache.
+            published = True
+            remote_image_cache.store_cached_image(
+                url,
+                body=image.getvalue(),
+                content_type="image/png",
+                etag='"v2"',
+                last_modified="",
+                final_url=url,
+                now=100,
+            )
+
+    monkeypatch.setattr(Path, "glob", interleave_write)
+    _expired_photo("https://images.example.test/other.png")
+    assert published
+    hit = asyncio.run(remote_images._load_cached_remote_image(url, now=101))
+    assert hit is not None and hit[1]
+    assert hit[0].body == image.getvalue()
+
+
+def test_reader_keeps_new_validators_when_a_concurrent_refresh_replaces_the_body(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    url = "https://images.example.test/change-while-reading.png"
+    _expired_photo(url)
+    read_bytes = Path.read_bytes
+    image = BytesIO()
+    Image.new("RGB", (3, 3), color=(120, 10, 5)).save(image, format="PNG")
+
+    def read_during_refresh(path: Path) -> bytes:
+        if path.name.startswith(remote_image_cache.cache_key(url)) and path.suffix == ".bin":
+            monkeypatch.setattr(Path, "read_bytes", read_bytes)
+            remote_image_cache.store_cached_image(
+                url,
+                body=image.getvalue(),
+                content_type="image/png",
+                etag='"v2"',
+                last_modified="",
+                final_url=url,
+                now=100,
+            )
+        return read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", read_during_refresh)
+    hit = asyncio.run(remote_images._load_cached_remote_image(url, now=101))
+    assert hit is not None and hit[1]
+    assert hit[0].body == image.getvalue() and hit[0].etag == '"v2"'
+
+
+@pytest.mark.parametrize("variant", ["complete", "truncated", "pixel_budget", "frame_budget"])
+def test_animated_replacement_requires_all_frames_to_decode_within_budget(
+    monkeypatch: pytest.MonkeyPatch, variant: str
+) -> None:
+    url = "https://images.example.test/banner.gif"
+    _expired_photo(url)
+    data = BytesIO()
+    size = (140, 70)
+    Image.new("RGBA", size, (0, 0, 0, 0)).save(
+        data,
+        format="GIF",
+        save_all=True,
+        append_images=[Image.new("RGBA", size, (0, 150, 230, 255))],
+        loop=0,
+        duration=[20, 20000],
+        disposal=2,
+    )
+    body = data.getvalue()
+    if variant == "truncated":
+        # The first frame still decodes. Only the second frame has missing pixels.
+        body = body[:262]
+        with Image.open(BytesIO(body)) as decoded:
+            decoded.load()
+            decoded.seek(1)
+            with pytest.raises(OSError):
+                decoded.load()
+    elif variant == "pixel_budget":
+        monkeypatch.setattr(remote_images, "MAX_IMAGE_PIXELS", size[0] * size[1])
+    elif variant == "frame_budget":
+        monkeypatch.setattr(remote_images, "MAX_REPLACEMENT_FRAMES", 1)
+
+    async def validate(source: str) -> remote_images.ValidatedRemoteImageUrl:
+        return _target(source)
+
+    def serve(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200, headers={"Content-Type": "image/gif"}, content=body, request=request
+        )
+
+    monkeypatch.setattr(remote_images, "_validate_remote_image_url", validate)
+    monkeypatch.setattr(remote_images, "_PinnedTransport", lambda _: httpx.MockTransport(serve))
+    request = remote_image_routes.RemoteMailImageRequest(url=url)
+    response = asyncio.run(remote_image_routes.fetch_remote_image(request))
+    assert response.body == _png_bytes()
+    assert response.background is not None
+    asyncio.run(response.background())
+    next_read = asyncio.run(remote_image_routes.fetch_remote_image(request))
+    if variant == "complete":
+        assert next_read.body == body
+        assert next_read.background is None
+    else:
+        assert next_read.body == _png_bytes()
+        assert next_read.background is not None
