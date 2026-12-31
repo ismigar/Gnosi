@@ -114,7 +114,8 @@ describe('MailBody', () => {
   it('fits sender layout after srcdoc parsing finishes, including late tables', () => {
     const fixture = document.createElement('iframe');
     document.body.append(fixture);
-    const message = fixture.contentDocument!;
+    const message = fixture.contentDocument;
+    if (!message) throw new Error('Missing fixture document');
     let readyState: DocumentReadyState = 'loading';
     Object.defineProperty(message, 'readyState', { configurable: true, get: () => readyState });
     vi.spyOn(HTMLIFrameElement.prototype, 'contentDocument', 'get').mockReturnValue(message);
@@ -123,7 +124,8 @@ describe('MailBody', () => {
       // Browsers can expose a partially parsed body before all sender layout
       // declarations are present. Finishing the parse retains that same body.
       message.body.insertAdjacentHTML('beforeend', '<table style="width:100%;max-width:160px"><tr><td>Newsletter</td></tr></table>');
-      const table = message.querySelector('table')!;
+      const table = message.querySelector('table');
+      if (!table) throw new Error('Missing fixture table');
       expect(table.style.getPropertyValue('--gnosi-mail-max-width')).toBe('');
       readyState = 'interactive';
       act(() => { message.dispatchEvent(new Event('DOMContentLoaded')); });

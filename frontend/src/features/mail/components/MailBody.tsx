@@ -324,11 +324,12 @@ export function MailBody({
         stopWaitingForDocument?.();
         stopWaitingForDocument = undefined;
         pendingDocument = null;
-        if (!document.body) return;
-        if (observedBody !== document.body) {
+        const body = document.querySelector('body');
+        if (!body) return;
+        if (observedBody !== body) {
           fitMailLayout(document);
           observer?.disconnect();
-          observedBody = document.body;
+          observedBody = body;
           observer?.observe(iframe);
           for (const event of ['load', 'error', 'toggle'] as const) {
             recoveryCleanups.push(subscribeElementEvent(observedBody, event, measure, true));
