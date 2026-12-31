@@ -236,3 +236,45 @@ def test_frontend_routes_inventory_preserves_current_application_routes() -> Non
         "/:vaultHandle/websites/*", "VaultRouteScope", "frontend/src/app/routes.tsx"
     ) in routes
     assert FrontendRoute("/websites/*", "LegacyVaultRedirect", "frontend/src/app/routes.tsx") in routes
+
+
+def test_deferred_registry_resolves_only_literal_forwarded_members(tmp_path: Path) -> None:
+    write_source(tmp_path, "app/routes.tsx", """
+import { lazy } from 'react';
+import { Route } from 'react-router-dom';
+import { entries as loaders } from './preload';
+const Index = lazy(loaders.home);
+const Missing = lazy(loaders.absent);
+const Dynamic = lazy(loaders.computed);
+const Outside = lazy(loaders.external);
+export const routes = <>
+  <Route path="/" element={<Index />} />
+  <Route path="/missing" element={<Missing />} />
+  <Route path="/computed" element={<Dynamic />} />
+  <Route path="/outside" element={<Outside />} />
+</>;
+""")
+    write_source(tmp_path, "app/preload.ts", """
+async function registry() { return (await import('./lazy/modules')).pages; }
+async function other() { return (await import(externalName)).pages; }
+export const entries = {
+  home: async () => (await registry()).start(),
+  absent: async () => (await registry()).missing(),
+  computed: async () => (await registry())[key](),
+  external: async () => (await other()).start(),
+};
+""")
+    write_source(tmp_path, "app/lazy/modules.ts", """
+export const pages = {
+  start: () => import('../../pages/Home'),
+  nested: { missing: () => import('../../pages/Home') },
+};
+throw new Error('Do not run the manifest');
+""")
+    write_source(tmp_path, "pages/Home.tsx", "export default function Home() {}")
+    assert collect_frontend_routes(tmp_path) == [
+        FrontendRoute("/", "Index", "frontend/src/pages/Home.tsx"),
+        FrontendRoute("/missing", "Missing", "unresolved"),
+        FrontendRoute("/computed", "Dynamic", "unresolved"),
+        FrontendRoute("/outside", "Outside", "unresolved"),
+    ]
