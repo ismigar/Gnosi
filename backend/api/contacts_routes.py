@@ -11,7 +11,7 @@ from backend.domains.contacts.schemas import (
 from backend.utils.errors import safe_error_detail
 from backend.data.management_db import get_mgmt_db
 from backend.services.contacts_service import ContactsService
-from backend.services.contacts_sync_engine import ContactsSyncEngine
+from backend.services.contacts_sync_engine import ContactsSyncEngine, saved_account, sync_lock
 from backend.services.workspace_service import require_role, get_workspace_context, WorkspaceContext
 from typing import Annotated, Any, Literal, cast
 import json
@@ -30,7 +30,7 @@ _contacts_cache = _SimpleCache(default_ttl=60, max_size=128)
 log = get_logger(__name__)
 
 
-def background_sync_contact(workspace_id: str, source: str) -> None:
+def background_sync_contact(workspace_id: str, source: str, contact_id: str) -> None:
     """Runs the outbound sync for a specific account.
 
     IMPORTANT: this function **opens and closes its own session**.
@@ -45,9 +45,9 @@ def background_sync_contact(workspace_id: str, source: str) -> None:
     db = get_mgmt_session()
     try:
         if "@" in source:
-            integration = {"provider": "google", "email": source}
+            integration = saved_account(source)
             sync_engine = ContactsSyncEngine(db, workspace_id, integration)
-            sync_engine.sync_gnosi_to_remote()
+            sync_engine.sync_gnosi_to_remote(contact_id)
             log.info(f"Background synchronization completed for {source}")
     except Exception as e:
         log.error(f"Background synchronization failed for {source}: {e}")
@@ -166,11 +166,14 @@ async def create_contact(
 
         x_workspace_id = context.workspace_id
         service = ContactsService(db, x_workspace_id)
-        contact = service.create_contact(data)
+        with sync_lock:
+            contact = service.create_contact(data)
         _contacts_cache.clear()
 
         if contact.source and contact.source != "local":
-            background_tasks.add_task(background_sync_contact, x_workspace_id, contact.source)
+            background_tasks.add_task(
+                background_sync_contact, x_workspace_id, contact.source, contact.id
+            )
 
         return contacts_response(contact)
     except HTTPException:
@@ -195,13 +198,16 @@ async def update_contact(
         data = payload.model_dump(exclude_unset=True)
         x_workspace_id = context.workspace_id
         service = ContactsService(db, x_workspace_id)
-        contact = service.update_contact(contact_id, data)
+        with sync_lock:
+            contact = service.update_contact(contact_id, data)
         if not contact:
             raise HTTPException(status_code=404, detail="Contact not found")
         _contacts_cache.clear()
 
         if contact.source and contact.source != "local":
-            background_tasks.add_task(background_sync_contact, x_workspace_id, contact.source)
+            background_tasks.add_task(
+                background_sync_contact, x_workspace_id, contact.source, contact.id
+            )
 
         return contacts_response(contact)
     except HTTPException:
@@ -228,13 +234,16 @@ async def delete_contact(
         if not contact:
             raise HTTPException(status_code=404, detail="Contact not found")
 
-        if contact.google_resource_name and x_user_email:
-            sync_engine = ContactsSyncEngine(
-                db, x_workspace_id, {"provider": "google", "email": x_user_email}
-            )
-            sync_engine.delete_contact_from_remote(contact_id)
-
-        success = service.delete_contact(contact_id)
+        with sync_lock:
+            if contact.google_resource_name and x_user_email and contact.source == x_user_email:
+                account = saved_account(contact.source)
+                if account:
+                    sync_engine = ContactsSyncEngine(db, x_workspace_id, account)
+                    if sync_engine.provider and not sync_engine.provider.delete_contact(
+                        contact.google_resource_name
+                    ):
+                        raise HTTPException(status_code=502, detail="Remote deletion failed")
+            success = service.delete_contact(contact_id)
         if not success:
             raise HTTPException(status_code=500, detail="Failed to delete contact")
         _contacts_cache.clear()
@@ -274,9 +283,16 @@ async def sync_contacts(
             f"Starting contact synchronization for {integration.get('email')} ({integration.get('provider')})"
         )
 
+        if integration.get("provider") in ("carddav", "icloud", "custom"):
+            account = saved_account(integration.get("email", ""), integration["provider"])
+            if not account:
+                raise HTTPException(status_code=400, detail="Select a configured address book")
+            integration = account
+        if payload and payload.model_extra and payload.model_extra.get("export_to_vault") is False:
+            integration["export_to_vault"] = False
         # 2. Initialize engine with integration details
         sync_engine = ContactsSyncEngine(db, x_workspace_id, integration)
-        result = sync_engine.sync_full_bidirectional()
+        result = await asyncio.to_thread(sync_engine.sync_full_bidirectional)
         _contacts_cache.clear()
 
         # Check for errors in the individual sync processes

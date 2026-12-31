@@ -71,7 +71,7 @@
     },
     "management": {
       "branch": "management",
-      "head": "mgmt_0008",
+      "head": "mgmt_0009",
       "revisions": {
         "mgmt_0001": [
           "89c8f34c9345afb6d1dcb594eb1b9a7df4409d8cdfdbdfb652b1bdac121d3ec0"
@@ -96,6 +96,9 @@
         ],
         "mgmt_0008": [
           "af0859fca68ec84447b8aa6a91c2f0eed4fbd6c467119dd8895c06d330ba7693"
+        ],
+        "mgmt_0009": [
+          "f4a207603b5a6a7292d4bef00a452bd377119dd16f183b23cc3545ec79be5308"
         ]
       }
     },
