@@ -218,6 +218,24 @@ it('preserves the calendar instance, selected period and view while refreshing l
     expect(controller.dateRange).toEqual(range);
 }, 15_000);
 
+it('reuses fresh local sources when reopening the calendar immediately', async () => {
+    await mount();
+    await ready(() => {
+        expect(controller.loading).toBe(false);
+        expect(host.querySelectorAll('.fc-event-title')).toHaveLength(2);
+    });
+    await update(() => { root.render(null); });
+    await mount();
+    await ready(() => {
+        expect(api.fetchCalendarList).toHaveBeenCalledTimes(2);
+        expect(host.querySelectorAll('.fc-event-title')).toHaveLength(2);
+    });
+    expect(controller.loading).toBe(false);
+    expect(controller.refreshing).toBe(false);
+    expect(api.fetchVaultPages).toHaveBeenCalledOnce();
+    expect(api.fetchIntegrations).toHaveBeenCalledOnce();
+}, 15_000);
+
 it('reopens the real calendar with completed same-range events while every source revalidates', async () => {
     await mount();
     await ready(() => {
@@ -235,6 +253,10 @@ it('reopens the real calendar with completed same-range events while every sourc
     // Expire freshness, not retention: reopening must show these completed
     // results while proving that a real second HTTP read is still pending.
     client.setQueryData(eventsKey, previousEvents, { updatedAt: Date.now() - 60_000 });
+    const localKey = calendarQueryKeys.localSources();
+    const previousLocal = client.getQueryData(localKey);
+    expect(previousLocal).toBeDefined();
+    client.setQueryData(localKey, previousLocal, { updatedAt: Date.now() - 60_000 });
     const calendarsKey = calendarQueryKeys.calendars();
     client.setQueryData(calendarsKey, client.getQueryData(calendarsKey), { updatedAt: Date.now() - 60_000 });
     const pages = deferred<VaultPageSummary[]>();
