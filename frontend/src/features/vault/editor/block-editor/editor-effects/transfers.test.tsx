@@ -48,7 +48,7 @@ describe('file capture and insertion', () => {
         const { wrapper, editor, view, request, unmount } = setup();
         const node = pmSchema.node('paragraph', { id: 'at-drop' }, pmSchema.text('text'));
         view.updateState(view.state.apply(view.state.tr.replaceWith(0, view.state.doc.content.size, node)));
-        vi.spyOn(view, 'posAtCoords').mockReturnValue({ pos: 2, inside: 0 });
+        vi.spyOn(view, 'posAtCoords').mockReturnValue({ pos: 2, inside: 0, affinity: 0 });
         const event = drop([new File(['x'], 'file.pdf')]); await dispatch(wrapper, event);
         expect(event.defaultPrevented).toBe(true); expect(editor.setTextCursorPosition).toHaveBeenCalledWith('at-drop', 'end');
         expect(editor.setTextCursorPosition.mock.invocationCallOrder[0]).toBeLessThan(request.mock.invocationCallOrder[0] ?? -1);
