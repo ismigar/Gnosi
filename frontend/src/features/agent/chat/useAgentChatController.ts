@@ -128,10 +128,21 @@ export function useAgentChatController({
         setIsDockOpen(false);
         setIsMinimized(false);
         setIsOpen(true);
-        if (openRequest.sessionId && isLoading) return;
+        if ((openRequest.sessionId || openRequest.agentId) && isLoading) return;
+        if (openRequest.agentId && agentList.length === 0) return;
         handledOpenRequest.current = openRequest;
-        if (openRequest.sessionId) void selectSession(openRequest.sessionId);
-    }, [openRequest, embedded, scopeReady, isLoading, selectSession, setIsDockOpen, setIsMinimized, setIsOpen]);
+        if (openRequest.sessionId) {
+            void selectSession(openRequest.sessionId);
+        }
+        if (openRequest.agentId && agentList.some(profile => profile.id === openRequest.agentId)) {
+            const targetId = openRequest.agentId;
+            setSelectedAgentId(targetId);
+            setChatSessions(previous => previous.map(session => (
+                session.id === sessionId ? { ...session, profileId: targetId } : session
+            )));
+            setAgentRuntime(null);
+        }
+    }, [openRequest, embedded, scopeReady, isLoading, agentList, sessionId, selectSession, setChatSessions, setSelectedAgentId, setAgentRuntime, setIsDockOpen, setIsMinimized, setIsOpen]);
     useEffect(() => {
         if (!embedded && !isOpen) emitAppEvent('gnosi:assistant-closed');
     }, [embedded, isOpen]);

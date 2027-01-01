@@ -171,8 +171,11 @@ export default function AgentOfficePage() {
     setSelectedAgentId(agent.agent_id);
   }, []);
 
-  const handleOpenChat = useCallback((sessionId?: string) => {
-    emitAppEvent('gnosi:open-assistant', sessionId ? { sessionId } : {});
+  const handleOpenChat = useCallback((options?: { readonly sessionId?: string; readonly agentId?: string }) => {
+    const payload: { sessionId?: string; agentId?: string } = {};
+    if (options?.sessionId) payload.sessionId = options.sessionId;
+    if (options?.agentId) payload.agentId = options.agentId;
+    emitAppEvent('gnosi:open-assistant', payload);
   }, []);
 
   const handleInsertMention = useCallback((token: string) => {
@@ -201,7 +204,7 @@ export default function AgentOfficePage() {
       setActiveArtifact(foundArtifacts[0] ?? null);
     }
     setMentionInput('');
-    handleOpenChat();
+    handleOpenChat({ agentId: plan.target_agent_ids[0] || currentDepartment.department.director_id });
   };
 
   const handleOpenArtifactInVault = useCallback(
@@ -531,7 +534,10 @@ export default function AgentOfficePage() {
                         <button
                           type="button"
                           className="gnosi-office-chip"
-                          onClick={() => handleOpenChat(item.session_id || undefined)}
+                          onClick={() => handleOpenChat({
+                            sessionId: item.session_id || undefined,
+                            agentId: item.agent_id || undefined,
+                          })}
                         >
                           {t('office.review_action', 'Review')}
                         </button>
@@ -557,7 +563,7 @@ export default function AgentOfficePage() {
                   <button
                     type="button"
                     className="gnosi-office-chip"
-                    onClick={() => handleOpenChat()}
+                    onClick={() => handleOpenChat({ agentId: selectedAgent.agent_id })}
                   >
                     {t('office.open_chat', 'Open chat')}
                   </button>
@@ -651,7 +657,7 @@ export default function AgentOfficePage() {
                         if (proc.vault_path) {
                           handleOpenArtifactInVault({ kind: 'note', path: proc.vault_path, title: proc.name });
                         } else {
-                          handleOpenChat();
+                          handleOpenChat({ agentId: selectedAgent?.agent_id || currentDepartment.department.director_id });
                         }
                       }}
                     >
