@@ -70,6 +70,8 @@ may update provider-owned values but must not blank tags, notes, manually added
 values, or another provider's identity merely because the current payload omits
 them. Deletion policy is provider-specific and not inferred from a partial list.
 
+The management migration `mgmt_0009` adds `contact_changes`. Each pending edit records its workspace, account, provider resource and original values. Synchronization checks that identity before sending changed fields and preserves secondary values. A local deletion blocks reimport of the same identity without deleting it at the provider. An uncertain creation requires reconciliation before another attempt.
+
 ## Cross-domain use
 
 Mail searches contacts for recipients and entity linking. Calendar searches

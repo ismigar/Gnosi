@@ -63,6 +63,8 @@ flowchart LR
 
 La regla crítica de fusión es conservar la información añadida exclusivamente en local. Una sincronización remota puede actualizar valores gestionados por el proveedor, pero no debe vaciar etiquetas, notas, valores añadidos manualmente ni la identidad de otro proveedor porque el payload actual los omita. La política de eliminación depende del proveedor y no se infiere de una lista parcial.
 
+La migración de gestión `mgmt_0009` añade `contact_changes`. Cada cambio pendiente conserva el espacio de trabajo, la cuenta, el recurso del proveedor y los valores originales. La sincronización comprueba esa identidad antes de enviar los campos modificados y conserva los valores secundarios. Al eliminar un contacto localmente, se impide volver a importar la misma identidad y se mantiene el contacto en el proveedor. Si la creación queda sin confirmar, hay que conciliar los datos antes de volver a intentarlo.
+
 ## Uso entre dominios
 
 Correo busca contactos para seleccionar destinatarios y enlazar entidades. Calendario busca contactos para seleccionar asistentes. Estos consumidores reciben datos de presentación normalizados y no acceden a credenciales de proveedores ni a payloads de sincronización sin procesar.

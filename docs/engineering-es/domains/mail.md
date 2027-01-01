@@ -336,3 +336,7 @@ En `MailBody.tsx`, `fitMailLayout` conserva los anchos máximos y las consultas 
 `prepareInbox` prepara las diez primeras conversaciones visibles sin marcarlas como leídas. El buzón puede reutilizar las solicitudes pendientes solo si coinciden el espacio de trabajo, el vault, el usuario y las cuentas. Para descargar imágenes externas al iniciar hay que activar la descarga automática y disponer de la información completa del hilo. Confiar en un remitente concreto no activa estas descargas.
 
 Para comprobar el traspaso, abre una conversación preparada y verifica que el recuento de mensajes sin leer solo cambie al abrirla. Cambia de cuenta durante la carga y comprueba que el nuevo buzón solo muestre sus propios mensajes.
+
+El recuento de la bandeja de entrada se carga incluso con el menú lateral cerrado. Una vez autorizada una imagen externa, el lector puede aprovechar una descarga en curso o mostrar la copia verificada de la caché mientras la actualiza. Si la actualización falla, se conserva la copia.
+
+Mientras el correo sigue abierto, cada envío pendiente conserva el editor y los adjuntos en memoria. Si se deshace el envío o no se confirma, se puede recuperar el mensaje sin sustituir otro editor abierto más tarde. La bandeja sigue disponible durante el envío.

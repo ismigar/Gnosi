@@ -73,6 +73,8 @@ buidar etiquetes, notes, valors afegits manualment ni la identitat d'un altre
 proveïdor només perquè el payload actual els ometi. La política d'eliminació
 depèn del proveïdor i no s'infereix d'una llista parcial.
 
+La migració de gestió `mgmt_0009` afegeix `contact_changes`. Cada canvi pendent conserva l’espai de treball, el compte, el recurs del proveïdor i els valors originals. La sincronització comprova aquesta identitat abans d’enviar els camps modificats i conserva els valors secundaris. Si s’elimina un contacte localment, se n’impedeix la reimportació amb la mateixa identitat i es manté al proveïdor. Si la creació queda sense confirmar, cal conciliar les dades abans de tornar-ho a provar.
+
 ## Ús entre dominis
 
 Correu cerca contactes per triar destinataris i enllaçar entitats. Calendari
