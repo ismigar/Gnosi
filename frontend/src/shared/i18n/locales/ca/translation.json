@@ -10730,7 +10730,7 @@
     "usage_by_department": "Despesa per departament",
     "usage_calls": "crides",
     "usage_subscription_roi": "ROI de subscripcions",
-    "usage_sub_detail": "Pla: ${{fee}}/mes · Eq. API: ${{equiv}}",
+    "usage_sub_detail": "Pla: {{fee}}/mes · Eq. API: {{equiv}}",
     "usage_by_member": "Membres del workspace",
     "agents_count": "{{count}} agents",
     "private_task_summary": "Treballant en una tasca privada",
@@ -10793,6 +10793,10 @@
     "whole_office": "Tota l'oficina",
     "whole_office_aria": "Plànol de tota l'oficina",
     "enter_room": "Obrir {{room}}",
-    "open_room": "Obrir sala"
+    "open_room": "Obrir sala",
+    "configure_agent": "Configurar",
+    "open_models_budget": "Models i pressupost",
+    "open_detailed_consumption": "Detall i CSV",
+    "open_skills_settings": "Habilitats"
   }
 }

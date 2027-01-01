@@ -10731,7 +10731,7 @@
     "usage_by_department": "Dépenses par département",
     "usage_calls": "appels",
     "usage_subscription_roi": "ROI des abonnements",
-    "usage_sub_detail": "Forfait : ${{fee}}/mois · Éq. API : ${{equiv}}",
+    "usage_sub_detail": "Forfait : {{fee}}/mois · Éq. API : {{equiv}}",
     "usage_by_member": "Membres du workspace",
     "agents_count": "{{count}} agents",
     "private_task_summary": "En cours sur une tâche privée",
@@ -10794,6 +10794,10 @@
     "whole_office": "Tout le bureau",
     "whole_office_aria": "Plan de tout le bureau",
     "enter_room": "Ouvrir {{room}}",
-    "open_room": "Ouvrir la salle"
+    "open_room": "Ouvrir la salle",
+    "configure_agent": "Configurer",
+    "open_models_budget": "Modèles et budget",
+    "open_detailed_consumption": "Détail et CSV",
+    "open_skills_settings": "Compétences"
   }
 }

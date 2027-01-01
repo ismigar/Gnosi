@@ -1,5 +1,7 @@
+import { ExternalLink, Sliders } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { OfficeUsageReport } from '../../shared/api/agent-office';
+import { emitAppEvent } from '../../shared/platform/app-events';
 import { translateRoomName } from './officeI18n';
 
 interface OfficeUsagePanelProps {
@@ -17,7 +19,17 @@ export function OfficeUsagePanel({
   onChangeDays,
   loading,
 }: OfficeUsagePanelProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const currencyCode = report?.currency?.code || 'EUR';
+  const usdRate = report?.currency?.usd_rate || 1;
+  const formatMoney = (usdValue: number): string => {
+    const converted = usdValue * usdRate;
+    return new Intl.NumberFormat(i18n.resolvedLanguage, {
+      style: 'currency',
+      currency: currencyCode,
+      ...(Math.abs(converted) > 0 && Math.abs(converted) < 1 ? { maximumFractionDigits: 4 } : {}),
+    }).format(converted);
+  };
 
   return (
     <section className="gnosi-office-sidebar" aria-label={t('office.usage_title', 'AI Spend & Subscription ROI')}>
@@ -25,18 +37,36 @@ export function OfficeUsagePanel({
         <h2 className="gnosi-office-panel-title">
           {t('office.usage_title', 'AI Spend & Subscription ROI')}
         </h2>
-        <div className="gnosi-office-mode-tabs" role="group" aria-label={t('office.usage_period', 'Time period')}>
-          {PERIOD_OPTIONS.map((option) => (
-            <button
-              key={option}
-              type="button"
-              className="gnosi-office-tab"
-              data-active={days === option}
-              onClick={() => onChangeDays(option)}
-            >
-              {t('office.usage_days', '{{days}} days', { days: option })}
-            </button>
-          ))}
+        <div className="gnosi-office-header-actions">
+          <div className="gnosi-office-mode-tabs" role="group" aria-label={t('office.usage_period', 'Time period')}>
+            {PERIOD_OPTIONS.map((option) => (
+              <button
+                key={option}
+                type="button"
+                className="gnosi-office-tab"
+                data-active={days === option}
+                onClick={() => onChangeDays(option)}
+              >
+                {t('office.usage_days', '{{days}} days', { days: option })}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="gnosi-office-chip"
+            onClick={() => emitAppEvent('open-settings', { tab: 'ai', pluginId: 'ai-platform', aiSection: 'models' })}
+          >
+            <Sliders size={13} aria-hidden="true" />
+            <span>{t('office.open_models_budget', 'Models & budget')}</span>
+          </button>
+          <button
+            type="button"
+            className="gnosi-office-chip"
+            onClick={() => emitAppEvent('open-settings', { tab: 'ai', pluginId: 'ai-platform', aiSection: 'consumption' })}
+          >
+            <ExternalLink size={13} aria-hidden="true" />
+            <span>{t('office.open_detailed_consumption', 'Detailed log & CSV')}</span>
+          </button>
         </div>
       </div>
 
@@ -49,15 +79,15 @@ export function OfficeUsagePanel({
           <div className="gnosi-office-usage-kpis">
             <div className="gnosi-office-kpi">
               <span className="gnosi-office-kpi-label">{t('office.usage_actual_cost', 'Actual API spend')}</span>
-              <span className="gnosi-office-kpi-value">${report.total_cost_usd.toFixed(2)}</span>
+              <span className="gnosi-office-kpi-value">{formatMoney(report.total_cost_usd)}</span>
             </div>
             <div className="gnosi-office-kpi">
               <span className="gnosi-office-kpi-label">{t('office.usage_api_equiv', 'API-equivalent value')}</span>
-              <span className="gnosi-office-kpi-value">${report.total_api_equivalent_cost_usd.toFixed(2)}</span>
+              <span className="gnosi-office-kpi-value">{formatMoney(report.total_api_equivalent_cost_usd)}</span>
             </div>
             <div className="gnosi-office-kpi">
               <span className="gnosi-office-kpi-label">{t('office.usage_total_tokens', 'Total tokens')}</span>
-              <span className="gnosi-office-kpi-value">{report.total_tokens.toLocaleString()}</span>
+              <span className="gnosi-office-kpi-value">{report.total_tokens.toLocaleString(i18n.resolvedLanguage)}</span>
             </div>
           </div>
 
@@ -69,7 +99,7 @@ export function OfficeUsagePanel({
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
                     <strong>{translateRoomName(dept.department_id, dept.name, t)}</strong>
                     <span>
-                      ${dept.api_equivalent_cost_usd.toFixed(2)} ({dept.share_pct}%) · {dept.calls}{' '}
+                      {formatMoney(dept.api_equivalent_cost_usd)} ({dept.share_pct}%) · {dept.calls}{' '}
                       {t('office.usage_calls', 'calls')}
                     </span>
                   </div>
@@ -90,14 +120,14 @@ export function OfficeUsagePanel({
                     <div>
                       <strong>{sub.provider}</strong>
                       <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                        {t('office.usage_sub_detail', 'Plan: ${{fee}}/mo · API eq: ${{equiv}}', {
-                          fee: sub.monthly_fee_usd.toFixed(2),
-                          equiv: sub.api_equivalent_cost_usd.toFixed(2),
+                        {t('office.usage_sub_detail', 'Plan: {{fee}}/mo · API eq: {{equiv}}', {
+                          fee: formatMoney(sub.monthly_fee_usd),
+                          equiv: formatMoney(sub.api_equivalent_cost_usd),
                         })}
                       </div>
                     </div>
                     <strong>
-                      {sub.net_savings_usd >= 0 ? '+' : ''}${sub.net_savings_usd.toFixed(2)}
+                      {sub.net_savings_usd >= 0 ? '+' : ''}{formatMoney(sub.net_savings_usd)}
                     </strong>
                   </div>
                 ))}
@@ -113,7 +143,7 @@ export function OfficeUsagePanel({
                   <div key={member.user_id} className="gnosi-office-list-item">
                     <span>{member.user_id}</span>
                     <span>
-                      ${member.api_equivalent_cost_usd.toFixed(2)} · {member.calls} {t('office.usage_calls', 'calls')}
+                      {formatMoney(member.api_equivalent_cost_usd)} · {member.calls} {t('office.usage_calls', 'calls')}
                     </span>
                   </div>
                 ))}

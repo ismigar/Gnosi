@@ -10663,7 +10663,7 @@
     "usage_by_department": "Spend by department",
     "usage_calls": "calls",
     "usage_subscription_roi": "Subscription ROI",
-    "usage_sub_detail": "Plan: ${{fee}}/mo · API eq: ${{equiv}}",
+    "usage_sub_detail": "Plan: {{fee}}/mo · API eq: {{equiv}}",
     "usage_by_member": "Workspace members",
     "agents_count": "{{count}} agents",
     "private_task_summary": "Working on a private task",
@@ -10726,6 +10726,10 @@
     "whole_office": "Whole office",
     "whole_office_aria": "Whole office floorplan",
     "enter_room": "Open {{room}}",
-    "open_room": "Open room"
+    "open_room": "Open room",
+    "configure_agent": "Configure",
+    "open_models_budget": "Models & budget",
+    "open_detailed_consumption": "Detailed log & CSV",
+    "open_skills_settings": "Skills"
   }
 }

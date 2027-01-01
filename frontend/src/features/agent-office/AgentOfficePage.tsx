@@ -10,6 +10,7 @@ import {
   Lock,
   MessageSquare,
   Send,
+  Settings,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -176,6 +177,15 @@ export default function AgentOfficePage() {
     if (options?.sessionId) payload.sessionId = options.sessionId;
     if (options?.agentId) payload.agentId = options.agentId;
     emitAppEvent('gnosi:open-assistant', payload);
+  }, []);
+
+  const handleOpenAgentSettings = useCallback((agentId: string) => {
+    emitAppEvent('open-settings', {
+      tab: 'ai',
+      pluginId: 'ai-platform',
+      aiSection: 'agents',
+      agentId,
+    });
   }, []);
 
   const handleInsertMention = useCallback((token: string) => {
@@ -431,32 +441,53 @@ export default function AgentOfficePage() {
                     </h2>
                     <div className="gnosi-office-grid">
                       {item.agents.map((agent) => (
-                        <button
+                        <div
                           key={agent.agent_id}
-                          type="button"
                           className="gnosi-office-agent-card"
                           data-selected={agent.agent_id === selectedAgent?.agent_id}
-                          aria-pressed={agent.agent_id === selectedAgent?.agent_id}
-                          onClick={() => {
-                            setActiveRoom(item.department.id);
-                            setSelectedAgentId(agent.agent_id);
-                          }}
                         >
-                          <div className="gnosi-office-panel-title">
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                              {agent.is_director && <Crown size={15} aria-hidden="true" />}
-                              {agent.private_to_owner && <Lock size={14} aria-hidden="true" />}
-                              {agent.name}
-                            </span>
-                            <span className="gnosi-office-status-pill" data-status={agent.status}>
-                              {statusLabel(agent.status, t)}
-                            </span>
+                          <button
+                            type="button"
+                            style={{ all: 'unset', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}
+                            aria-pressed={agent.agent_id === selectedAgent?.agent_id}
+                            onClick={() => {
+                              setActiveRoom(item.department.id);
+                              setSelectedAgentId(agent.agent_id);
+                            }}
+                          >
+                            <div className="gnosi-office-panel-title">
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                                {agent.is_director && <Crown size={15} aria-hidden="true" />}
+                                {agent.private_to_owner && <Lock size={14} aria-hidden="true" />}
+                                {agent.name}
+                              </span>
+                              <span className="gnosi-office-status-pill" data-status={agent.status}>
+                                {statusLabel(agent.status, t)}
+                              </span>
+                            </div>
+                            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                              {translateAgentRole(agent.role, agent.is_director, t)} · {providerBadgeLabel(agent.provider)}
+                              {agent.model ? ` (${agent.model})` : ''}
+                            </div>
+                          </button>
+                          <div style={{ display: 'flex', gap: '0.35rem', marginTop: '0.2rem' }}>
+                            <button
+                              type="button"
+                              className="gnosi-office-chip"
+                              onClick={() => handleOpenChat({ agentId: agent.agent_id })}
+                            >
+                              {t('office.open_chat', 'Open chat')}
+                            </button>
+                            <button
+                              type="button"
+                              className="gnosi-office-chip"
+                              onClick={() => handleOpenAgentSettings(agent.agent_id)}
+                            >
+                              <Settings size={12} aria-hidden="true" />{' '}
+                              {t('office.configure_agent', 'Configure')}
+                            </button>
                           </div>
-                          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                            {translateAgentRole(agent.role, agent.is_director, t)} · {providerBadgeLabel(agent.provider)}
-                            {agent.model ? ` (${agent.model})` : ''}
-                          </div>
-                        </button>
+                        </div>
                       ))}
                     </div>
                   </section>
@@ -475,34 +506,55 @@ export default function AgentOfficePage() {
                 aria-label={t('office.grid_aria', 'Department agents directory')}
               >
                 {currentDepartment.agents.map((agent) => (
-                  <button
+                  <div
                     key={agent.agent_id}
-                    type="button"
                     className="gnosi-office-agent-card"
                     data-selected={agent.agent_id === selectedAgent?.agent_id}
-                    aria-pressed={agent.agent_id === selectedAgent?.agent_id}
-                    onClick={() => handleSelectAgent(agent)}
                   >
-                    <div className="gnosi-office-panel-title">
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                        {agent.is_director && <Crown size={15} aria-hidden="true" />}
-                        {agent.private_to_owner && <Lock size={14} aria-hidden="true" />}
-                        {agent.name}
-                      </span>
-                      <span className="gnosi-office-status-pill" data-status={agent.status}>
-                        {statusLabel(agent.status, t)}
-                      </span>
+                    <button
+                      type="button"
+                      style={{ all: 'unset', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}
+                      aria-pressed={agent.agent_id === selectedAgent?.agent_id}
+                      onClick={() => handleSelectAgent(agent)}
+                    >
+                      <div className="gnosi-office-panel-title">
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                          {agent.is_director && <Crown size={15} aria-hidden="true" />}
+                          {agent.private_to_owner && <Lock size={14} aria-hidden="true" />}
+                          {agent.name}
+                        </span>
+                        <span className="gnosi-office-status-pill" data-status={agent.status}>
+                          {statusLabel(agent.status, t)}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                        {translateAgentRole(agent.role, agent.is_director, t)} · {providerBadgeLabel(agent.provider)}
+                        {agent.model ? ` (${agent.model})` : ''}
+                      </div>
+                      {agent.private_to_owner ? (
+                        <div style={{ fontSize: '0.8rem' }}>{t('office.private_task_summary', 'Working on a private task')}</div>
+                      ) : agent.summary ? (
+                        <div style={{ fontSize: '0.8rem' }}>{agent.summary}</div>
+                      ) : null}
+                    </button>
+                    <div style={{ display: 'flex', gap: '0.35rem', marginTop: '0.2rem' }}>
+                      <button
+                        type="button"
+                        className="gnosi-office-chip"
+                        onClick={() => handleOpenChat({ agentId: agent.agent_id })}
+                      >
+                        {t('office.open_chat', 'Open chat')}
+                      </button>
+                      <button
+                        type="button"
+                        className="gnosi-office-chip"
+                        onClick={() => handleOpenAgentSettings(agent.agent_id)}
+                      >
+                        <Settings size={12} aria-hidden="true" />{' '}
+                        {t('office.configure_agent', 'Configure')}
+                      </button>
                     </div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                      {translateAgentRole(agent.role, agent.is_director, t)} · {providerBadgeLabel(agent.provider)}
-                      {agent.model ? ` (${agent.model})` : ''}
-                    </div>
-                    {agent.private_to_owner ? (
-                      <div style={{ fontSize: '0.8rem' }}>{t('office.private_task_summary', 'Working on a private task')}</div>
-                    ) : agent.summary ? (
-                      <div style={{ fontSize: '0.8rem' }}>{agent.summary}</div>
-                    ) : null}
-                  </button>
+                  </div>
                 ))}
               </section>
             )}
@@ -560,13 +612,24 @@ export default function AgentOfficePage() {
                   {t('office.room_session_title', 'Room session')}
                 </span>
                 {selectedAgent ? (
-                  <button
-                    type="button"
-                    className="gnosi-office-chip"
-                    onClick={() => handleOpenChat({ agentId: selectedAgent.agent_id })}
-                  >
-                    {t('office.open_chat', 'Open chat')}
-                  </button>
+                  <div style={{ display: 'inline-flex', gap: '0.35rem' }}>
+                    <button
+                      type="button"
+                      className="gnosi-office-chip"
+                      onClick={() => handleOpenAgentSettings(selectedAgent.agent_id)}
+                      title={t('office.configure_agent', 'Configure')}
+                    >
+                      <Settings size={12} aria-hidden="true" />{' '}
+                      {t('office.configure_agent', 'Configure')}
+                    </button>
+                    <button
+                      type="button"
+                      className="gnosi-office-chip"
+                      onClick={() => handleOpenChat({ agentId: selectedAgent.agent_id })}
+                    >
+                      {t('office.open_chat', 'Open chat')}
+                    </button>
+                  </div>
                 ) : null}
               </h2>
 
@@ -640,6 +703,14 @@ export default function AgentOfficePage() {
                   <ClipboardList size={16} aria-hidden="true" />
                   {t('office.processes_title', 'Room processes & SOPs')}
                 </span>
+                <button
+                  type="button"
+                  className="gnosi-office-chip"
+                  onClick={() => emitAppEvent('open-settings', { tab: 'ai', pluginId: 'ai-platform', aiSection: 'skills' })}
+                >
+                  <Settings size={12} aria-hidden="true" />{' '}
+                  {t('office.open_skills_settings', 'Skills')}
+                </button>
               </h2>
               <div className="gnosi-office-list">
                 {(roomProcesses.length > 0 ? roomProcesses : currentDepartment.department.processes).map((proc) => (

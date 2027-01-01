@@ -10730,7 +10730,7 @@
     "usage_by_department": "Gasto por departamento",
     "usage_calls": "llamadas",
     "usage_subscription_roi": "ROI de suscripciones",
-    "usage_sub_detail": "Plan: ${{fee}}/mes · Eq. API: ${{equiv}}",
+    "usage_sub_detail": "Plan: {{fee}}/mes · Eq. API: {{equiv}}",
     "usage_by_member": "Miembros del workspace",
     "agents_count": "{{count}} agentes",
     "private_task_summary": "Trabajando en una tarea privada",
@@ -10793,6 +10793,10 @@
     "whole_office": "Toda la oficina",
     "whole_office_aria": "Plano de toda la oficina",
     "enter_room": "Abrir {{room}}",
-    "open_room": "Abrir sala"
+    "open_room": "Abrir sala",
+    "configure_agent": "Configurar",
+    "open_models_budget": "Modelos y presupuesto",
+    "open_detailed_consumption": "Detalle y CSV",
+    "open_skills_settings": "Habilidades"
   }
 }
