@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 
+import { dispatchWindowEvent } from '../platform/browser-events';
 import { currentRequestContext } from '../api/request-context';
 import { subscribeMailImagePreferences } from './useMailImagePreferences';
 
@@ -9,11 +10,11 @@ it('keeps already loaded images on unrelated storage writes and clears them on p
   const clear = vi.fn();
   const stop = subscribeMailImagePreferences(clear);
   try {
-    window.dispatchEvent(new StorageEvent('storage', { key: 'i18nextLng' }));
+    dispatchWindowEvent(new StorageEvent('storage', { key: 'i18nextLng' }));
     expect(clear).not.toHaveBeenCalled();
-    window.dispatchEvent(new StorageEvent('storage', { key }));
+    dispatchWindowEvent(new StorageEvent('storage', { key }));
     expect(clear).toHaveBeenCalledTimes(1);
-    window.dispatchEvent(new StorageEvent('storage', { key: null }));
+    dispatchWindowEvent(new StorageEvent('storage', { key: null }));
     expect(clear).toHaveBeenCalledTimes(2);
   } finally { stop(); }
 });

@@ -1,5 +1,20 @@
 [
   {
+    "file": "src/app/styles/layout/app-sidebar.css",
+    "before": "  text-decoration: none;\n}\n\n.app-sidebar__item svg {\n  stroke-width: 1.75;\n}\n",
+    "after": "  text-decoration: none;\n}\n\n.app-sidebar__nav .app-sidebar__item,\n.app-quick-access .app-sidebar__item {\n  flex-shrink: 0;\n}\n\n.app-sidebar__badge {\n  position: absolute;\n  inset-block-start: -3px;\n  inset-inline-end: -4px;\n  min-width: 15px;\n  padding-inline: 3px;\n  border-radius: 999px;\n  background: var(--gnosi-action-bg);\n  color: white;\n  font-size: 0.625rem;\n  font-weight: 700;\n  font-variant-numeric: tabular-nums;\n  line-height: 15px;\n  text-align: center;\n  pointer-events: none;\n}\n\n.app-sidebar__item svg {\n  stroke-width: 1.75;\n}\n"
+  },
+  {
+    "file": "src/features/workspaces/styles/workspaces.css",
+    "before": ".mail-workspace__list {\n  width: 100%;\n  height: 100%;\n  overflow: hidden;\n  border-inline-end: 1px solid var(--border-primary);\n  transition: width 0.22s ease, background-color 0.2s ease;\n}\n",
+    "after": ".mail-workspace__list {\n  width: 100%;\n  height: 100%;\n  overflow: hidden;\n  border-inline-end: 1px solid var(--border-primary);\n  /* Give the message its final width before the first iframe layout. */\n  transition: background-color 0.2s ease;\n}\n"
+  },
+  {
+    "file": "src/features/workspaces/styles/workspaces.css",
+    "before": "  transform: translateX(100%);\n  transition: opacity 0.22s ease, transform 0.22s ease;\n}\n\n.mail-workspace__detail--active {\n",
+    "after": "  transform: translateX(100%);\n}\n\n.mail-workspace__detail--active {\n"
+  },
+  {
     "file": "src/shared/styles/base/document.css",
     "before": "",
     "after": "\n/* Only web destinations in note content and URL fields. Keep citations\n   and Gnosi's local page links in the internal link palette. */\n:is(.bn-editor .bn-inline-content a, .gnosi-content-link):is([href^=\"https://\" i], [href^=\"http://\" i], [href^=\"//\"]):not([href^=\"https://gnosi-cite.local/\" i], [href^=\"http://localhost:5173/\" i],\n       [href^=\"http://127.0.0.1:5173/\"], [href^=\"http://localhost:4771/\" i]) {\n  color: var(--gnosi-external-link) !important;\n  text-decoration-line: underline !important;\n  text-decoration-color: currentColor !important;\n  text-underline-offset: 3px;\n\n  &::after {\n    content: \"\\202f↗\";\n    font-size: 0.8em;\n  }\n}\n"

@@ -10,10 +10,10 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 
 | Périmètre | Décompte |
 | --- | ---: |
-| Backend Python files | 2371 |
-| Backend Python test files | 962 |
-| Frontend JS/TS source files | 2662 |
-| Frontend unit test files | 814 |
+| Backend Python files | 2381 |
+| Backend Python test files | 964 |
+| Frontend JS/TS source files | 2718 |
+| Frontend unit test files | 828 |
 | Registered FastAPI routers | 42 |
 | Pipeline skill contracts | 17 |
 | Development-memory directives | 24 |
@@ -22,12 +22,12 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 
 | Périmètre | Fichiers | Périmètre fonctionnel |
 | --- | ---: | --- |
-| `backend/` | 2518 | FastAPI, services, models, agents, scheduling, and storage adapters |
-| `frontend/src/` | 2787 | React application, UI behavior, state, and browser integrations |
+| `backend/` | 2528 | FastAPI, services, models, agents, scheduling, and storage adapters |
+| `frontend/src/` | 2843 | React application, UI behavior, state, and browser integrations |
 | `pipeline/` | 109 | Reusable development and application skills, and deterministic processing tools |
 | `desktop/` | 148 | Desktop lifecycle, backend packaging, IPC, and updates |
 | `extensions/` | 122 | Office, browser, plugin, marketplace, and external-system adapters |
-| `tests/e2e/` | 70 | Host-level Playwright acceptance tests |
+| `tests/e2e/` | 76 | Host-level Playwright acceptance tests |
 | `scripts/` | 55 | Native, self-host, release, and maintenance scripts |
 
 ## Périmètre d’exclusion

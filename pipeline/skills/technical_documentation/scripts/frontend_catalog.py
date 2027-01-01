@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -39,29 +40,78 @@ LAZY_LOADER_RE = re.compile(
     r"const\s+([A-Za-z_$][\w$]*)\s*=\s*lazy\(\s*"
     r"([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)\s*\)",
 )
-JS_STRUCTURE_RE = re.compile(
-    r"//[^\n]*|/\*[\s\S]*?\*/|\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|"
-    r"`(?:\\.|[^`\\])*`|[{}()\[\],]",
+_JS_TOKEN = re.compile(
+    r"//[^\n]*|/\*[\s\S]*?\*/|\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*'|"
+    r"[A-Za-z_$][\w$]*|\S",
 )
+_TEMPLATE_TOKEN = re.compile(r"\\[\s\S]|`|\${")
 
 
-def shared_loader_imports(text: str, registry: str) -> dict[str, str]:
-    """Read literal import callbacks in one exported object, never evaluating JS."""
-    opening = re.search(r"\bexport\s+const\s+" + re.escape(registry) + r"\s*=\s*\{", text)
+def _code_tokens(text: str, start: int = 0) -> Iterator[re.Match[str]]:
+    """Skip comments and template content, tracking nested interpolation scopes."""
+    template = False
+    braces: list[int] = []
+    pos = start
+    while token := (_TEMPLATE_TOKEN if template else _JS_TOKEN).search(text, pos):
+        pos = token.end()
+        value = token.group()
+        if template:
+            if value == "`":
+                template = False
+            elif value == "${":
+                braces.append(0)
+                template = False
+            continue
+        if value.startswith(("//", "/*")):
+            continue
+        if not braces:
+            yield token
+        if value == "`":
+            template = True
+        elif braces and value == "{":
+            braces[-1] += 1
+        elif braces and value == "}":
+            if braces[-1]:
+                braces[-1] -= 1
+            else:
+                braces.pop()
+                template = True
+
+
+def _module_declarations(text: str, pattern: re.Pattern[str]) -> Iterator[re.Match[str]]:
+    """Only accept declarations at an unambiguous module statement boundary."""
+    depth = 0
+    boundary = True
+    for token in _code_tokens(text):
+        if depth == 0 and boundary:
+            match = pattern.match(text, token.start())
+            if match:
+                yield match
+        value = token.group()
+        if value in {"{", "(", "["}:
+            depth += 1
+        elif value in {"}", ")", "]"}:
+            depth -= 1
+        boundary = value in {";", "}"}
+
+
+def _loader_members(text: str, registry: str) -> dict[str, str]:
+    """Read top-level members from a single complete exported object."""
+    pattern = re.compile(r"\bexport\s+const\s+" + re.escape(registry) + r"\s*=\s*\{")
+    opening = next(_module_declarations(text, pattern), None)
     if opening is None:
         return {}
     imports: dict[str, str] = {}
     depth, start = 1, opening.end()
-    for token in JS_STRUCTURE_RE.finditer(text, start):
+    for token in _code_tokens(text, start):
         value = token.group()
         if value in {"{", "(", "["}:
             depth += 1
         elif value in {"}", ")", "]"}:
             depth -= 1
         if (value == "," and depth == 1) or depth == 0:
-            member = re.match(
-                r"\s*([A-Za-z_$][\w$]*)\s*:\s*\(\s*\)\s*=>\s*"
-                r"import\(['\"]([^'\"]+)['\"]\)", text[start:token.start()],
+            member = re.fullmatch(
+                r"\s*([A-Za-z_$][\w$]*)\s*:\s*(.*?)\s*", text[start:token.start()], re.DOTALL,
             )
             if member:
                 imports[member.group(1)] = member.group(2)
@@ -105,6 +155,49 @@ def resolve_frontend_import(
     return source
 
 
+_DIRECT_LOADER = re.compile(r"""\(\s*\)\s*=>\s*import\(['"]([^'"]+)['"]\)""")
+_FORWARD_LOADER = re.compile(
+    r"async\s*\(\s*\)\s*=>\s*\(\s*await\s+([A-Za-z_$][\w$]*)\(\s*\)\s*\)"
+    r"\.([A-Za-z_$][\w$]*)\(\s*\)",
+)
+_REGISTRY_FACTORY = re.compile(
+    r"async\s+function\s+([A-Za-z_$][\w$]*)\(\s*\)\s*\{\s*return\s+"
+    r"""\(\s*await\s+import\(['"](\.[^'"]+)['"]\)\s*\)\.([A-Za-z_$][\w$]*)\s*;?\s*\}""",
+    re.MULTILINE,
+)
+
+
+def _registry_sources(module: Path, registry: str, app_root: Path) -> dict[str, str]:
+    """Follow at most one literal async registry import, without executing JS."""
+    text = read_text(module)
+    factories = {
+        match[1]: (match[2], match[3])
+        for match in _module_declarations(text, _REGISTRY_FACTORY)
+    }
+    manifests: dict[str, tuple[Path, dict[str, str]]] = {}
+    sources: dict[str, str] = {}
+    for member, expression in _loader_members(text, registry).items():
+        importer = module
+        forward = _FORWARD_LOADER.fullmatch(expression)
+        if forward:
+            name, key = forward.groups()
+            if name not in factories:
+                continue
+            if name not in manifests:
+                source, export = factories[name]
+                resolved = resolve_frontend_import(source, app_root, importer=module)
+                if not resolved.startswith("frontend/src/"):
+                    continue
+                target = app_root / resolved
+                manifests[name] = target, _loader_members(read_text(target), export)
+            importer, members = manifests[name]
+            expression = members.get(key, "")
+        direct = _DIRECT_LOADER.match(expression)
+        if direct:
+            sources[member] = resolve_frontend_import(direct.group(1), app_root, importer=importer)
+    return sources
+
+
 def frontend_imports(text: str, path: Path, app_root: Path) -> dict[str, str]:
     """Resolve default, named/aliased and lazy component imports in one module."""
     imports: dict[str, str] = {}
@@ -135,12 +228,8 @@ def frontend_imports(text: str, path: Path, app_root: Path) -> dict[str, str]:
             continue
         declaring_module = app_root / registry_binding[0]
         if registry_binding not in registries:
-            registries[registry_binding] = shared_loader_imports(
-                read_text(declaring_module), registry_binding[1],
-            )
-        source = registries[registry_binding].get(member)
-        if source:
-            imports[component] = resolve_frontend_import(source, app_root, importer=declaring_module)
+            registries[registry_binding] = _registry_sources(declaring_module, registry_binding[1], app_root)
+        imports[component] = registries[registry_binding].get(member, "unresolved")
     return imports
 
 
