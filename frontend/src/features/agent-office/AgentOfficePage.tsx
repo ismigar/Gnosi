@@ -34,6 +34,7 @@ import { emitAppEvent } from '../../shared/platform/app-events';
 import { vaultPath } from '../../shared/routing/vaultRouting';
 import { RefreshButton } from '../../shared/ui/actions/RefreshButton';
 import { IsometricRoomStage, providerBadgeLabel, statusLabel } from './IsometricRoomStage';
+import { WholeOfficeStage } from './WholeOfficeStage';
 import { OfficeOrgChart } from './OfficeOrgChart';
 import { OfficeUsagePanel } from './OfficeUsagePanel';
 import {
@@ -64,6 +65,7 @@ export default function AgentOfficePage() {
     return 'isometric';
   });
   const [activeRoom, setActiveRoom] = useState<ActiveRoomSelection>('all');
+  const [focusedRoomId, setFocusedRoomId] = useState<RoomId>('direction');
   const [selectedAgentId, setSelectedAgentId] = useState('');
 
   const [usageReport, setUsageReport] = useState<OfficeUsageReport | null>(null);
@@ -129,18 +131,15 @@ export default function AgentOfficePage() {
     };
   }, [loadSnapshot]);
 
-  // Load room processes (built-in workflows + Vault SOP notes) when viewing a specific room.
+  // Load room processes (built-in workflows + Vault SOP notes) for the active or focused room.
+  const effectiveRoomId: RoomId = activeRoom === 'all' ? focusedRoomId : activeRoom;
   useEffect(() => {
-    if (activeRoom === 'all') {
-      setRoomProcesses([]);
-      return;
-    }
     const controller = new AbortController();
-    void fetchRoomProcesses(activeRoom, controller.signal)
+    void fetchRoomProcesses(effectiveRoomId, controller.signal)
       .then((list) => setRoomProcesses(list))
       .catch(() => setRoomProcesses([]));
     return () => controller.abort();
-  }, [activeRoom]);
+  }, [effectiveRoomId]);
 
   // Load usage & ROI report when switching to the Usage tab or changing period.
   useEffect(() => {
@@ -160,10 +159,12 @@ export default function AgentOfficePage() {
   );
 
   const currentDepartment = useMemo(
-    () => (activeRoom === 'all'
-      ? (snapshot?.departments[0] ?? null)
-      : (snapshot?.departments.find((item) => item.department.id === activeRoom) ?? snapshot?.departments[0] ?? null)),
-    [snapshot, activeRoom],
+    () => (
+      snapshot?.departments.find((item) => item.department.id === effectiveRoomId)
+      ?? snapshot?.departments[0]
+      ?? null
+    ),
+    [snapshot, effectiveRoomId],
   );
 
   const selectedAgent: OfficeAgentState | null = useMemo(() => {
@@ -403,55 +404,25 @@ export default function AgentOfficePage() {
         <div className="gnosi-office-layout">
           <div>
             {activeRoom === 'all' && viewMode === 'isometric' ? (
-              <section
-                className="gnosi-office-floorplan"
-                aria-label={t('office.whole_office_aria', 'Whole office floorplan')}
-              >
-                {snapshot.departments.map((item) => {
-                  const roomLabel = translateRoomName(item.department.id, item.department.name, t);
-                  return (
-                    <article key={item.department.id} className="gnosi-office-room-card">
-                      <button
-                        type="button"
-                        className="gnosi-office-room-thumb"
-                        onClick={() => {
-                          setActiveRoom(item.department.id);
-                          setSelectedAgentId('');
-                        }}
-                        aria-label={t('office.enter_room', 'Open {{room}}', { room: roomLabel })}
-                      >
-                        <img src={item.department.room_image} alt={roomLabel} draggable={false} />
-                        <span className="gnosi-office-room-thumb-overlay">
-                          <span>{roomLabel}</span>
-                          <span className="gnosi-office-badge">
-                            {item.agents.length}
-                          </span>
-                        </span>
-                      </button>
-                      <div className="gnosi-office-room-card-body">
-                        <div className="gnosi-office-mini-agents">
-                          {item.agents.map((agent) => (
-                            <button
-                              key={agent.agent_id}
-                              type="button"
-                              className="gnosi-office-mini-agent"
-                              onClick={() => {
-                                setActiveRoom(item.department.id);
-                                setSelectedAgentId(agent.agent_id);
-                              }}
-                              title={`${agent.name} — ${statusLabel(agent.status, t)}`}
-                            >
-                              <span className="gnosi-office-mini-dot" data-status={agent.status} aria-hidden="true" />
-                              {agent.is_director && <Crown size={12} aria-hidden="true" />}
-                              <span>{agent.name}</span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
-              </section>
+              <WholeOfficeStage
+                departments={snapshot.departments}
+                currency={snapshot.currency}
+                focusedRoomId={currentDepartment.department.id}
+                selectedAgentId={selectedAgent?.agent_id ?? ''}
+                onSelectAgent={(agent) => {
+                  setFocusedRoomId(agent.department_id);
+                  handleSelectAgent(agent);
+                }}
+                onEnterRoom={(roomId) => {
+                  setFocusedRoomId(roomId);
+                  setActiveRoom(roomId);
+                  setSelectedAgentId('');
+                }}
+                onInspectRoomProcesses={(roomId) => {
+                  setFocusedRoomId(roomId);
+                  processesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }}
+              />
             ) : activeRoom === 'all' && viewMode === 'grid' ? (
               <div className="gnosi-office-sidebar">
                 {snapshot.departments.map((item) => (

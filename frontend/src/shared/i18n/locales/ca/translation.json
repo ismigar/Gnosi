@@ -10819,6 +10819,7 @@
     "org_agent_persona_placeholder": "Rol i instruccions breus (després pots ajustar habilitats i model a Configuració → IA)...",
     "org_create_submit": "Crear agent",
     "org_agent_created": "Agent «{{name}}» creat i afegit a l'organigrama.",
-    "org_create_error": "No s'ha pogut crear l'agent."
+    "org_create_error": "No s'ha pogut crear l'agent.",
+    "whole_office_hint": "Fes clic a un agent o procés per inspeccionar-lo, o al nom d'una sala per ampliar-la."
   }
 }

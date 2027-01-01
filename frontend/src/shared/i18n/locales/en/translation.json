@@ -10752,6 +10752,7 @@
     "org_agent_persona_placeholder": "Short role & instructions (you can refine skills and model in Settings -> AI anytime)...",
     "org_create_submit": "Create agent",
     "org_agent_created": "Agent \"{{name}}\" created and added to the hierarchy.",
-    "org_create_error": "Could not create agent."
+    "org_create_error": "Could not create agent.",
+    "whole_office_hint": "Click any agent or process badge to inspect it, or click a room label to zoom in."
   }
 }

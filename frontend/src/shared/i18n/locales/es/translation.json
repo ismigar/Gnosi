@@ -10819,6 +10819,7 @@
     "org_agent_persona_placeholder": "Rol e instrucciones breves (luego puedes ajustar habilidades y modelo en Configuración → IA)...",
     "org_create_submit": "Crear agente",
     "org_agent_created": "Agente «{{name}}» creado y añadido al organigrama.",
-    "org_create_error": "No se pudo crear el agente."
+    "org_create_error": "No se pudo crear el agente.",
+    "whole_office_hint": "Haz clic en un agente o proceso para inspeccionarlo, o en el nombre de una sala para ampliarla."
   }
 }
