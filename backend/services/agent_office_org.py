@@ -69,6 +69,17 @@ class OfficeNodePosition(BaseModel):
     y: float = Field(ge=-2000.0, le=5000.0)
 
 
+class OfficeAgentCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=120)
+    department_id: RoomId = "direction"
+    supervisor_id: str = Field(default="", max_length=128)
+    persona: str = Field(default="", max_length=12_000)
+    provider: str = Field(default="", max_length=128)
+    model: str = Field(default="", max_length=256)
+    skill_ids: list[str] = Field(default_factory=list, max_length=32)
+
+
 class OfficeDepartmentOverride(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: RoomId
@@ -551,6 +562,111 @@ def save_office_org_overrides(
 
         store.save()
         return load_office_org(deepcopy(ai))
+
+
+def create_office_agent(payload: OfficeAgentCreateRequest) -> dict[str, Any]:
+    """Create a governed agent profile from the Office Org Chart and wire it into its room & supervisor."""
+    import re
+    import uuid
+    from backend.services.agent_skill_assignments import AgentSkillAssignmentStore
+    from backend.services.agent_team_models import TEAM_SKILL
+
+    cfg = load_params(strict_env=False)
+    store = AgentSkillAssignmentStore(cfg.params_source, cfg.params)
+    with store._lock:
+        store._refresh_if_changed()
+        ai = store.params.setdefault("ai", {})
+        agents = ai.setdefault("agents", [])
+        principal_id = _principal_agent_id(ai)
+        principal = next((a for a in agents if isinstance(a, dict) and a.get("id") == principal_id), {})
+
+        slug = re.sub(r"[^a-z0-9]+", "-", payload.name.lower()).strip("-")[:32] or "agent"
+        agent_id = f"office_{slug}_{uuid.uuid4().hex[:6]}"
+        while any(isinstance(a, dict) and a.get("id") == agent_id for a in agents):
+            agent_id = f"office_{slug}_{uuid.uuid4().hex[:6]}"
+
+        default_skills_by_room: dict[RoomId, list[str]] = {
+            "direction": ["core.gnosi-vault", "core.gnosi-planning"],
+            "research": ["core.gnosi-vault", "core.gnosi-literature"],
+            "editorial": ["core.gnosi-vault", "core.gnosi-translation"],
+            "secretariat": ["core.gnosi-vault", "core.gnosi-mail"],
+            "observatory": ["core.gnosi-vault", "core.gnosi-reader"],
+        }
+        skills = list(dict.fromkeys(payload.skill_ids or default_skills_by_room.get(payload.department_id, ["core.gnosi-vault"])))
+
+        new_profile: dict[str, Any] = {
+            "id": agent_id,
+            "name": payload.name.strip(),
+            "enabled": True,
+            "icon": "Bot",
+            "provider": (payload.provider or str(principal.get("provider") or "")).strip(),
+            "model": (payload.model or str(principal.get("model") or "")).strip(),
+            "persona": payload.persona.strip(),
+            "context": "",
+            "context_refs": [],
+            "skill_ids": skills,
+            "model_strategy": {
+                "schema_version": 1,
+                "mode": "pinned",
+                "decision_engine": "rules",
+                "allowed_models": [],
+            },
+        }
+        agents.append(new_profile)
+
+        # Place agent in target department & wire supervisor edge
+        current_org = load_office_org(deepcopy(ai))
+        office = ai.setdefault("office", {})
+        office["version"] = 1
+        target_dept = next((d for d in current_org.departments if d.id == payload.department_id), current_org.departments[0])
+        supervisor_id = payload.supervisor_id.strip() or target_dept.director_id
+
+        dept_overrides: list[dict[str, Any]] = []
+        for dept in current_org.departments:
+            members = [m for m in dept.member_ids if m != agent_id]
+            if dept.id == payload.department_id:
+                members.append(agent_id)
+            dept_overrides.append({
+                "id": dept.id,
+                "director_id": dept.director_id,
+                "member_ids": list(dict.fromkeys(members)),
+            })
+        office["departments"] = dept_overrides
+
+        reports = dict(current_org.reports_to)
+        if supervisor_id and supervisor_id != agent_id:
+            reports[agent_id] = supervisor_id
+        office["reports_to"] = _break_hierarchy_cycles(reports, principal_id)
+
+        # Sync supervisor's governed AgentTeam contract
+        supervisor_profile = next(
+            (a for a in agents if isinstance(a, dict) and a.get("id") == supervisor_id and a.get("managed_by") != "llm-wiki"),
+            None,
+        )
+        if supervisor_profile is not None:
+            existing_team = supervisor_profile.get("team") if isinstance(supervisor_profile.get("team"), dict) else {}
+            members_list = list(existing_team.get("members") or [])
+            if not any(isinstance(m, dict) and m.get("agent_id") == agent_id for m in members_list):
+                members_list.append({"agent_id": agent_id, "roles": ["worker"]})
+            supervisor_profile["team"] = {
+                "version": 1,
+                "enabled": True,
+                "director_id": supervisor_id,
+                "members": members_list[:32],
+                "direct_routes": list(existing_team.get("direct_routes") or []),
+                "temporary": existing_team.get("temporary") or {"enabled": False, "models": [], "skill_ids": []},
+            }
+            sup_skills = list(supervisor_profile.get("skill_ids") or [])
+            if TEAM_SKILL not in sup_skills:
+                supervisor_profile["skill_ids"] = [*sup_skills, TEAM_SKILL]
+
+        store.save()
+        return {
+            "agent_id": agent_id,
+            "name": new_profile["name"],
+            "department_id": payload.department_id,
+            "supervisor_id": supervisor_id,
+        }
 
 
 def compile_department_team(department: OfficeDepartment) -> AgentTeam:

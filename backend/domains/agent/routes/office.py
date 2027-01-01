@@ -10,11 +10,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from backend.services.agent_execution_scope import bind_request_scope, current_scope
 from backend.services.agent_office_org import (
+    OfficeAgentCreateRequest,
     OfficeDepartmentOverride,
     OfficeNodePosition,
     OfficeOrgConfig,
     OfficeProcessRef,
     RoomId,
+    create_office_agent,
     load_office_org,
     save_office_org_overrides,
 )
@@ -90,6 +92,17 @@ async def update_office_org(payload: OfficeOrgUpdateRequest) -> OfficeOrgConfig:
     )
     notify_office_change(scope.workspace_id)
     return updated
+
+
+@router.post("/agents")
+async def create_agent_in_office(payload: OfficeAgentCreateRequest) -> dict[str, Any]:
+    """Create a governed agent profile directly from the Office Org Chart."""
+    scope = current_scope()
+    if scope.role not in {"admin", "owner"}:
+        raise HTTPException(status_code=403, detail="agent_office_admin_required")
+    created = await asyncio.to_thread(create_office_agent, payload)
+    notify_office_change(scope.workspace_id)
+    return created
 
 
 @router.get("/usage")

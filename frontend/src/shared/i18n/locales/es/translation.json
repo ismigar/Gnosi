@@ -10812,6 +10812,13 @@
     "org_no_supervisor": "Nivel superior (sin supervisor)",
     "org_add_subordinate": "Conectar subordinado",
     "org_make_director": "Hacer director de sala",
-    "open_from_settings": "Organigrama visual en la Oficina agéntica"
+    "open_from_settings": "Organigrama visual en la Oficina agéntica",
+    "org_new_agent": "Nuevo agente",
+    "org_create_title": "Añadir un nuevo agente a la oficina",
+    "org_agent_name_placeholder": "Nombre del agente (p. ej. Analista de datos)",
+    "org_agent_persona_placeholder": "Rol e instrucciones breves (luego puedes ajustar habilidades y modelo en Configuración → IA)...",
+    "org_create_submit": "Crear agente",
+    "org_agent_created": "Agente «{{name}}» creado y añadido al organigrama.",
+    "org_create_error": "No se pudo crear el agente."
   }
 }

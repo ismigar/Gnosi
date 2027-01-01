@@ -295,6 +295,20 @@ export async function extractOfficeArtifacts(text: string): Promise<OfficeArtifa
   return (await res.json()) as OfficeArtifactRef[];
 }
 
+export interface OfficeAgentCreatePayload {
+  readonly name: string;
+  readonly department_id: RoomId;
+  readonly supervisor_id?: string;
+  readonly persona?: string;
+}
+
+export interface OfficeAgentCreatedResponse {
+  readonly agent_id: string;
+  readonly name: string;
+  readonly department_id: RoomId;
+  readonly supervisor_id: string;
+}
+
 export async function updateOfficeOrg(payload: OfficeOrgUpdatePayload): Promise<void> {
   const res = await transportFetch('/api/agent/office/org', {
     method: 'PUT',
@@ -303,4 +317,15 @@ export async function updateOfficeOrg(payload: OfficeOrgUpdatePayload): Promise<
     body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error(`Failed to save office hierarchy (${res.status})`);
+}
+
+export async function createOfficeAgent(payload: OfficeAgentCreatePayload): Promise<OfficeAgentCreatedResponse> {
+  const res = await transportFetch('/api/agent/office/agents', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { ...officeHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(`Failed to create agent (${res.status})`);
+  return (await res.json()) as OfficeAgentCreatedResponse;
 }

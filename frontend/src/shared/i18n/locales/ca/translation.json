@@ -10812,6 +10812,13 @@
     "org_no_supervisor": "Nivell superior (sense supervisor)",
     "org_add_subordinate": "Connectar subordinat",
     "org_make_director": "Fer director de sala",
-    "open_from_settings": "Organigrama visual a l'Oficina agèntica"
+    "open_from_settings": "Organigrama visual a l'Oficina agèntica",
+    "org_new_agent": "Nou agent",
+    "org_create_title": "Afegir un nou agent a l'oficina",
+    "org_agent_name_placeholder": "Nom de l'agent (p. ex. Analista de dades)",
+    "org_agent_persona_placeholder": "Rol i instruccions breus (després pots ajustar habilitats i model a Configuració → IA)...",
+    "org_create_submit": "Crear agent",
+    "org_agent_created": "Agent «{{name}}» creat i afegit a l'organigrama.",
+    "org_create_error": "No s'ha pogut crear l'agent."
   }
 }

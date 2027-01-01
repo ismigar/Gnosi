@@ -10745,6 +10745,13 @@
     "org_no_supervisor": "Top level (no supervisor)",
     "org_add_subordinate": "Connect subordinate",
     "org_make_director": "Make room director",
-    "open_from_settings": "Visual hierarchy in Agentic Office"
+    "open_from_settings": "Visual hierarchy in Agentic Office",
+    "org_new_agent": "New agent",
+    "org_create_title": "Add a new agent to the office",
+    "org_agent_name_placeholder": "Agent name (e.g. Data analyst)",
+    "org_agent_persona_placeholder": "Short role & instructions (you can refine skills and model in Settings -> AI anytime)...",
+    "org_create_submit": "Create agent",
+    "org_agent_created": "Agent \"{{name}}\" created and added to the hierarchy.",
+    "org_create_error": "Could not create agent."
   }
 }

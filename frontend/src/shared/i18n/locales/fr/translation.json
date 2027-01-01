@@ -10813,6 +10813,13 @@
     "org_no_supervisor": "Niveau supérieur (sans superviseur)",
     "org_add_subordinate": "Connecter un subordonné",
     "org_make_director": "Nommer directeur de salle",
-    "open_from_settings": "Organigramme visuel dans le Bureau agentique"
+    "open_from_settings": "Organigramme visuel dans le Bureau agentique",
+    "org_new_agent": "Nouvel agent",
+    "org_create_title": "Ajouter un nouvel agent au bureau",
+    "org_agent_name_placeholder": "Nom de l'agent (ex. Analyste de données)",
+    "org_agent_persona_placeholder": "Rôle et instructions courtes (vous pourrez affiner les compétences et le modèle dans Paramètres → IA)...",
+    "org_create_submit": "Créer l'agent",
+    "org_agent_created": "Agent « {{name}} » créé et ajouté à l'organigramme.",
+    "org_create_error": "Impossible de créer l'agent."
   }
 }

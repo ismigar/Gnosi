@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { Crown, Link2, RotateCcw, Save, Settings } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent } from 'react';
+import { Crown, Link2, RotateCcw, Save, Settings, UserPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
+  createOfficeAgent,
   updateOfficeOrg,
   type OfficeAgentState,
   type OfficeDepartmentOverridePayload,
@@ -133,6 +134,12 @@ export function OfficeOrgChart({
   const [linkingParentId, setLinkingParentId] = useState<string>('');
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newRoom, setNewRoom] = useState<RoomId>('direction');
+  const [newSupervisor, setNewSupervisor] = useState('');
+  const [newPersona, setNewPersona] = useState('');
+  const [creating, setCreating] = useState(false);
 
   // Sync fresh server state when clean
   useEffect(() => {
@@ -227,6 +234,30 @@ export function OfficeOrgChart({
     setDirty(true);
   }, [snapshot]);
 
+  const handleCreateAgent = async (event: FormEvent) => {
+    event.preventDefault();
+    const trimmed = newName.trim();
+    if (!trimmed) return;
+    setCreating(true);
+    try {
+      const created = await createOfficeAgent({
+        name: trimmed,
+        department_id: newRoom,
+        supervisor_id: newSupervisor || directorByRoom[newRoom] || '',
+        persona: newPersona.trim(),
+      });
+      setNewName('');
+      setNewPersona('');
+      setCreateOpen(false);
+      toast.success(t('office.org_agent_created', 'Agent "{{name}}" created and added to the hierarchy.', { name: created.name }));
+      onSaved();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('office.org_create_error', 'Could not create agent.'));
+    } finally {
+      setCreating(false);
+    }
+  };
+
   const handleSave = async () => {
     setSaving(true);
     try {
@@ -286,6 +317,17 @@ export function OfficeOrgChart({
                 {t('common.cancel', 'Cancel')}
               </button>
             ) : null}
+            <button
+              type="button"
+              className="gnosi-office-chip"
+              onClick={() => {
+                setCreateOpen((prev) => !prev);
+                if (!newSupervisor) setNewSupervisor(directorByRoom[newRoom] || '');
+              }}
+            >
+              <UserPlus size={13} aria-hidden="true" />{' '}
+              {t('office.org_new_agent', 'New agent')}
+            </button>
             <button type="button" className="gnosi-office-chip" onClick={handleAutoLayout}>
               <RotateCcw size={13} aria-hidden="true" />{' '}
               {t('office.org_auto_layout', 'Auto-arrange')}
@@ -302,6 +344,69 @@ export function OfficeOrgChart({
           </div>
         ) : null}
       </div>
+
+      {canEdit && createOpen ? (
+        <form
+          className="gnosi-office-list-item"
+          style={{ flexDirection: 'column', alignItems: 'stretch', gap: '0.6rem' }}
+          onSubmit={(e) => { void handleCreateAgent(e); }}
+        >
+          <strong style={{ fontSize: '0.88rem' }}>{t('office.org_create_title', 'Add a new agent to the office')}</strong>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.5rem' }}>
+            <input
+              type="text"
+              className="gnosi-input"
+              required
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder={t('office.org_agent_name_placeholder', 'Agent name (e.g. Data analyst)')}
+            />
+            <select
+              className="gnosi-input"
+              value={newRoom}
+              onChange={(e) => {
+                const room = e.target.value as RoomId;
+                setNewRoom(room);
+                setNewSupervisor(directorByRoom[room] || '');
+              }}
+            >
+              {snapshot.departments.map((d) => (
+                <option key={d.department.id} value={d.department.id}>
+                  {translateRoomName(d.department.id, d.department.name, t)}
+                </option>
+              ))}
+            </select>
+            <select
+              className="gnosi-input"
+              value={newSupervisor}
+              onChange={(e) => setNewSupervisor(e.target.value)}
+            >
+              <option value="">{t('office.org_no_supervisor', 'Top level (no supervisor)')}</option>
+              {allAgents.map((other) => (
+                <option key={other.agent_id} value={other.agent_id}>
+                  ↳ {other.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <textarea
+            className="gnosi-office-textarea"
+            style={{ minHeight: '52px' }}
+            value={newPersona}
+            onChange={(e) => setNewPersona(e.target.value)}
+            placeholder={t('office.org_agent_persona_placeholder', 'Short role & instructions (you can refine skills and model in Settings -> AI anytime)...')}
+          />
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.45rem' }}>
+            <button type="button" className="gnosi-office-chip" onClick={() => setCreateOpen(false)}>
+              {t('common.cancel', 'Cancel')}
+            </button>
+            <button type="submit" className="btn-gnosi btn-gnosi-primary" disabled={!newName.trim() || creating}>
+              <UserPlus size={14} aria-hidden="true" />
+              <span>{creating ? t('common.loading', 'Loading...') : t('office.org_create_submit', 'Create agent')}</span>
+            </button>
+          </div>
+        </form>
+      ) : null}
 
       <div className="gnosi-office-org-scroll">
         <div
