@@ -257,7 +257,7 @@ export function useMailComposerController({
     } else {
       handleCloseRequest();
     }
-  }), [background, handleCloseRequest, showAvailability, showCloseConfirm]);
+  }), [background, handleCloseRequest, setShowAvailability, showAvailability, showCloseConfirm]);
 
   useCloseActiveSurface(() => {
     if (showAvailability) {
