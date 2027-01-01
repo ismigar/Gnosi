@@ -1,5 +1,5 @@
 from sqlalchemy import Boolean, Column, Integer, String, DateTime, ForeignKey, Text, Index
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from datetime import datetime, timezone
 from backend.data.db import Base
 from backend.models._datetime_utils import normalize_utc
@@ -12,7 +12,7 @@ class FeedSource(Base):
     __tablename__ = "feed_sources"
 
     id = Column(Integer, primary_key=True, index=True)
-    name = Column(String, index=True)
+    name: Mapped[str | None] = mapped_column(String, index=True)
     url = Column(String, unique=True, index=True)
     category = Column(String, index=True)
     type = Column(String, default="rss") # rss, newsletter
@@ -29,19 +29,19 @@ class Article(Base):
         Index("ix_articles_inventory", "is_read", "source_id", "published_at"),
     )
 
-    id = Column(Integer, primary_key=True, index=True)
-    source_id = Column(Integer, ForeignKey("feed_sources.id"))
-    title = Column(String)
-    url = Column(String, unique=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    source_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("feed_sources.id"))
+    title: Mapped[str | None] = mapped_column(String)
+    url: Mapped[str | None] = mapped_column(String, unique=True)
     # `content` is whatever the RSS feed shipped (often a short summary).
     # `full_content` is the article body extracted from the canonical URL
     # via trafilatura (set when the feed only ships an excerpt). The reader
     # frontend prefers `full_content` when present.
     content = Column(Text)
     full_content = Column(Text, nullable=True)
-    published_at = Column(DateTime(timezone=True))
-    is_read = Column(Boolean, default=False)
-    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    is_read: Mapped[bool | None] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     source = relationship("FeedSource", back_populates="articles")
 
