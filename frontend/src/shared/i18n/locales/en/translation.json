@@ -10664,6 +10664,64 @@
     "usage_calls": "calls",
     "usage_subscription_roi": "Subscription ROI",
     "usage_sub_detail": "Plan: ${{fee}}/mo · API eq: ${{equiv}}",
-    "usage_by_member": "Workspace members"
+    "usage_by_member": "Workspace members",
+    "agents_count": "{{count}} agents",
+    "private_task_summary": "Working on a private task",
+    "rooms": {
+      "direction": {
+        "name": "Direction & Operations",
+        "description": "Principal coordination, project status, weekly review, skill learning, and temporary specialist hiring."
+      },
+      "research": {
+        "name": "Library & Research",
+        "description": "Knowledge graph synthesis, bibliographic research, grounded notebooks, and source-grounded reading reviews."
+      },
+      "editorial": {
+        "name": "Editorial & Publishing",
+        "description": "Writing, structured knowledge capture, faithful translation, and social media publishing."
+      },
+      "secretariat": {
+        "name": "Secretariat & Relations",
+        "description": "Inbox triage, meeting preparation and minutes, contacts, and commitment follow-ups."
+      },
+      "observatory": {
+        "name": "Observatory & Media",
+        "description": "RSS feeds monitoring, topic evolution timelines, daily briefings, and podcast production."
+      }
+    },
+    "processes": {
+      "project_status": "Project status",
+      "weekly_review": "Weekly review",
+      "notion_migration": "Notion migration",
+      "research_dossier": "Research dossier",
+      "knowledge_maintenance": "Knowledge maintenance",
+      "knowledge_capture": "Knowledge capture",
+      "translation_workflow": "Translation workflow",
+      "social_publishing": "Social publishing",
+      "inbox_triage": "Inbox triage",
+      "meeting_preparation": "Meeting preparation",
+      "relationship_brief": "Relationship brief",
+      "follow_up_manager": "Follow-up manager",
+      "daily_briefing": "Daily briefing",
+      "reader_topic_evolution": "Reader topic evolution"
+    },
+    "process_kind": {
+      "workflow": "Workflow",
+      "automation": "Automation",
+      "sop": "SOP"
+    },
+    "roles": {
+      "director": "Room Director",
+      "allrounder": "All-rounder",
+      "documentalist": "Documentalist",
+      "expert": "Specialist",
+      "administrative": "Administrative",
+      "worker": "Agent"
+    },
+    "routing_mode": {
+      "director_default": "Director",
+      "explicit_mentions": "Mention",
+      "room_broadcast": "Full room"
+    }
   }
 }

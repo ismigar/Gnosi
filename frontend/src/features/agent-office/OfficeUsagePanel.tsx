@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { OfficeUsageReport } from '../../shared/api/agent-office';
+import { translateRoomName } from './officeI18n';
 
 interface OfficeUsagePanelProps {
   readonly report: OfficeUsageReport | null;
@@ -66,7 +67,7 @@ export function OfficeUsagePanel({
               {report.departments.map((dept) => (
                 <div key={dept.department_id} className="gnosi-office-list-item" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
-                    <strong>{dept.name}</strong>
+                    <strong>{translateRoomName(dept.department_id, dept.name, t)}</strong>
                     <span>
                       ${dept.api_equivalent_cost_usd.toFixed(2)} ({dept.share_pct}%) · {dept.calls}{' '}
                       {t('office.usage_calls', 'calls')}

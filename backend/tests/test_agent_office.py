@@ -104,6 +104,30 @@ def test_default_five_departments_and_team_compilation() -> None:
     assert department_for_agent("unknown-agent", "mail") == "secretariat"
 
 
+def test_custom_user_agents_auto_assigned_to_rooms(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    vault = _patch_env(monkeypatch, tmp_path, gnosi_mode="personal")
+    from backend.services.agent_office_org import load_office_org
+
+    custom_cfg = {
+        "active_agent_id": "principal",
+        "agents": [
+            {"id": "principal", "name": "Agent principal", "enabled": True},
+            {"id": "custom-general", "name": "Assistent personal", "enabled": True, "skill_ids": ["core.gnosi-vault"]},
+            {"id": "custom-researcher", "name": "Investigador PDF", "enabled": True, "skill_ids": ["core.gnosi-literature"]},
+            {"id": "custom-mail", "name": "Secretari correu", "enabled": True, "skill_ids": ["core.gnosi-mail"]},
+        ],
+    }
+    org = load_office_org(custom_cfg)
+    by_id = {d.id: d for d in org.departments}
+    assert "custom-general" in by_id["direction"].member_ids
+    assert "custom-researcher" in by_id["research"].member_ids
+    assert "custom-mail" in by_id["secretariat"].member_ids
+
+    # Also verify snapshot assigns valid desk slots even when rooms overflow predefined slots.
+    snap = build_office_snapshot(_scope(vault))
+    assert all(a.slot is not None for d in snap.departments for a in d.agents)
+
+
 def test_workspace_snapshot_masks_personal_data_for_other_users(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     vault = _patch_env(monkeypatch, tmp_path, gnosi_mode="org")
     alice = _scope(vault, user_id="u-alice", role="editor")

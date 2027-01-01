@@ -10731,6 +10731,64 @@
     "usage_calls": "llamadas",
     "usage_subscription_roi": "ROI de suscripciones",
     "usage_sub_detail": "Plan: ${{fee}}/mes · Eq. API: ${{equiv}}",
-    "usage_by_member": "Miembros del workspace"
+    "usage_by_member": "Miembros del workspace",
+    "agents_count": "{{count}} agentes",
+    "private_task_summary": "Trabajando en una tarea privada",
+    "rooms": {
+      "direction": {
+        "name": "Dirección y Operaciones",
+        "description": "Coordinación principal, estado de proyectos, revisión semanal, aprendizaje de habilidades y especialistas temporales."
+      },
+      "research": {
+        "name": "Biblioteca e Investigación",
+        "description": "Síntesis del grafo de conocimiento, búsqueda bibliográfica, cuadernos fundamentados y revisiones de lectura."
+      },
+      "editorial": {
+        "name": "Editorial y Difusión",
+        "description": "Redacción, captura estructurada de conocimiento, traducción fiel y publicación en redes sociales."
+      },
+      "secretariat": {
+        "name": "Secretaría y Relaciones",
+        "description": "Triaje de correo, preparación y actas de reuniones, contactos y seguimiento de compromisos."
+      },
+      "observatory": {
+        "name": "Observatorio y Medios",
+        "description": "Seguimiento de canales RSS, evolución temática, resumen diario y producción de pódcasts."
+      }
+    },
+    "processes": {
+      "project_status": "Estado de proyectos",
+      "weekly_review": "Revisión semanal",
+      "notion_migration": "Migración desde Notion",
+      "research_dossier": "Dossier de investigación",
+      "knowledge_maintenance": "Mantenimiento del conocimiento",
+      "knowledge_capture": "Captura de conocimiento",
+      "translation_workflow": "Flujo de traducción",
+      "social_publishing": "Publicación social",
+      "inbox_triage": "Triaje de bandeja de entrada",
+      "meeting_preparation": "Preparación de reuniones",
+      "relationship_brief": "Resumen de relación",
+      "follow_up_manager": "Gestor de seguimientos",
+      "daily_briefing": "Resumen diario",
+      "reader_topic_evolution": "Evolución temática del lector"
+    },
+    "process_kind": {
+      "workflow": "Flujo de trabajo",
+      "automation": "Automatización",
+      "sop": "Procedimiento (SOP)"
+    },
+    "roles": {
+      "director": "Director de sala",
+      "allrounder": "Polivalente",
+      "documentalist": "Documentalista",
+      "expert": "Especialista",
+      "administrative": "Administrativo",
+      "worker": "Agente"
+    },
+    "routing_mode": {
+      "director_default": "Director",
+      "explicit_mentions": "Mención",
+      "room_broadcast": "Toda la sala"
+    }
   }
 }

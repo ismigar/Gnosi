@@ -496,6 +496,19 @@ def build_office_snapshot(scope: ExecutionScope) -> OfficeSnapshot:
             slot = slots_by_agent.get(agent_id)
             if slot is None and free_slots:
                 slot = free_slots.pop(0)
+            if slot is None:
+                # Generate deterministic non-overlapping overflow coordinates on the room floor.
+                overflow_index = max(0, idx - len(dept.desk_slots))
+                col = overflow_index % 3
+                row = overflow_index // 3
+                slot = OfficeDeskSlot(
+                    slot_id=f"{dept.id}-extra-{overflow_index + 1}",
+                    role="worker",
+                    x=min(82.0, 24.0 + col * 26.0),
+                    y=min(78.0, 44.0 + row * 16.0),
+                    agent_id=agent_id,
+                    label=name,
+                )
             role = "director" if agent_id == dept.director_id else (slot.role if slot else "worker")
 
             dept_agents.append(

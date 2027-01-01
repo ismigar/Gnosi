@@ -10731,6 +10731,64 @@
     "usage_calls": "crides",
     "usage_subscription_roi": "ROI de subscripcions",
     "usage_sub_detail": "Pla: ${{fee}}/mes · Eq. API: ${{equiv}}",
-    "usage_by_member": "Membres del workspace"
+    "usage_by_member": "Membres del workspace",
+    "agents_count": "{{count}} agents",
+    "private_task_summary": "Treballant en una tasca privada",
+    "rooms": {
+      "direction": {
+        "name": "Direcció i Operacions",
+        "description": "Coordinació principal, estat de projectes, revisió setmanal, aprenentatge d'habilitats i contractació d'especialistes temporals."
+      },
+      "research": {
+        "name": "Biblioteca i Recerca",
+        "description": "Síntesi del graf de coneixement, recerca bibliogràfica, quaderns fonamentats i revisions de lectura."
+      },
+      "editorial": {
+        "name": "Editorial i Difusió",
+        "description": "Redacció, captura estructurada de coneixement, traducció fidel i publicació en xarxes socials."
+      },
+      "secretariat": {
+        "name": "Secretaria i Relacions",
+        "description": "Triatge de correu, preparació i actes de reunions, contactes i seguiment de compromisos."
+      },
+      "observatory": {
+        "name": "Observatori i Mitjans",
+        "description": "Monitoratge de canals RSS, evolució temàtica, resum diari i producció de pòdcasts."
+      }
+    },
+    "processes": {
+      "project_status": "Estat de projectes",
+      "weekly_review": "Revisió setmanal",
+      "notion_migration": "Migració des de Notion",
+      "research_dossier": "Dossier de recerca",
+      "knowledge_maintenance": "Manteniment del coneixement",
+      "knowledge_capture": "Captura de coneixement",
+      "translation_workflow": "Flux de traducció",
+      "social_publishing": "Publicació social",
+      "inbox_triage": "Triatge de safata d'entrada",
+      "meeting_preparation": "Preparació de reunions",
+      "relationship_brief": "Resum de relació",
+      "follow_up_manager": "Gestor de seguiments",
+      "daily_briefing": "Resum diari",
+      "reader_topic_evolution": "Evolució temàtica del lector"
+    },
+    "process_kind": {
+      "workflow": "Flux de treball",
+      "automation": "Automatització",
+      "sop": "Procediment (SOP)"
+    },
+    "roles": {
+      "director": "Director de sala",
+      "allrounder": "Polivalent",
+      "documentalist": "Documentalista",
+      "expert": "Especialista",
+      "administrative": "Administratiu",
+      "worker": "Agent"
+    },
+    "routing_mode": {
+      "director_default": "Director",
+      "explicit_mentions": "Menció",
+      "room_broadcast": "Tota la sala"
+    }
   }
 }

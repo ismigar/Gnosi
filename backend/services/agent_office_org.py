@@ -293,8 +293,35 @@ def default_departments(ai_cfg: dict[str, Any] | None = None) -> list[OfficeDepa
     ]
 
 
+def _infer_department_for_profile(profile: dict[str, Any]) -> RoomId:
+    """Infer the best office room for a user-created or plugin agent profile."""
+    tokens: list[str] = [
+        str(profile.get("id") or "").lower(),
+        str(profile.get("managed_by") or "").lower(),
+        *(str(s).lower() for s in (profile.get("skill_ids") or []) if isinstance(s, str)),
+    ]
+    joined = " ".join(tokens)
+
+    research_keys = ("llm-wiki", "literature", "resources", "notebook", "reading-review", "research")
+    editorial_keys = ("translation", "social", "writing", "capture", "media", "websites")
+    secretariat_keys = ("mail", "calendar", "meeting", "contacts", "inbox-triage", "relationship", "follow-up")
+    observatory_keys = ("feeds-reader", "reader", "podcast", "daily-briefing")
+
+    scores: dict[RoomId, int] = {
+        "research": sum(1 for k in research_keys if k in joined),
+        "editorial": sum(1 for k in editorial_keys if k in joined),
+        "secretariat": sum(1 for k in secretariat_keys if k in joined),
+        "observatory": sum(1 for k in observatory_keys if k in joined),
+        "direction": 0,
+    }
+    best_room, best_score = max(scores.items(), key=lambda pair: pair[1])
+    if best_score > 0:
+        return best_room
+    return "direction"
+
+
 def load_office_org(ai_cfg: dict[str, Any] | None = None) -> OfficeOrgConfig:
-    """Return effective office org config, merging stored admin overrides over defaults."""
+    """Return effective office org config, merging stored admin overrides and all configured agents."""
     cfg = ai_cfg if ai_cfg is not None else (load_params(strict_env=False).ai or {})
     departments = default_departments(cfg)
     raw_office = cfg.get("office") if isinstance(cfg.get("office"), dict) else {}
@@ -327,6 +354,33 @@ def load_office_org(ai_cfg: dict[str, Any] | None = None) -> OfficeOrgConfig:
         if override.budget_monthly_eur is not None:
             update["budget_monthly_eur"] = override.budget_monthly_eur
         merged.append(dept.model_copy(update=update))
+
+    # Automatically include every configured agent in ai.agents that is not yet placed.
+    assigned_ids: set[str] = set()
+    by_id: dict[RoomId, OfficeDepartment] = {}
+    for dept in merged:
+        by_id[dept.id] = dept
+        assigned_ids.add(dept.director_id)
+        assigned_ids.update(dept.member_ids)
+
+    extras_by_room: dict[RoomId, list[str]] = {}
+    for profile in cfg.get("agents", []) or []:
+        if not isinstance(profile, dict):
+            continue
+        aid = str(profile.get("id") or "").strip()
+        if not aid or aid in assigned_ids:
+            continue
+        target_room = _infer_department_for_profile(profile)
+        extras_by_room.setdefault(target_room, []).append(aid)
+        assigned_ids.add(aid)
+
+    if extras_by_room:
+        merged = [
+            dept.model_copy(update={"member_ids": list(dict.fromkeys([*dept.member_ids, *extras_by_room[dept.id]]))})
+            if dept.id in extras_by_room
+            else dept
+            for dept in merged
+        ]
 
     return OfficeOrgConfig(departments=merged)
 

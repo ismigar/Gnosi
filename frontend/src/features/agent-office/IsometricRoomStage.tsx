@@ -6,6 +6,7 @@ import type {
   OfficeAgentState,
   OfficeDepartmentSummary,
 } from '../../shared/api/agent-office';
+import { translateRoomDescription, translateRoomName } from './officeI18n';
 
 interface IsometricRoomStageProps {
   readonly summary: OfficeDepartmentSummary;
@@ -55,16 +56,18 @@ export function IsometricRoomStage({
   const { t } = useTranslation();
   const { department, agents } = summary;
   const [boardX, boardY] = department.board_slot;
+  const roomName = translateRoomName(department.id, department.name, t);
+  const roomDesc = translateRoomDescription(department.id, department.description, t);
 
   return (
     <section
       className="gnosi-office-stage-card"
-      aria-label={t('office.room_stage_aria', '{{room}} isometric room', { room: department.name })}
+      aria-label={t('office.room_stage_aria', '{{room}} isometric room', { room: roomName })}
     >
       <div className="gnosi-office-stage-frame">
         <img
           src={department.room_image}
-          alt={department.name}
+          alt={roomName}
           className="gnosi-office-stage-img"
           draggable={false}
         />
@@ -122,7 +125,7 @@ export function IsometricRoomStage({
       </div>
 
       <div className="gnosi-office-stage-footer">
-        <span>{department.description}</span>
+        <span>{roomDesc}</span>
         <span>
           {t('office.room_monthly_summary', 'Month: ${{cost}} (API eq. ${{equiv}}) · {{calls}} calls', {
             cost: summary.monthly_cost_usd.toFixed(2),

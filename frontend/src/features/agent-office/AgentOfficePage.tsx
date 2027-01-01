@@ -33,6 +33,13 @@ import { vaultPath } from '../../shared/routing/vaultRouting';
 import { RefreshButton } from '../../shared/ui/actions/RefreshButton';
 import { IsometricRoomStage, providerBadgeLabel, statusLabel } from './IsometricRoomStage';
 import { OfficeUsagePanel } from './OfficeUsagePanel';
+import {
+  translateAgentRole,
+  translateProcessKind,
+  translateProcessName,
+  translateRoomName,
+  translateRoutingMode,
+} from './officeI18n';
 import './AgentOfficePage.css';
 
 type OfficeViewMode = 'isometric' | 'grid' | 'usage';
@@ -292,7 +299,10 @@ export default function AgentOfficePage() {
                   setLastDispatch(null);
                 }}
               >
-                <span>{item.department.name}</span>
+                <span>{translateRoomName(item.department.id, item.department.name, t)}</span>
+                <span className="gnosi-office-badge" title={t('office.agents_count', '{{count}} agents', { count: item.agents.length })}>
+                  {item.agents.length}
+                </span>
                 {item.active_count > 0 ? (
                   <span className="gnosi-office-badge" data-tone="active" title={t('office.status_working', 'Working')}>
                     {item.active_count}
@@ -353,10 +363,12 @@ export default function AgentOfficePage() {
                       </span>
                     </div>
                     <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                      {agent.role} · {providerBadgeLabel(agent.provider)}
+                      {translateAgentRole(agent.role, agent.is_director, t)} · {providerBadgeLabel(agent.provider)}
                       {agent.model ? ` (${agent.model})` : ''}
                     </div>
-                    {agent.summary ? (
+                    {agent.private_to_owner ? (
+                      <div style={{ fontSize: '0.8rem' }}>{t('office.private_task_summary', 'Working on a private task')}</div>
+                    ) : agent.summary ? (
                       <div style={{ fontSize: '0.8rem' }}>{agent.summary}</div>
                     ) : null}
                   </button>
@@ -429,9 +441,7 @@ export default function AgentOfficePage() {
                   <div>
                     <strong>{selectedAgent.name}</strong>
                     <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                      {selectedAgent.is_director
-                        ? t('office.role_director', 'Room Director')
-                        : selectedAgent.role}{' '}
+                      {translateAgentRole(selectedAgent.role, selectedAgent.is_director, t)}{' '}
                       · {providerBadgeLabel(selectedAgent.provider)}
                       {selectedAgent.model ? ` · ${selectedAgent.model}` : ''}
                     </div>
@@ -482,7 +492,7 @@ export default function AgentOfficePage() {
               {lastDispatch ? (
                 <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
                   {t('office.dispatch_routed', 'Routed ({{mode}}) to: {{targets}}', {
-                    mode: lastDispatch.routing_mode,
+                    mode: translateRoutingMode(lastDispatch.routing_mode, t),
                     targets: lastDispatch.target_agent_ids.join(', '),
                   })}
                 </div>
@@ -501,9 +511,9 @@ export default function AgentOfficePage() {
                 {(roomProcesses.length > 0 ? roomProcesses : currentDepartment.department.processes).map((proc) => (
                   <div key={proc.id} className="gnosi-office-list-item">
                     <div>
-                      <strong>{proc.name}</strong>
+                      <strong>{translateProcessName(proc.id, proc.name, t)}</strong>
                       <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
-                        {proc.kind.toUpperCase()} {proc.vault_path ? `· ${proc.vault_path}` : ''}
+                        {translateProcessKind(proc.kind, t)} {proc.vault_path ? `· ${proc.vault_path}` : ''}
                       </div>
                     </div>
                     <button
