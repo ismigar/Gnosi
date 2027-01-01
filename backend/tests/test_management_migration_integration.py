@@ -79,8 +79,8 @@ def test_management_upgrade_matches_models_and_preserves_predecessor_rows(
     result = ensure_database_schema(database, "management", tmp_path)
 
     assert result["revision_before"] == predecessor
-    assert result["revision_after"] == "mgmt_0009"
-    assert _current_revision(database) == "mgmt_0009"
+    assert result["revision_after"] == "mgmt_0008"
+    assert _current_revision(database) == "mgmt_0008"
     assert bool(result["backup"]) is bool(predecessor)
     if predecessor:
         backup = tmp_path / result["backup"]["path"]
@@ -94,8 +94,8 @@ def test_management_upgrade_matches_models_and_preserves_predecessor_rows(
             assert connection.execute(f'SELECT * FROM "{table}"').fetchall() == rows
         tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
         assert set(CALENDAR_TABLES + PUBLICATION_TABLES) <= tables
-    assert database_fingerprint(database) in _expected_fingerprints(FAMILIES["management"], "mgmt_0009")
-    assert verify_database_schema(database, "management", tmp_path)["revision"] == "mgmt_0009"
+    assert database_fingerprint(database) in _expected_fingerprints(FAMILIES["management"], "mgmt_0008")
+    assert verify_database_schema(database, "management", tmp_path)["revision"] == "mgmt_0008"
 
     orm_database = tmp_path / "orm.sqlite"
     engine = create_engine(f"sqlite:///{orm_database}")
@@ -105,13 +105,13 @@ def test_management_upgrade_matches_models_and_preserves_predecessor_rows(
         engine.dispose()
     frozen_predecessor = tmp_path / "frozen-management-five.sqlite"
     _run_alembic(frozen_predecessor, "upgrade", "mgmt_0005")
-    added_tables = frozenset(CALENDAR_TABLES + PUBLICATION_TABLES + ("contact_changes",))
+    added_tables = frozenset(CALENDAR_TABLES + PUBLICATION_TABLES)
     baseline_tables = _table_names(frozen_predecessor)
     assert _table_names(database) == baseline_tables | added_tables
     assert _table_names(orm_database) == baseline_tables | added_tables
     # Legacy management DDL already differs from current ORM metadata in
     # nullable flags/defaults. Preserve that reviewed baseline exactly; only
-    # the added tables must match the current ORM schema exactly
+    # the seven added tables must match the current ORM schema exactly
     # (mgmt_0008 adds notification routing columns to notifications).
     assert _fingerprint_excluding(database, added_tables | {"notifications"}) == _fingerprint_excluding(
         frozen_predecessor, {"notifications"}

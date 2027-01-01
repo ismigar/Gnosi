@@ -34,7 +34,6 @@ FAMILIES = {
                 "mgmt_0006",
                 "mgmt_0007",
                 "mgmt_0008",
-                "mgmt_0009",
             ),
         ),
         MigrationFamily(

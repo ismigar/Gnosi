@@ -66,8 +66,6 @@ flowchart LR
 
 La règle essentielle de fusion est de préserver l'enrichissement strictement local. Une synchronisation distante peut actualiser les valeurs gérées par le fournisseur, mais ne doit pas effacer les étiquettes, notes, valeurs ajoutées manuellement ou identités d'autres fournisseurs simplement parce que le payload actuel les omet. La politique de suppression est propre au fournisseur et ne se déduit pas d'une liste partielle.
 
-La migration de gestion `mgmt_0009` ajoute `contact_changes`. Chaque modification en attente conserve l’espace de travail, le compte, la ressource du fournisseur et les valeurs initiales. La synchronisation vérifie cette identité avant de transmettre les champs modifiés et conserve les valeurs secondaires. La suppression locale empêche de réimporter la même identité et conserve le contact chez le fournisseur. Si la création reste sans confirmation, il faut rapprocher les données avant toute nouvelle tentative.
-
 ## Utilisation croisée des domaines
 
 Mail recherche les contacts pour les destinataires et les liens entre entités. Calendrier les recherche pour les participants. Ces consommateurs reçoivent des données d'affichage normalisées et n'accèdent ni aux identifiants secrets des fournisseurs ni aux payloads bruts de synchronisation.

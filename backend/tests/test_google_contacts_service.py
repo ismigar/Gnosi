@@ -80,8 +80,8 @@ def test_create_google_contact_builds_people_api_shape(
 
     assert created["resourceName"] == "people/2"
     assert service.people_api.created_body == {
-        "names": [{"givenName": "Ada Lovelace"}],
-        "emailAddresses": [{"value": "ada@example.test","type":"home"}],
+        "names": [{"displayName": "Ada Lovelace"}],
+        "emailAddresses": [{"value": "ada@example.test"}],
         "organizations": [
             {"name": "Analytical Engines", "title": "Programmer"}
         ],

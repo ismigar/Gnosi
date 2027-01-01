@@ -133,16 +133,3 @@ class ContactSyncStatus(BaseModel):
     google_synced_count: int = 0
     pending_sync_count: int = 0
     last_error: Optional[str] = None
-
-
-class ContactChange(Base):
-    """Pending local work. Deleted identities outlive the local contact."""
-
-    __tablename__ = "contact_changes"
-
-    contact_id: Mapped[str] = mapped_column(String, primary_key=True)
-    workspace_id: Mapped[str] = mapped_column(String)
-    account: Mapped[str] = mapped_column(String)
-    resource: Mapped[str | None] = mapped_column(String)
-    operation: Mapped[str] = mapped_column(String)
-    original: Mapped[str] = mapped_column(Text)

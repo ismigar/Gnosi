@@ -5,8 +5,7 @@ from typing import Any, List, Literal, Optional
 
 from sqlalchemy.orm import Session
 
-from backend.models.contact import Contact, ContactType, ContactSource, ContactChange
-from backend.services.contact_fields import MULTI, snapshot, delta, signature
+from backend.models.contact import Contact, ContactType, ContactSource
 
 log = logging.getLogger(__name__)
 
@@ -82,11 +81,9 @@ class ContactsService:
         )
         if existing:
             return existing
-
+            
         # 2. Search in extended emails (JSON field)
-        all_contacts = (
-            self.db.query(Contact).filter(Contact.workspace_id == self.workspace_id).all()
-        )
+        all_contacts = self.db.query(Contact).filter(Contact.workspace_id == self.workspace_id).all()
         for contact in all_contacts:
             if contact.emails:
                 try:
@@ -135,33 +132,9 @@ class ContactsService:
             photo_url=data.get("photo_url"),
         )
         self.db.add(contact)
-        if "@" in contact.source and not contact.google_resource_name:
-            self.db.flush()
-            self._record(contact, "create", {})
         self.db.commit()
         self.db.refresh(contact)
         return contact
-
-    def _record(self, contact: Contact, operation: str, original: dict[str, Any]) -> None:
-        change = self.db.get(ContactChange, contact.id)
-        if change:
-            if operation == "delete":
-                if change.operation == "create":
-                    self.db.delete(change)
-                else:
-                    change.operation = "delete"
-                    change.original = "{}"
-            return
-        self.db.add(
-            ContactChange(
-                contact_id=contact.id,
-                workspace_id=self.workspace_id,
-                account=contact.source,
-                resource=contact.google_resource_name,
-                operation=operation,
-                original=json.dumps(original),
-            )
-        )
 
     def update_contact(
         self,
@@ -172,40 +145,6 @@ class ContactsService:
         if not contact:
             return None
 
-        old_source = contact.source
-        before = snapshot(contact)
-        if data.get("source", contact.source) != contact.source and (
-            contact.google_resource_name or self.db.get(ContactChange, contact.id)
-        ):
-            raise ValueError("Cannot move a linked contact to another account")
-        data = dict(data)
-        for field, single in MULTI.items():
-            if field in data:
-                values = [v for v in data[field] or [] if v.get("value")]
-                # Preserve structured addresses and origin metadata across form saves.
-                values = [
-                    {
-                        **next(
-                            (item for item in before[field] if signature(item) == signature(v)), {}
-                        ),
-                        **{k: v[k] for k in ("value", "label", "customLabel") if k in v},
-                    }
-                    for v in values
-                ]
-                data[field] = values
-                data[single] = values[0]["value"] if values else ""
-            elif single in data and data[single] != getattr(contact, single):
-                items = list(before[field])
-                data[field] = (
-                    [
-                        {
-                            "value": data[single],
-                            "label": items[0].get("label", "home") if items else "home",
-                        }
-                    ]
-                    if data[single]
-                    else []
-                ) + items[1:]
         for field in [
             "name",
             "email",
@@ -223,28 +162,16 @@ class ContactsService:
 
         if "tags" in data:
             contact.tags = json.dumps(data["tags"])
-
+        
         if "emails" in data:
             contact.emails = json.dumps(data["emails"])
-
+        
         if "phones" in data:
             contact.phones = json.dumps(data["phones"])
-
+        
         if "addresses" in data:
             contact.addresses = json.dumps(data["addresses"])
 
-        if (
-            old_source != contact.source
-            and "@" in contact.source
-            and not contact.google_resource_name
-        ):
-            self._record(contact, "create", {})
-        if (
-            "@" in contact.source
-            and contact.google_resource_name
-            and delta(before, snapshot(contact))
-        ):
-            self._record(contact, "update", before)
         contact.updated_at = datetime.now(timezone.utc)
         self.db.commit()
         self.db.refresh(contact)
@@ -255,24 +182,16 @@ class ContactsService:
         if not contact:
             return False
 
-        if "@" in contact.source or contact.google_resource_name:
-            self._record(
-                contact,
-                "delete",
-                {}
-                if "@" in contact.source
-                else {
-                    k: v
-                    for k, v in snapshot(contact).items()
-                    if k in ("name", "email", "phone", "emails", "phones")
-                },
-            )
         self.db.delete(contact)
         self.db.commit()
         return True
 
     def get_sync_status(self) -> dict[str, Any]:
-        total = self.db.query(Contact).filter(Contact.workspace_id == self.workspace_id).count()
+        total = (
+            self.db.query(Contact)
+            .filter(Contact.workspace_id == self.workspace_id)
+            .count()
+        )
         synced = (
             self.db.query(Contact)
             .filter(
@@ -297,7 +216,5 @@ class ContactsService:
             "google_synced_count": synced,
             "pending_sync_count": total - synced,
             "last_sync_at": last_sync.last_synced_at if last_sync else None,
-            "last_sync": last_sync.last_synced_at.isoformat()
-            if last_sync and last_sync.last_synced_at
-            else None,
+            "last_sync": last_sync.last_synced_at.isoformat() if last_sync and last_sync.last_synced_at else None,
         }
