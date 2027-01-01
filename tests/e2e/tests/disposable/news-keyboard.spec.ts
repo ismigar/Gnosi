@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { closeReaderWithEscape } from '../../support/close-reader-with-escape.ts';
 import { installDisposableNetwork, seedDisposableBrowser } from '../../support/disposable-web.ts';
 
 test('article keyboard navigation in the dashboard and detached reader', async ({ context, page }, testInfo) => {
@@ -41,8 +42,7 @@ test('article keyboard navigation in the dashboard and detached reader', async (
   await popup.screenshot({ path: testInfo.outputPath('window.png') });
   await popup.keyboard.press('ArrowDown');
   await expect.poll(() => popup.locator('article').evaluate(node => node.parentElement!.scrollTop)).toBeGreaterThan(0);
-  await popup.keyboard.down('Escape');
-  await expect.poll(() => popup.isClosed()).toBe(true);
+  await closeReaderWithEscape(popup, page);
   await expect(next).toBeFocused();
   await page.bringToFront();
   await page.keyboard.press('Enter');
@@ -52,8 +52,7 @@ test('article keyboard navigation in the dashboard and detached reader', async (
   const second = await fromBody;
   await expect(second.getByRole('heading', { name: 'News 12' })).toBeVisible();
   await second.frameLocator('iframe').locator('p').first().click();
-  await second.keyboard.down('Escape');
-  await expect.poll(() => second.isClosed()).toBe(true);
+  await closeReaderWithEscape(second, page);
   await expect(next).toBeFocused();
   await expect(page.locator('article')).toHaveCount(0);
   expect(audit.externalRequests).toEqual([]);

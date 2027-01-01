@@ -6,6 +6,12 @@ import { account, message, mocks, setupMailListTestHarness } from './MailList.te
 
 const harness = setupMailListTestHarness();
 
+// Full-page jsdom rendering and repeated React commits are CPU-bound. These
+// scenarios intentionally render up to 243 rows and retain the real pagination
+// assertions; the default 5 s budget can expire on a contended CI runner.
+// This is an integration correctness test, not a latency benchmark.
+const MULTI_PAGE_TIMEOUT_MS = 15_000;
+
 function archivedPage(email: string, count: number, offset = 0): MailMessages {
   const messages = Array.from({ length: count }, (_, index) => ({
     ...message(`imap_${String(index + 1)}`), account: email, source: 'imap',
@@ -49,7 +55,7 @@ describe('MailList archived multi-account pagination', () => {
     expect(harness.container.textContent).toContain(`${account.email} archived 121`);
     expect(mocks.fetchMessages.mock.calls.filter(([query]) => query.email === account.email)).toHaveLength(3);
     expect(harness.container.querySelector('[data-mail-partial-status]')).toBeNull();
-  });
+  }, MULTI_PAGE_TIMEOUT_MS);
 
   it('retries only an initially unavailable account without resetting healthy archive cursors or selection', async () => {
     const unavailable = { email: 'unavailable@example.test' };
@@ -128,7 +134,7 @@ describe('MailList archived multi-account pagination', () => {
     expect(harness.container.querySelectorAll('[data-mail-index]')).toHaveLength(242);
     expect(selected.checked).toBe(true);
     expect(harness.container.querySelector('[data-mail-partial-status]')).toBeNull();
-  });
+  }, MULTI_PAGE_TIMEOUT_MS);
 
   it('retries mixed initial and page failures together without reloading healthy archived pages', async () => {
     const initialFailure = { email: 'initial@example.test' };
@@ -160,7 +166,7 @@ describe('MailList archived multi-account pagination', () => {
     await act(async () => { harness.intersect(); await Promise.resolve(); });
     expect(harness.container.querySelectorAll('[data-mail-index]')).toHaveLength(243);
     expect(harness.container.querySelector('[data-mail-partial-status]')).toBeNull();
-  });
+  }, MULTI_PAGE_TIMEOUT_MS);
 
   it('cancels an explicit initial-account retry when the folder scope changes and ignores its late result', async () => {
     const unavailable = { email: 'unavailable@example.test' };

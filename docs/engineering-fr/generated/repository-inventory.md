@@ -27,7 +27,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | `pipeline/` | 109 | Reusable development and application skills, and deterministic processing tools |
 | `desktop/` | 148 | Desktop lifecycle, backend packaging, IPC, and updates |
 | `extensions/` | 122 | Office, browser, plugin, marketplace, and external-system adapters |
-| `tests/e2e/` | 76 | Host-level Playwright acceptance tests |
+| `tests/e2e/` | 77 | Host-level Playwright acceptance tests |
 | `scripts/` | 55 | Native, self-host, release, and maintenance scripts |
 
 ## Périmètre d’exclusion
