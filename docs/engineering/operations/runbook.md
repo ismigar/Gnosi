@@ -7,6 +7,7 @@ source_paths:
   - pnpm-workspace.yaml
   - pnpm-lock.yaml
   - uv.lock
+  - .github/dependabot.yml
   - scripts/runtime/run_native_dev.sh
   - scripts/runtime/run_native_frontend.sh
   - scripts/check_public_runtime.py
@@ -971,3 +972,9 @@ web clipper icons (16, 32, 48, 128 and 512 pixels), and Word add-in icons
 (16, 32, 64 and 80 pixels). Commit the canonical SVG and all generated assets
 together before packaging a release. The separate illustrated feature icons
 are not derived from the application mark.
+
+## Dependency updates with Dependabot
+
+`.github/dependabot.yml` schedules weekly checks. Review minor and patch updates together within each group. Review major upgrades separately. Security updates have their own groups. The root pnpm workspace shares one lockfile. The web renderer and MCP connector use separate manifests.
+
+For editor upgrades, run `pnpm peers check` and compare the results with the base branch. Check that BlockNote extensions resolve the same Tiptap core and test dropping a PDF at the cursor. For SQLAlchemy 2.1, declare queried fields with `Mapped` and `mapped_column`. Compare generated SQLite and PostgreSQL tables and indexes before and after the change, including nullability. Test authentication, tags, hidden events and article lists on disposable data.

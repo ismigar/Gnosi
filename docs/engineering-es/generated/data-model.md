@@ -18,12 +18,12 @@ Discovered **23 mapped tables** and **214 mapped columns**.
 | `booking_reservations` | `BookingReservation` | 15 | [`backend/models/booking.py:27`](https://github.com/ismigar/Gnosi/blob/main/backend/models/booking.py#L27) |
 | `contacts` | `Contact` | 21 | [`backend/models/contact.py:28`](https://github.com/ismigar/Gnosi/blob/main/backend/models/contact.py#L28) |
 | `feed_sources` | `FeedSource` | 6 | [`backend/models/reader.py:11`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L11) |
-| `hidden_events` | `HiddenEvent` | 3 | [`backend/models/calendar.py:6`](https://github.com/ismigar/Gnosi/blob/main/backend/models/calendar.py#L6) |
-| `mail_message_tags` | `MailMessageTag` | 11 | [`backend/models/mail.py:52`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L52) |
-| `mail_tags` | `MailTag` | 4 | [`backend/models/mail.py:43`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L43) |
-| `mail_views` | `MailView` | 11 | [`backend/models/mail.py:68`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L68) |
+| `hidden_events` | `HiddenEvent` | 3 | [`backend/models/calendar.py:7`](https://github.com/ismigar/Gnosi/blob/main/backend/models/calendar.py#L7) |
+| `mail_message_tags` | `MailMessageTag` | 11 | [`backend/models/mail.py:53`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L53) |
+| `mail_tags` | `MailTag` | 4 | [`backend/models/mail.py:44`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L44) |
+| `mail_views` | `MailView` | 11 | [`backend/models/mail.py:69`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L69) |
 | `memberships` | `Membership` | 5 | [`backend/models/management.py:55`](https://github.com/ismigar/Gnosi/blob/main/backend/models/management.py#L55) |
-| `messages` | `MailMessage` | 18 | [`backend/models/mail.py:20`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L20) |
+| `messages` | `MailMessage` | 18 | [`backend/models/mail.py:21`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L21) |
 | `newsletter_account` | `NewsletterAccount` | 8 | [`backend/models/reader.py:49`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L49) |
 | `notifications` | `Notification` | 12 | [`backend/models/notification.py:17`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py#L17) |
 | `pdf_annotations` | `PdfAnnotation` | 12 | [`backend/models/pdf_annotation.py:22`](https://github.com/ismigar/Gnosi/blob/main/backend/models/pdf_annotation.py#L22) |
@@ -55,15 +55,15 @@ Discovered **23 mapped tables** and **214 mapped columns**.
 
 | Columna | Tipo | Clave primaria | Admite nulos | Único | Índice | Clave externa | Valor predeterminado en el código | Fuente |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `id` | `Integer` | yes | — | — | yes | — | — | [`backend/models/reader.py:32`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L32) |
-| `source_id` | `Integer` | — | — | — | — | `feed_sources.id` | — | [`backend/models/reader.py:33`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L33) |
-| `title` | `String` | — | — | — | — | — | — | [`backend/models/reader.py:34`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L34) |
-| `url` | `String` | — | — | yes | — | — | — | [`backend/models/reader.py:35`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L35) |
+| `id` | `Integer` | yes | no | — | yes | — | — | [`backend/models/reader.py:32`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L32) |
+| `source_id` | `Integer` | — | yes | — | — | `feed_sources.id` | — | [`backend/models/reader.py:33`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L33) |
+| `title` | `String` | — | yes | — | — | — | — | [`backend/models/reader.py:34`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L34) |
+| `url` | `String` | — | yes | yes | — | — | — | [`backend/models/reader.py:35`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L35) |
 | `content` | `Text` | — | — | — | — | — | — | [`backend/models/reader.py:40`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L40) |
 | `full_content` | `Text` | — | yes | — | — | — | — | [`backend/models/reader.py:41`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L41) |
-| `published_at` | `DateTime(timezone=True)` | — | — | — | — | — | — | [`backend/models/reader.py:42`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L42) |
-| `is_read` | `Boolean` | — | — | — | — | — | False | [`backend/models/reader.py:43`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L43) |
-| `created_at` | `DateTime(timezone=True)` | — | — | — | — | — | lambda: datetime.now(timezone.utc) | [`backend/models/reader.py:44`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L44) |
+| `published_at` | `DateTime(timezone=True)` | — | yes | — | — | — | — | [`backend/models/reader.py:42`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L42) |
+| `is_read` | `Boolean` | — | yes | — | — | — | False | [`backend/models/reader.py:43`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L43) |
+| `created_at` | `DateTime(timezone=True)` | — | yes | — | — | — | lambda: datetime.now(timezone.utc) | [`backend/models/reader.py:44`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L44) |
 
 ## `booking_links` — `BookingLink`
 
@@ -131,7 +131,7 @@ Discovered **23 mapped tables** and **214 mapped columns**.
 | Columna | Tipo | Clave primaria | Admite nulos | Único | Índice | Clave externa | Valor predeterminado en el código | Fuente |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `id` | `Integer` | yes | — | — | yes | — | — | [`backend/models/reader.py:14`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L14) |
-| `name` | `String` | — | — | — | yes | — | — | [`backend/models/reader.py:15`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L15) |
+| `name` | `String` | — | yes | — | yes | — | — | [`backend/models/reader.py:15`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L15) |
 | `url` | `String` | — | — | yes | yes | — | — | [`backend/models/reader.py:16`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L16) |
 | `category` | `String` | — | — | — | yes | — | — | [`backend/models/reader.py:17`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L17) |
 | `type` | `String` | — | — | — | — | — | 'rss' | [`backend/models/reader.py:18`](https://github.com/ismigar/Gnosi/blob/main/backend/models/reader.py#L18) |
@@ -141,50 +141,50 @@ Discovered **23 mapped tables** and **214 mapped columns**.
 
 | Columna | Tipo | Clave primaria | Admite nulos | Único | Índice | Clave externa | Valor predeterminado en el código | Fuente |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `event_id` | `String` | yes | — | — | yes | — | — | [`backend/models/calendar.py:15`](https://github.com/ismigar/Gnosi/blob/main/backend/models/calendar.py#L15) |
-| `user_id` | `String` | — | yes | — | yes | — | — | [`backend/models/calendar.py:16`](https://github.com/ismigar/Gnosi/blob/main/backend/models/calendar.py#L16) |
-| `hidden_at` | `DateTime(timezone=True)` | — | — | — | — | — | lambda: datetime.now(timezone.utc) | [`backend/models/calendar.py:19`](https://github.com/ismigar/Gnosi/blob/main/backend/models/calendar.py#L19) |
+| `event_id` | `String` | yes | no | — | yes | — | — | [`backend/models/calendar.py:16`](https://github.com/ismigar/Gnosi/blob/main/backend/models/calendar.py#L16) |
+| `user_id` | `String` | — | yes | — | yes | — | — | [`backend/models/calendar.py:17`](https://github.com/ismigar/Gnosi/blob/main/backend/models/calendar.py#L17) |
+| `hidden_at` | `DateTime(timezone=True)` | — | — | — | — | — | lambda: datetime.now(timezone.utc) | [`backend/models/calendar.py:20`](https://github.com/ismigar/Gnosi/blob/main/backend/models/calendar.py#L20) |
 
 ## `mail_message_tags` — `MailMessageTag`
 
 | Columna | Tipo | Clave primaria | Admite nulos | Único | Índice | Clave externa | Valor predeterminado en el código | Fuente |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `message_identity` | `String` | yes | — | — | — | — | — | [`backend/models/mail.py:55`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L55) |
-| `tag_id` | `String` | yes | — | — | — | `mail_tags.id` | — | [`backend/models/mail.py:56`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L56) |
-| `message_id` | `String` | — | no | — | yes | — | — | [`backend/models/mail.py:57`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L57) |
-| `identity_kind` | `String` | — | no | — | — | — | 'legacy' | [`backend/models/mail.py:58`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L58) |
-| `account_email` | `String` | — | — | — | — | — | '' | [`backend/models/mail.py:59`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L59) |
-| `provider` | `String` | — | — | — | — | — | '' | [`backend/models/mail.py:60`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L60) |
-| `folder` | `String` | — | — | — | — | — | '' | [`backend/models/mail.py:61`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L61) |
-| `provider_uid` | `String` | — | — | — | — | — | '' | [`backend/models/mail.py:62`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L62) |
-| `subject` | `String` | — | — | — | — | — | '' | [`backend/models/mail.py:63`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L63) |
-| `sender` | `String` | — | — | — | — | — | '' | [`backend/models/mail.py:64`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L64) |
-| `date_str` | `String` | — | — | — | — | — | '' | [`backend/models/mail.py:65`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L65) |
+| `message_identity` | `String` | yes | — | — | — | — | — | [`backend/models/mail.py:56`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L56) |
+| `tag_id` | `String` | yes | — | — | — | `mail_tags.id` | — | [`backend/models/mail.py:57`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L57) |
+| `message_id` | `String` | — | no | — | yes | — | — | [`backend/models/mail.py:58`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L58) |
+| `identity_kind` | `String` | — | no | — | — | — | 'legacy' | [`backend/models/mail.py:59`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L59) |
+| `account_email` | `String` | — | — | — | — | — | '' | [`backend/models/mail.py:60`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L60) |
+| `provider` | `String` | — | — | — | — | — | '' | [`backend/models/mail.py:61`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L61) |
+| `folder` | `String` | — | — | — | — | — | '' | [`backend/models/mail.py:62`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L62) |
+| `provider_uid` | `String` | — | — | — | — | — | '' | [`backend/models/mail.py:63`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L63) |
+| `subject` | `String` | — | — | — | — | — | '' | [`backend/models/mail.py:64`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L64) |
+| `sender` | `String` | — | — | — | — | — | '' | [`backend/models/mail.py:65`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L65) |
+| `date_str` | `String` | — | — | — | — | — | '' | [`backend/models/mail.py:66`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L66) |
 
 ## `mail_tags` — `MailTag`
 
 | Columna | Tipo | Clave primaria | Admite nulos | Único | Índice | Clave externa | Valor predeterminado en el código | Fuente |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `id` | `String` | yes | — | — | — | — | lambda: str(uuid.uuid4()) | [`backend/models/mail.py:46`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L46) |
-| `name` | `String` | — | no | — | — | — | — | [`backend/models/mail.py:47`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L47) |
-| `color` | `String` | — | — | — | — | — | '#3b82f6' | [`backend/models/mail.py:48`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L48) |
-| `created_at` | `DateTime(timezone=True)` | — | — | — | — | — | lambda: datetime.now(timezone.utc) | [`backend/models/mail.py:49`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L49) |
+| `id` | `String` | yes | no | — | — | — | lambda: str(uuid.uuid4()) | [`backend/models/mail.py:47`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L47) |
+| `name` | `String` | — | no | — | — | — | — | [`backend/models/mail.py:48`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L48) |
+| `color` | `String` | — | — | — | — | — | '#3b82f6' | [`backend/models/mail.py:49`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L49) |
+| `created_at` | `DateTime(timezone=True)` | — | — | — | — | — | lambda: datetime.now(timezone.utc) | [`backend/models/mail.py:50`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L50) |
 
 ## `mail_views` — `MailView`
 
 | Columna | Tipo | Clave primaria | Admite nulos | Único | Índice | Clave externa | Valor predeterminado en el código | Fuente |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `id` | `String` | yes | — | — | — | — | lambda: str(uuid.uuid4()) | [`backend/models/mail.py:71`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L71) |
-| `name` | `String` | — | no | — | — | — | — | [`backend/models/mail.py:72`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L72) |
-| `fields` | `Text` | — | — | — | — | — | '[]' | [`backend/models/mail.py:73`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L73) |
-| `filters` | `Text` | — | — | — | — | — | '[]' | [`backend/models/mail.py:74`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L74) |
-| `filter_logic` | `String` | — | — | — | — | — | 'AND' | [`backend/models/mail.py:75`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L75) |
-| `group_by` | `String` | — | — | — | — | — | 'none' | [`backend/models/mail.py:76`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L76) |
-| `sort_by` | `String` | — | — | — | — | — | 'date' | [`backend/models/mail.py:77`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L77) |
-| `sort_dir` | `String` | — | — | — | — | — | 'desc' | [`backend/models/mail.py:78`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L78) |
-| `actions` | `Text` | — | — | — | — | — | '["archive","trash","mark_read"]' | [`backend/models/mail.py:79`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L79) |
-| `created_at` | `DateTime(timezone=True)` | — | — | — | — | — | lambda: datetime.now(timezone.utc) | [`backend/models/mail.py:80`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L80) |
-| `updated_at` | `DateTime(timezone=True)` | — | — | — | — | — | lambda: datetime.now(timezone.utc) | [`backend/models/mail.py:81`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L81) |
+| `id` | `String` | yes | — | — | — | — | lambda: str(uuid.uuid4()) | [`backend/models/mail.py:72`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L72) |
+| `name` | `String` | — | no | — | — | — | — | [`backend/models/mail.py:73`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L73) |
+| `fields` | `Text` | — | — | — | — | — | '[]' | [`backend/models/mail.py:74`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L74) |
+| `filters` | `Text` | — | — | — | — | — | '[]' | [`backend/models/mail.py:75`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L75) |
+| `filter_logic` | `String` | — | — | — | — | — | 'AND' | [`backend/models/mail.py:76`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L76) |
+| `group_by` | `String` | — | — | — | — | — | 'none' | [`backend/models/mail.py:77`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L77) |
+| `sort_by` | `String` | — | — | — | — | — | 'date' | [`backend/models/mail.py:78`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L78) |
+| `sort_dir` | `String` | — | — | — | — | — | 'desc' | [`backend/models/mail.py:79`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L79) |
+| `actions` | `Text` | — | — | — | — | — | '["archive","trash","mark_read"]' | [`backend/models/mail.py:80`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L80) |
+| `created_at` | `DateTime(timezone=True)` | — | — | — | — | — | lambda: datetime.now(timezone.utc) | [`backend/models/mail.py:81`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L81) |
+| `updated_at` | `DateTime(timezone=True)` | — | — | — | — | — | lambda: datetime.now(timezone.utc) | [`backend/models/mail.py:82`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L82) |
 
 ## `memberships` — `Membership`
 
@@ -200,24 +200,24 @@ Discovered **23 mapped tables** and **214 mapped columns**.
 
 | Columna | Tipo | Clave primaria | Admite nulos | Único | Índice | Clave externa | Valor predeterminado en el código | Fuente |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `id` | `String` | yes | — | — | yes | — | — | [`backend/models/mail.py:23`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L23) |
-| `thread_id` | `String` | — | — | — | yes | — | — | [`backend/models/mail.py:24`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L24) |
-| `account_email` | `String` | — | — | — | yes | — | — | [`backend/models/mail.py:25`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L25) |
-| `subject` | `String` | — | — | — | — | — | — | [`backend/models/mail.py:26`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L26) |
-| `sender` | `String` | — | — | — | — | — | — | [`backend/models/mail.py:27`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L27) |
-| `recipient` | `String` | — | — | — | — | — | — | [`backend/models/mail.py:28`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L28) |
-| `cc` | `String` | — | — | — | — | — | — | [`backend/models/mail.py:29`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L29) |
-| `bcc` | `String` | — | — | — | — | — | — | [`backend/models/mail.py:30`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L30) |
-| `date` | `String` | — | — | — | — | — | — | [`backend/models/mail.py:31`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L31) |
-| `timestamp` | `Integer` | — | — | — | — | — | — | [`backend/models/mail.py:32`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L32) |
-| `body_text` | `Text` | — | — | — | — | — | — | [`backend/models/mail.py:33`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L33) |
-| `body_html` | `Text` | — | — | — | — | — | — | [`backend/models/mail.py:34`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L34) |
-| `snippet` | `String` | — | — | — | — | — | — | [`backend/models/mail.py:35`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L35) |
-| `is_read` | `Boolean` | — | — | — | — | — | False | [`backend/models/mail.py:36`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L36) |
-| `is_starred` | `Boolean` | — | — | — | — | — | False | [`backend/models/mail.py:37`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L37) |
-| `category` | `String` | — | — | — | — | — | — | [`backend/models/mail.py:38`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L38) |
-| `labels` | `String` | — | — | — | — | — | — | [`backend/models/mail.py:39`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L39) |
-| `raw_json` | `Text` | — | — | — | — | — | — | [`backend/models/mail.py:40`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L40) |
+| `id` | `String` | yes | — | — | yes | — | — | [`backend/models/mail.py:24`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L24) |
+| `thread_id` | `String` | — | — | — | yes | — | — | [`backend/models/mail.py:25`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L25) |
+| `account_email` | `String` | — | — | — | yes | — | — | [`backend/models/mail.py:26`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L26) |
+| `subject` | `String` | — | — | — | — | — | — | [`backend/models/mail.py:27`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L27) |
+| `sender` | `String` | — | — | — | — | — | — | [`backend/models/mail.py:28`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L28) |
+| `recipient` | `String` | — | — | — | — | — | — | [`backend/models/mail.py:29`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L29) |
+| `cc` | `String` | — | — | — | — | — | — | [`backend/models/mail.py:30`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L30) |
+| `bcc` | `String` | — | — | — | — | — | — | [`backend/models/mail.py:31`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L31) |
+| `date` | `String` | — | — | — | — | — | — | [`backend/models/mail.py:32`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L32) |
+| `timestamp` | `Integer` | — | — | — | — | — | — | [`backend/models/mail.py:33`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L33) |
+| `body_text` | `Text` | — | — | — | — | — | — | [`backend/models/mail.py:34`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L34) |
+| `body_html` | `Text` | — | — | — | — | — | — | [`backend/models/mail.py:35`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L35) |
+| `snippet` | `String` | — | — | — | — | — | — | [`backend/models/mail.py:36`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L36) |
+| `is_read` | `Boolean` | — | — | — | — | — | False | [`backend/models/mail.py:37`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L37) |
+| `is_starred` | `Boolean` | — | — | — | — | — | False | [`backend/models/mail.py:38`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L38) |
+| `category` | `String` | — | — | — | — | — | — | [`backend/models/mail.py:39`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L39) |
+| `labels` | `String` | — | — | — | — | — | — | [`backend/models/mail.py:40`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L40) |
+| `raw_json` | `Text` | — | — | — | — | — | — | [`backend/models/mail.py:41`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py#L41) |
 
 ## `newsletter_account` — `NewsletterAccount`
 
@@ -326,7 +326,7 @@ Discovered **23 mapped tables** and **214 mapped columns**.
 
 | Columna | Tipo | Clave primaria | Admite nulos | Único | Índice | Clave externa | Valor predeterminado en el código | Fuente |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `id` | `String` | yes | — | — | — | — | lambda: str(uuid.uuid4()) | [`backend/models/management.py:22`](https://github.com/ismigar/Gnosi/blob/main/backend/models/management.py#L22) |
+| `id` | `String` | yes | no | — | — | — | lambda: str(uuid.uuid4()) | [`backend/models/management.py:22`](https://github.com/ismigar/Gnosi/blob/main/backend/models/management.py#L22) |
 | `email` | `String` | — | no | yes | yes | — | — | [`backend/models/management.py:23`](https://github.com/ismigar/Gnosi/blob/main/backend/models/management.py#L23) |
 | `name` | `String` | — | — | — | — | — | — | [`backend/models/management.py:24`](https://github.com/ismigar/Gnosi/blob/main/backend/models/management.py#L24) |
 | `avatar_url` | `String` | — | — | — | — | — | — | [`backend/models/management.py:25`](https://github.com/ismigar/Gnosi/blob/main/backend/models/management.py#L25) |
