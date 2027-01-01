@@ -64,3 +64,16 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 1
+  - package-ecosystem: pip
+    directory: "/extensions/mcp/gnosi-connector"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    groups:
+      connector:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      connector-security:
+        applies-to: security-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
