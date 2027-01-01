@@ -345,7 +345,8 @@ jobs:
         run: npm ci --prefix extensions/web-publishing/renderer --no-audit --no-fund
       - name: Accept production browser workflows and restart persistence
         if: steps.scope.outputs.runtime_required != 'false'
-        timeout-minutes: 15
+        # One ARM64 worker runs the build, all browser batches and both restart phases.
+        timeout-minutes: 30
         env:
           NODE_OPTIONS: --max-old-space-size=1536
           GNOSI_DISABLE_SCHEDULER: '1'

@@ -88,7 +88,7 @@ def test_native_smoke_installs_hosted_browser_dependencies_and_uses_http(
     acceptance = next(_mapping(step) for step in steps if _mapping(step).get("name") ==
                       "Accept production browser workflows and restart persistence")
     assert "scripts/ci/browser_acceptance.py" in str(acceptance["run"])
-    assert acceptance["timeout-minutes"] == 15
+    assert acceptance["timeout-minutes"] == 30
     assert _mapping(acceptance["env"])["GNOSI_DISABLE_SCHEDULER"] == "1"
     assert not acceptance.get("continue-on-error")
 
