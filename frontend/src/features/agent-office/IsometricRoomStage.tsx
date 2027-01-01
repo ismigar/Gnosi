@@ -10,6 +10,7 @@ import { translateRoomDescription, translateRoomName } from './officeI18n';
 
 interface IsometricRoomStageProps {
   readonly summary: OfficeDepartmentSummary;
+  readonly currency?: { readonly code: string; readonly symbol: string; readonly usd_rate: number };
   readonly selectedAgentId: string;
   readonly onSelectAgent: (agent: OfficeAgentState) => void;
   readonly onOpenProcesses: () => void;
@@ -49,11 +50,22 @@ export function providerBadgeLabel(provider: string): string {
 
 export function IsometricRoomStage({
   summary,
+  currency,
   selectedAgentId,
   onSelectAgent,
   onOpenProcesses,
 }: IsometricRoomStageProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const currencyCode = currency?.code || 'EUR';
+  const usdRate = currency?.usd_rate || 1;
+  const formatMoney = (usdValue: number): string => {
+    const converted = usdValue * usdRate;
+    return new Intl.NumberFormat(i18n.resolvedLanguage, {
+      style: 'currency',
+      currency: currencyCode,
+      ...(Math.abs(converted) > 0 && Math.abs(converted) < 1 ? { maximumFractionDigits: 4 } : {}),
+    }).format(converted);
+  };
   const { department, agents } = summary;
   const [boardX, boardY] = department.board_slot;
   const roomName = translateRoomName(department.id, department.name, t);
@@ -127,9 +139,9 @@ export function IsometricRoomStage({
       <div className="gnosi-office-stage-footer">
         <span>{roomDesc}</span>
         <span>
-          {t('office.room_monthly_summary', 'Month: ${{cost}} (API eq. ${{equiv}}) · {{calls}} calls', {
-            cost: summary.monthly_cost_usd.toFixed(2),
-            equiv: summary.monthly_api_equivalent_usd.toFixed(2),
+          {t('office.room_monthly_summary', 'Month: {{cost}} (API eq. {{equiv}}) · {{calls}} calls', {
+            cost: formatMoney(summary.monthly_cost_usd),
+            equiv: formatMoney(summary.monthly_api_equivalent_usd),
             calls: summary.monthly_calls,
           })}
         </span>

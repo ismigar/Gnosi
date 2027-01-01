@@ -10630,7 +10630,7 @@
     "room_stage_aria": "{{room}} isometric room",
     "processes_board_title": "Room processes & SOPs",
     "processes_count": "{{count}} processes",
-    "room_monthly_summary": "Month: ${{cost}} (API eq. ${{equiv}}) · {{calls}} calls",
+    "room_monthly_summary": "Month: {{cost}} (API eq. {{equiv}}) · {{calls}} calls",
     "status_working": "Working",
     "status_waiting": "Waiting for you",
     "status_blocked": "Blocked",

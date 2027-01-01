@@ -10698,7 +10698,7 @@
     "room_stage_aria": "Salle isométrique {{room}}",
     "processes_board_title": "Processus et SOP de la salle",
     "processes_count": "{{count}} processus",
-    "room_monthly_summary": "Mois : ${{cost}} (éq. API ${{equiv}}) · {{calls}} appels",
+    "room_monthly_summary": "Mois : {{cost}} (éq. API {{equiv}}) · {{calls}} appels",
     "status_working": "En cours",
     "status_waiting": "En attente",
     "status_blocked": "Bloqué",

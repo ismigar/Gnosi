@@ -526,6 +526,7 @@ export default function AgentOfficePage() {
             ) : viewMode === 'isometric' ? (
               <IsometricRoomStage
                 summary={currentDepartment}
+                currency={snapshot.currency}
                 selectedAgentId={selectedAgent?.agent_id ?? ''}
                 onSelectAgent={handleSelectAgent}
                 onOpenProcesses={() => processesRef.current?.scrollIntoView({ behavior: 'smooth' })}

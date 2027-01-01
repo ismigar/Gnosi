@@ -10697,7 +10697,7 @@
     "room_stage_aria": "Sala isomètrica {{room}}",
     "processes_board_title": "Processos i SOP de la sala",
     "processes_count": "{{count}} processos",
-    "room_monthly_summary": "Mes: ${{cost}} (eq. API ${{equiv}}) · {{calls}} crides",
+    "room_monthly_summary": "Mes: {{cost}} (eq. API {{equiv}}) · {{calls}} crides",
     "status_working": "Treballant",
     "status_waiting": "T'espera",
     "status_blocked": "Bloquejat",

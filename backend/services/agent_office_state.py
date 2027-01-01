@@ -107,6 +107,7 @@ class OfficeDepartmentSummary(BaseModel):
     blocked_count: int = 0
     monthly_cost_usd: float = 0.0
     monthly_api_equivalent_usd: float = 0.0
+    currency: dict[str, Any] = Field(default_factory=lambda: {"code": "EUR", "symbol": "€", "usd_rate": 1.0})
     monthly_calls: int = 0
 
 
@@ -128,6 +129,7 @@ class OfficeSnapshot(BaseModel):
     total_blocked: int = 0
     monthly_cost_usd: float = 0.0
     monthly_api_equivalent_usd: float = 0.0
+    currency: dict[str, Any] = Field(default_factory=lambda: {"code": "EUR", "symbol": "€", "usd_rate": 1.0})
 
 
 # In-process workspace change bus so local mutations wake SSE/NDJSON listeners immediately.
@@ -582,6 +584,13 @@ def build_office_snapshot(scope: ExecutionScope) -> OfficeSnapshot:
     )
     revision = hashlib.sha256(fingerprint_payload.encode("utf-8")).hexdigest()[:16]
 
+    try:
+        from backend.services.ai_usage_dashboard import currency_context
+
+        currency = currency_context()
+    except Exception:
+        currency = {"code": "EUR", "symbol": "€", "usd_rate": 1.0}
+
     return OfficeSnapshot(
         workspace_id=scope.workspace_id,
         vault_path=scope.vault_path,
@@ -598,6 +607,7 @@ def build_office_snapshot(scope: ExecutionScope) -> OfficeSnapshot:
         total_blocked=total_blocked,
         monthly_cost_usd=round(total_cost_usd, 6),
         monthly_api_equivalent_usd=round(total_api_equiv_usd, 6),
+        currency=currency,
     )
 
 

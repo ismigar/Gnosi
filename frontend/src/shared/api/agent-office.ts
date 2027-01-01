@@ -135,6 +135,7 @@ export interface OfficeSnapshot {
   readonly total_blocked: number;
   readonly monthly_cost_usd: number;
   readonly monthly_api_equivalent_usd: number;
+  readonly currency?: { readonly code: string; readonly symbol: string; readonly usd_rate: number };
 }
 
 export interface OfficeStreamEvent {
