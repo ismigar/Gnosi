@@ -13,7 +13,8 @@ def test_native_gate_requires_full_browser_acceptance_and_evidence() -> None:
 
     assert "GNOSI_DISABLE_SCHEDULER: '1'" in native_job
     assert "scripts/ci/browser_acceptance.py --output" in native_job
-    assert "timeout-minutes: 15" in native_job
+    assert "if: always() && steps.scope.outputs.runtime_required" in native_job
+    assert "actions/upload-artifact@" in native_job
     assert "kill -0" not in native_job
     assert "continue-on-error" not in native_job
 

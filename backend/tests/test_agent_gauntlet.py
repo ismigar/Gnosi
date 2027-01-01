@@ -317,27 +317,41 @@ def test_private_phase_inputs_never_persist_after_worker_crash(team_runtime, tmp
         snapshot = AgentExecutionSnapshot(scope=scope, agent_id="worker", skill_ids=["synthetic"], instructions=[],
             profile={"id":"worker", "context":"PRIVATE-CRITIC-MATERIAL"}, catalog_revision="1", revision="1")
         async def block(*args, **kwargs):
-            Path(sys.argv[3]).write_text(execution._run.get())
-            await asyncio.sleep(60)
+            ready = Path(sys.argv[3])
+            pending = ready.with_suffix(".tmp")
+            pending.write_text(execution._run.get())
+            pending.replace(ready)
+            # Remain in the private phase until the parent really kills us.
+            await asyncio.Future()
         execution._operation_application = block
         request = AgentOperation(skill_id="synthetic", operation="gauntlet.revise", input="PRIVATE-CRITIC-MATERIAL",
             max_model_calls=1, tool_mode="none", parent_run_id="root", resume_requires_parent=True)
         with execution_scope(scope):
             asyncio.run(execution.execute_operation(request, snapshot=snapshot, private_result=True))
     '''))
-    process = subprocess.Popen([sys.executable, str(script), str(tmp_path), scope.model_dump_json(), str(ready), str(Path(__file__).resolve().parents[2])],
-                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    worker_log = tmp_path / "private-worker.log"
+    with worker_log.open("wb") as output:
+        process = subprocess.Popen([sys.executable, str(script), str(tmp_path), scope.model_dump_json(), str(ready), str(Path(__file__).resolve().parents[2])],
+                                   stdout=output, stderr=subprocess.STDOUT)
     try:
-        deadline = time.monotonic() + 10
+        # A fresh interpreter imports the real agent runtime, which can take
+        # longer than 10s under CI load. This is a startup watchdog, not a
+        # product latency assertion. Only the atomic ready marker permits
+        # the privacy and crash assertions below to run.
+        deadline = time.monotonic() + 60
         while not ready.exists() and time.monotonic() < deadline and process.poll() is None:
             time.sleep(0.05)
-        assert ready.exists(), process.communicate(timeout=1) if process.poll() is not None else "worker did not become ready"
+        assert ready.exists() and process.poll() is None, (
+            f"worker did not become ready (exit={process.poll()}): "
+            f"{worker_log.read_text(errors='replace')}"
+        )
         child_id = ready.read_text()
         with runs.connect() as db:
             row = runs._row(db, scope, child_id)
             request, saved_snapshot = json.loads(row["request"]), runs._saved_snapshot(db, row)
             assert request["resume_requires_parent"] and "input" not in request and saved_snapshot == {}
-            durable = str(db.execute("SELECT request,snapshot,payload FROM agent_runs").fetchall())
+            # sqlite3.Row's repr hides its values; inspect the actual columns.
+            durable = str([tuple(row) for row in db.execute("SELECT request,snapshot,payload FROM agent_runs")])
             durable += str([row[0] for row in db.execute("SELECT payload FROM agent_run_snapshots")])
         assert "PRIVATE-CRITIC-MATERIAL" not in durable
         process.terminate()  # Disposable owned worker; SIGTERM bypasses Python finally.
@@ -351,11 +365,11 @@ def test_private_phase_inputs_never_persist_after_worker_crash(team_runtime, tmp
     finally:
         if process.poll() is None:
             process.terminate()
-            process.wait(timeout=10)
-        if process.stdout:
-            process.stdout.close()
-        if process.stderr:
-            process.stderr.close()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=10)
 
 
 def test_composed_work_has_review_floor_and_large_input_cannot_bypass_planning():

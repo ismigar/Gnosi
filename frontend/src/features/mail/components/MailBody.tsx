@@ -293,6 +293,8 @@ export function MailBody({
       openBrowserWindow(source, '_blank', 'noopener,noreferrer');
     };
     let observedBody: HTMLElement | null = null;
+    let pendingDocument: Document | null = null;
+    let stopWaitingForDocument: (() => void) | undefined;
     const measure = (): void => {
       if (!observedBody || observedBody !== iframe.contentDocument?.body) return;
       const height = Math.max(observedBody.scrollHeight, Math.ceil(observedBody.getBoundingClientRect().height));
@@ -309,11 +311,28 @@ export function MailBody({
     const setupDocument = (): void => {
       try {
         const document = iframe.contentDocument;
-        if (!document?.body) return;
-        if (observedBody !== document.body) {
-          observer?.disconnect();
-          observedBody = document.body;
+        if (!document) return;
+        // srcdoc can expose a body before the parser has inserted all sender
+        // tables, inline styles and stylesheets. Do not mark that partial
+        // document as fitted: a later load can reuse the very same body.
+        if (document.readyState === 'loading') {
+          if (pendingDocument !== document) {
+            stopWaitingForDocument?.();
+            pendingDocument = document;
+            document.addEventListener('DOMContentLoaded', setupDocument, { once: true });
+            stopWaitingForDocument = () => { document.removeEventListener('DOMContentLoaded', setupDocument); };
+          }
+          return;
+        }
+        stopWaitingForDocument?.();
+        stopWaitingForDocument = undefined;
+        pendingDocument = null;
+        const body = document.querySelector('body');
+        if (!body) return;
+        if (observedBody !== body) {
           fitMailLayout(document);
+          observer?.disconnect();
+          observedBody = body;
           observer?.observe(iframe);
           for (const event of ['load', 'error', 'toggle'] as const) {
             recoveryCleanups.push(subscribeElementEvent(observedBody, event, measure, true));
@@ -376,6 +395,7 @@ export function MailBody({
       clearInterval(pollTimer);
       clearTimeout(stopPollTimer);
       observer?.disconnect();
+      stopWaitingForDocument?.();
       observedBody = null;
       unsubscribeLoad();
       recoveryCleanups.forEach((cleanup) => { cleanup(); });
