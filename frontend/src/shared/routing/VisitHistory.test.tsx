@@ -138,10 +138,10 @@ it('protects background work on keyboard and native history traversal until rele
   const render = (busy: boolean) => { act(() => {
     root.render(<MemoryRouter><VisitGuard><VisitProvider label="Mail"><Pending busy={busy} /></VisitProvider></VisitGuard></MemoryRouter>);
   }); };
-  const back = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true }));
+  const back = () => dispatchWindowEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true }));
   const pop = (idx: number) => {
     window.history.replaceState({ idx }, '');
-    window.dispatchEvent(new PopStateEvent('popstate', { state: { idx } }));
+    dispatchWindowEvent(new PopStateEvent('popstate', { state: { idx } }));
   };
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   try {

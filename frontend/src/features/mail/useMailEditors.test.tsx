@@ -1,3 +1,4 @@
+import { dispatchWindowEvent } from '../../shared/platform/browser-events';
 vi.mock('../../shared/notifications/toast', () => ({ toast: Object.assign(vi.fn(), { dismiss: vi.fn() }) }));
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -55,7 +56,7 @@ it('undoes a later archive before cancelling a queued send', async () => {
   const send = vi.fn();
   const archive = vi.fn();
   const release = registerSendUndo(1, send);
-  const undo = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, cancelable: true }));
+  const undo = () => dispatchWindowEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, cancelable: true }));
   try {
     offerMailUndo({ order: 2, label: 'Archive', undoLabel: 'Undo', undo: archive });
     undo();

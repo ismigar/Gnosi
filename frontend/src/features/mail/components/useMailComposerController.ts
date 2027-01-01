@@ -1,13 +1,10 @@
+import { useComposerInsertions } from './useComposerInsertions';
 import { registerSendUndo } from '../page/mailUndo';
 import { undoOrder } from '../mailChanges';
 import type { MailOperation } from '../useMailEditors';
-import { loadComposerCalendar, selectedSources } from './mailComposerCalendar';
 import { delayMailSend, type PendingMailSend } from './delayMailSend';
 import { currentRequestContext } from '../../../shared/api/request-context';
 import type { MailEditor } from '../editor/Mail/mailSchema';
-import type FullCalendar from '@fullcalendar/react';
-import { format } from 'date-fns';
-import { ca } from 'date-fns/locale';
 import {
   useCallback,
   useEffect,
@@ -43,8 +40,6 @@ import {
   mailSnippets,
 } from './mailComposerModel';
 import type {
-  MailAvailabilitySelection,
-  MailComposerCalendarData,
   MailComposerProps,
 } from './mailComposerTypes';
 
@@ -96,18 +91,11 @@ export function useMailComposerController({
     };
   }, []);
   const [aiGenerating, setAiGenerating] = useState(false);
-  const [showAvailability, setShowAvailability] = useState(false);
-  const [showSnippets, setShowSnippets] = useState(false);
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
-  const [calendarData, setCalendarData] = useState<MailComposerCalendarData>({
-    integrations: {},
-    pages: [],
-    tables: [],
-  });
-  const [, setCalendarTitle] = useState('');
   const editorRef = useRef<MailEditor | null>(null);
+  const insertions = useComposerInsertions(editorRef);
+  const { showAvailability, setShowAvailability, showSnippets, setShowSnippets } = insertions;
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const calendarRef = useRef<FullCalendar | null>(null);
   const draftIdRef = useRef(_draftId);
   const saving = useRef<Promise<boolean> | null>(null);
   const draftAccount = useRef(fromAccount?.smtp_email || fromAccount?.email);
@@ -137,7 +125,6 @@ export function useMailComposerController({
     [initialBody, quotedHtml, signatureHtml],
   );
   const snippets = useMemo(() => mailSnippets(t), [t]);
-  const selectedCalendarSources = useMemo(() => selectedSources(calendarData.pages), [calendarData.pages]);
 
   const [origin] = useState(() => JSON.stringify(currentRequestContext()));
   const report = useCallback((phase: MailOperation['phase'], pending?: PendingMailSend, error?: string) => {
@@ -392,51 +379,6 @@ export function useMailComposerController({
     }
   };
 
-  const fetchCalendarResources = useCallback(async (): Promise<void> => {
-    try {
-      setCalendarData(await loadComposerCalendar());
-    } catch (error) {
-      logError('mail-composer.calendar-resources', error);
-      toast.error(t('mail.calendar_load_error', 'Error loading the calendar'));
-    }
-  }, [t]);
-
-  const handleInsertAvailability = (): void => {
-    setShowAvailability(true);
-    if (calendarData.pages.length === 0) void fetchCalendarResources();
-  };
-
-  const insertEditorParagraph = (text: string): void => {
-    const editor = editorRef.current;
-    if (!editor) return;
-    editor.insertBlocks(
-      [{ type: 'paragraph', content: text }],
-      editor.getTextCursorPosition().block,
-      'after',
-    );
-  };
-
-  const handleSlotSelection = (selection: MailAvailabilitySelection): void => {
-    const start = format(
-      selection.start,
-      selection.allDay ? 'd MMMM' : 'd MMMM HH:mm',
-      { locale: ca },
-    );
-    const end = selection.end
-      ? format(selection.end, selection.allDay ? 'd MMMM' : 'HH:mm', { locale: ca })
-      : '';
-    insertEditorParagraph(selection.allDay
-      ? t('mail.availability_day', { date: start })
-      : t('mail.availability_range', { end, start }));
-    setShowAvailability(false);
-    toast.success(t('mail.availability_inserted'));
-  };
-
-  const handleInsertSnippet = (text: string): void => {
-    insertEditorParagraph(text);
-    setShowSnippets(false);
-  };
-
   const handleAIAssist = async (): Promise<void> => {
     if (aiGenerating) return;
     if (!hasComposerContent(body.replace(/&nbsp;|&#160;/gi, ' '), subject, '')) {
@@ -480,13 +422,13 @@ export function useMailComposerController({
   };
 
   return {
+    ...insertions,
     account,
     accounts,
     aiGenerating,
     attachFile,
     attachments,
     bcc,
-    calendarData,
     cc,
     editorInitialHtml,
     fromAccount,
@@ -494,38 +436,28 @@ export function useMailComposerController({
     handleCloseRequest,
     handleDiscard,
     handleFileSelect,
-    handleInsertAvailability,
-    handleInsertSnippet,
     handleRootKeyDown,
     handleSaveAndClose,
     handleSend,
-    handleSlotSelection,
     isReplyOrForward,
     mode,
     onClose,
     quotedHtml,
-    calendarRef,
     editorRef,
     fileInputRef,
     removeAttachment,
-    selectedCalendarSources,
     pendingSend,
     sending,
     setBcc,
     setBody,
-    setCalendarTitle,
     setCc,
     setFromAccount,
-    setShowAvailability,
     setShowCcBcc,
     setShowCloseConfirm,
-    setShowSnippets,
     setSubject,
     setTo,
-    showAvailability,
     showCcBcc,
     showCloseConfirm,
-    showSnippets,
     signatureHtml,
     snippets,
     subject,
