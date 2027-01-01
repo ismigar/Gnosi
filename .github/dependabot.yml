@@ -1,0 +1,66 @@
+version: 2
+updates:
+  # One shared pnpm lockfile covers frontend, desktop and end-to-end tests.
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      editor:
+        patterns: ["@tiptap/*", "@blocknote/*", "@mantine/*"]
+        update-types: [minor, patch]
+      javascript:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      javascript-security:
+        applies-to: security-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: "/extensions/web-publishing/renderer"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    groups:
+      renderer:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      renderer-security:
+        applies-to: security-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+  - package-ecosystem: uv
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      providers:
+        patterns: ["langchain*", "langsmith", "anthropic", "openai"]
+        update-types: [minor, patch]
+      python:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      python-security:
+        applies-to: security-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    groups:
+      actions:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      actions-security:
+        applies-to: security-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+  - package-ecosystem: gitsubmodule
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 1
