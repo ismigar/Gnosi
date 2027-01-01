@@ -62,6 +62,7 @@ const LEGACY_BROWSER_APPS: Readonly<Record<string, string>> = {
     '/literature': 'resources',
     '/notebooks': 'notebooks',
     '/websites': 'websites',
+    '/office': 'office',
 };
 
 export function activateVault(

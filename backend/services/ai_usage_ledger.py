@@ -70,6 +70,13 @@ def connect() -> Iterator[sqlite3.Connection]:
         db.execute("CREATE INDEX IF NOT EXISTS usage_calls_date ON usage_calls(created)")
         db.execute("CREATE INDEX IF NOT EXISTS usage_calls_scope ON usage_calls(workspace_id,user_id,created)")
         db.execute("CREATE TABLE IF NOT EXISTS usage_pricing (call_id TEXT PRIMARY KEY, details TEXT NOT NULL)")
+        db.execute("""CREATE TABLE IF NOT EXISTS usage_call_office (
+            call_id TEXT PRIMARY KEY,
+            department_id TEXT NOT NULL,
+            process_id TEXT NOT NULL DEFAULT '',
+            billing_mode TEXT NOT NULL DEFAULT 'api',
+            api_equivalent_cost_usd TEXT)""")
+        db.execute("CREATE INDEX IF NOT EXISTS usage_call_office_dept ON usage_call_office(department_id, billing_mode)")
         db.execute("""CREATE TABLE IF NOT EXISTS usage_legacy (
             period TEXT NOT NULL, provider TEXT NOT NULL, model_id TEXT NOT NULL,
             input_tokens INTEGER NOT NULL, output_tokens INTEGER NOT NULL,
@@ -117,7 +124,8 @@ def write_call(*, provider: str, model_id: str, input_tokens: int | None,
                duration_ms: float = 0, status: str = "completed",
                metadata: dict[str, str] | None = None, generation_id: str = "",
                settle_budget: bool = True, pricing_details: dict[str, Any] | None = None,
-               refine_budget: bool = False, measured_budget_cost: Decimal | None = None) -> bool:
+               refine_budget: bool = False, measured_budget_cost: Decimal | None = None,
+               api_equivalent_cost_usd: Any = None) -> bool:
     attribution = {**context_metadata(), **(metadata or {})}
     stamp = created if created is not None else time.time()
     cost = decimal_cost(cost_usd)
@@ -133,6 +141,26 @@ def write_call(*, provider: str, model_id: str, input_tokens: int | None,
             input_tokens, output_tokens, cached_tokens, reasoning_tokens,
             duration_ms, status, str(cost) if cost is not None else None,
             cost_source if cost is not None else "unknown"))
+        if cursor.rowcount:
+            dept_id = str(attribution.get("department_id") or "").strip()
+            if not dept_id:
+                try:
+                    from backend.services.agent_office_org import department_for_agent
+                    dept_id = department_for_agent(attribution["agent_id"], attribution["operation"])
+                except Exception:
+                    dept_id = "direction"
+            process_id = str(attribution.get("process_id") or "").strip()
+            billing_mode = (
+                "subscription" if cost_source == "subscription"
+                else ("local" if cost_source == "local" else "api")
+            )
+            equiv = decimal_cost(api_equivalent_cost_usd)
+            if equiv is None and cost is not None:
+                equiv = cost
+            db.execute(
+                "INSERT OR IGNORE INTO usage_call_office VALUES (?,?,?,?,?)",
+                (identifier, dept_id, process_id, billing_mode, str(equiv) if equiv is not None else None),
+            )
         if cursor.rowcount and generation_id:
             db.execute("INSERT OR IGNORE INTO usage_generations VALUES (?,?,?,?,NULL)",
                        (identifier, generation_id,

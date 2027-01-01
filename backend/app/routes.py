@@ -53,7 +53,9 @@ def register_routers(app: FastAPI) -> None:
     """Register routers in the exact legacy matching order."""
     from backend.services.agent_execution_scope import bind_request_scope
     from backend.domains.agent.routes.runs import router as runs_router
+    from backend.domains.agent.routes.office import router as office_router
     app.include_router(runs_router)
+    app.include_router(office_router)
     app.include_router(workspace_routes.router, tags=["Workspaces"])
     app.include_router(genograms_router)
 

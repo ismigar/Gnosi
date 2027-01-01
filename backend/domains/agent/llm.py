@@ -32,6 +32,9 @@ def _provider_is_available(
 
     if normalized in LOCAL_PROVIDERS:
         return True
+    if normalized in {"claude-cli", "codex-cli"}:
+        from backend.domains.agent.cli_subscription_llm import is_subscription_cli_available
+        return is_subscription_cli_available(normalized)
     return bool(resolve_provider_api_key(normalized, cfg))
 
 
@@ -267,6 +270,14 @@ def _construct_llm(
             return _groq_llm(model, api_key, base_url, timeout)
         if provider == "anthropic":
             return _anthropic_llm(model, api_key, timeout)
+        if provider in {"claude-cli", "codex-cli"}:
+            from backend.domains.agent.cli_subscription_llm import SubscriptionCliChatModel, assert_subscription_cli_allowed
+            assert_subscription_cli_allowed()
+            return SubscriptionCliChatModel(
+                provider=provider,  # type: ignore[arg-type]
+                model_name=model or ("sonnet" if provider == "claude-cli" else "o4-mini"),
+                timeout_seconds=float(timeout) if timeout is not None else 120.0,
+            )
         if provider in {"local", "generic", "lmstudio", "llama-cpp"} or base_url:
             return _generic_llm(provider, model, api_key, base_url, timeout)
         return _catalog_llm(provider, model, api_key, timeout)

@@ -5,6 +5,7 @@ export const applicationRouteLoaders = {
   composer: () => import('../features/social/ComposerPage'),
   media: () => import('../features/media/MediaCenter'),
   automations: () => import('../features/automations/SchedulerPage'),
+  office: () => import('../features/agent-office/AgentOfficePage'),
   notebooks: () => import('../features/notebooks/NotebooksPage'),
   mail: () => import('../features/mail/MailPage'),
   calendar: () => import('../features/calendar/CalendarPage'),

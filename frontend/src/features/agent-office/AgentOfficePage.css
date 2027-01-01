@@ -1,0 +1,441 @@
+.gnosi-office-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem 2rem;
+  min-height: 100%;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.gnosi-office-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.gnosi-office-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.gnosi-office-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 650;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.gnosi-office-subtitle {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.gnosi-office-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.gnosi-office-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+}
+
+.gnosi-office-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+}
+
+.gnosi-office-live-dot[data-connected="false"] {
+  background: #f59e0b;
+}
+
+.gnosi-office-mode-tabs,
+.gnosi-office-room-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.gnosi-office-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.8rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.gnosi-office-tab:hover {
+  color: var(--text-primary);
+  border-color: var(--accent-color, #3b82f6);
+}
+
+.gnosi-office-tab[aria-selected="true"],
+.gnosi-office-tab[data-active="true"] {
+  background: var(--accent-color, #3b82f6);
+  border-color: var(--accent-color, #3b82f6);
+  color: #ffffff;
+}
+
+.gnosi-office-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.2rem;
+  height: 1.2rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.gnosi-office-badge[data-tone="warn"] {
+  background: #f59e0b;
+  color: #111827;
+}
+
+.gnosi-office-badge[data-tone="active"] {
+  background: #10b981;
+  color: #06281c;
+}
+
+.gnosi-office-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (max-width: 1080px) {
+  .gnosi-office-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.gnosi-office-stage-card {
+  position: relative;
+  border-radius: 0.9rem;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  overflow: hidden;
+}
+
+.gnosi-office-stage-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--bg-tertiary, #111827);
+}
+
+.gnosi-office-stage-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  user-select: none;
+}
+
+.gnosi-office-desk-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.7rem;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  background: rgba(15, 23, 42, 0.86);
+  color: #f8fafc;
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  min-width: 112px;
+  max-width: 170px;
+  text-align: center;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.gnosi-office-desk-pin:hover,
+.gnosi-office-desk-pin:focus-visible {
+  transform: translate(-50%, -54%) scale(1.03);
+  border-color: var(--accent-color, #60a5fa);
+  outline: 2px solid var(--accent-color, #60a5fa);
+  outline-offset: 2px;
+}
+
+.gnosi-office-desk-pin[data-selected="true"] {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.35), 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+.gnosi-office-desk-pin[data-status="waiting_user"] {
+  border-color: #f59e0b;
+}
+
+.gnosi-office-desk-pin[data-status="working"] {
+  border-color: #22c55e;
+}
+
+.gnosi-office-desk-pin[data-status="suspended"] {
+  opacity: 0.65;
+  border-style: dashed;
+}
+
+.gnosi-office-pin-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.gnosi-office-pin-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  font-size: 0.68rem;
+  color: #cbd5e1;
+}
+
+.gnosi-office-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.gnosi-office-status-pill[data-status="working"] {
+  background: rgba(34, 197, 94, 0.2);
+  color: #4ade80;
+}
+
+.gnosi-office-status-pill[data-status="waiting_user"] {
+  background: rgba(245, 158, 11, 0.25);
+  color: #fbbf24;
+}
+
+.gnosi-office-status-pill[data-status="blocked"],
+.gnosi-office-status-pill[data-status="error"] {
+  background: rgba(239, 68, 68, 0.22);
+  color: #f87171;
+}
+
+.gnosi-office-status-pill[data-status="done"] {
+  background: rgba(56, 189, 248, 0.22);
+  color: #7dd3fc;
+}
+
+.gnosi-office-status-pill[data-status="idle"],
+.gnosi-office-status-pill[data-status="suspended"] {
+  background: rgba(148, 163, 184, 0.2);
+  color: #cbd5e1;
+}
+
+.gnosi-office-board-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(15, 23, 42, 0.78);
+  color: #f8fafc;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gnosi-office-stage-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--border-color);
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.gnosi-office-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.gnosi-office-panel {
+  border-radius: 0.85rem;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.gnosi-office-panel-title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 650;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.gnosi-office-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.85rem;
+}
+
+.gnosi-office-agent-card {
+  border-radius: 0.75rem;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gnosi-office-agent-card[data-selected="true"] {
+  border-color: var(--accent-color, #3b82f6);
+}
+
+.gnosi-office-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.gnosi-office-list-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.55rem;
+  border: 1px solid var(--border-color);
+  background: var(--bg-primary);
+  font-size: 0.82rem;
+}
+
+.gnosi-office-mention-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.gnosi-office-mention-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.gnosi-office-chip {
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+
+.gnosi-office-chip:hover {
+  color: var(--text-primary);
+  border-color: var(--accent-color, #3b82f6);
+}
+
+.gnosi-office-textarea {
+  width: 100%;
+  min-height: 68px;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.55rem;
+  border: 1px solid var(--border-color);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.84rem;
+  resize: vertical;
+}
+
+.gnosi-office-usage-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.75rem;
+}
+
+.gnosi-office-kpi {
+  border-radius: 0.75rem;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.gnosi-office-kpi-label {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.gnosi-office-kpi-value {
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.gnosi-office-bar-track {
+  height: 8px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--bg-primary);
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+}
+
+.gnosi-office-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent-color, #3b82f6);
+}

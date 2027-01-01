@@ -14,6 +14,7 @@ export const applicationRouteLoaders = {
   composer: async () => (await routes()).composer(),
   media: async () => (await routes()).media(),
   automations: async () => (await routes()).automations(),
+  office: async () => (await routes()).office(),
   notebooks: async () => (await routes()).notebooks(),
   mail: async () => (await routes()).mail(),
   calendar: async () => (await routes()).calendar(),

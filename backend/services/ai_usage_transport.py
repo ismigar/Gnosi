@@ -269,6 +269,13 @@ class UsageCallback(BaseCallbackHandler):
             # Estimates use the route's tariff frozen at invocation time, never
             # a native vendor's tariff inferred from an OpenRouter model prefix.
             cost, source = price(self.provider, model, tokens, raw, state.get("rates"))
+            api_equivalent_cost = None
+            if self.provider in {"claude-cli", "codex-cli"}:
+                from backend.domains.agent.cli_subscription_llm import estimate_api_equivalent_usd
+                api_equivalent_cost = estimate_api_equivalent_usd(
+                    self.provider, model, tokens.get("input_tokens"), tokens.get("output_tokens")
+                )
+                cost, source = Decimal(0), "subscription"
             from backend.services.openai_usage_pricing import measured
             provider_tokens = normalize(raw, {})
             pricing = measured(self.provider, model, provider_tokens, raw, state.get("rates"),
@@ -296,7 +303,7 @@ class UsageCallback(BaseCallbackHandler):
                 status="cancelled" if isinstance(error, BaseException) and (type(error).__name__ in {"CancelledError", "AgentTurnCancelled"}) else "failed" if error is not None else "completed",
                 metadata=state["attribution"], generation_id=generation_id, settle_budget=not defer_budget,
                 pricing_details=pricing, refine_budget=pricing is not None and state["reading_budget_active"],
-                measured_budget_cost=measured_budget_cost)
+                measured_budget_cost=measured_budget_cost, api_equivalent_cost_usd=api_equivalent_cost)
             funding_confirmed = False
             if added and defer_budget and self.provider == 'openrouter':
                 from backend.services.ai_usage_openrouter import budget_cost

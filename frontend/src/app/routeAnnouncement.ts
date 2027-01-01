@@ -11,6 +11,7 @@ const APP_ANNOUNCEMENT_LABELS: Readonly<Record<string, readonly [string, string]
   planning: ['sidebar.nav_planning', 'Planning'],
   resources: ['sidebar.nav_literature', 'Literature Search'],
   automations: ['scheduler.title', 'Scheduler'],
+  office: ['sidebar.nav_office', 'Agentic Office'],
 };
 
 // Keep legacy prefix fallbacks after the canonical app lookup. All other

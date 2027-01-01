@@ -78,6 +78,8 @@ def create(run: AgentRun, scope: ExecutionScope, request: dict[str, Any], snapsh
             run.run_id, scope.user_id, scope.workspace_id, scope.vault_path,
             run.model_dump_json(), json.dumps({**request, **worker_identity()}), json.dumps({"_snapshot_ref": digest}),
         ))
+    from backend.services.agent_office_state import notify_office_change
+    notify_office_change(scope.workspace_id)
 
 
 def _podcast_busy(db: sqlite3.Connection, vault_path: str, exclude_run_id: str = "") -> bool:
@@ -182,6 +184,8 @@ def update(scope: ExecutionScope, run_id: str, *, check_cancellation: bool = Fal
     if changes.get("status") in {"running", "resuming"} and old.trace_state in {"expired", "deleted"}:
         from backend.services.agent_execution_trace import append
         append(scope, run_id, "trace.restarted", {"previous_trace_state": old.trace_state})
+    from backend.services.agent_office_state import notify_office_change
+    notify_office_change(scope.workspace_id)
     return run
 
 

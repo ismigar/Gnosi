@@ -20,6 +20,7 @@ const SocialDashboard = lazy(applicationRouteLoaders.social);
 const ComposerPage = lazy(applicationRouteLoaders.composer);
 const MediaCenter = lazy(applicationRouteLoaders.media);
 const SchedulerPage = lazy(applicationRouteLoaders.automations);
+const AgentOfficePage = lazy(applicationRouteLoaders.office);
 const NotebooksPage = lazy(applicationRouteLoaders.notebooks);
 const MailPage = lazy(applicationRouteLoaders.mail);
 const CalendarPage = lazy(applicationRouteLoaders.calendar);
@@ -112,6 +113,7 @@ export function ApplicationRoutes() {
           <Route path="/:vaultHandle/reader/*" element={<VaultRouteScope><PluginRoute pluginId="feeds-reader"><ReaderDashboard /></PluginRoute></VaultRouteScope>} />
           <Route path="/:vaultHandle/mail/*" element={<VaultRouteScope><PluginRoute pluginId="mail"><MailPage key={notificationKey} navigationState={state} /></PluginRoute></VaultRouteScope>} />
           <Route path="/:vaultHandle/automations/*" element={<VaultRouteScope><PluginRoute pluginId="automations"><SchedulerPage /></PluginRoute></VaultRouteScope>} />
+          <Route path="/:vaultHandle/office/*" element={<VaultRouteScope><PluginRoute pluginId="ai-platform"><AgentOfficePage /></PluginRoute></VaultRouteScope>} />
           <Route path="/:vaultHandle/social/compose/*" element={<VaultRouteScope><PluginRoute pluginId="social-publishing"><ComposerPage /></PluginRoute></VaultRouteScope>} />
           <Route path="/:vaultHandle/social/*" element={<VaultRouteScope><PluginRoute pluginId="social-publishing"><SocialDashboard /></PluginRoute></VaultRouteScope>} />
           <Route path="/:vaultHandle/media/*" element={<VaultRouteScope><PluginRoute pluginId="social-publishing"><MediaCenter /></PluginRoute></VaultRouteScope>} />

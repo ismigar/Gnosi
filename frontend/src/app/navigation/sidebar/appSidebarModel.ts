@@ -1,5 +1,6 @@
 import {
     BookOpen,
+    Building2,
     Calendar,
     CalendarRange,
     FileText,
@@ -39,4 +40,5 @@ export const APP_SIDEBAR_ITEMS: readonly SidebarNavItem[] = [
     { to: '/media', icon: ImageIcon, labelKey: 'sidebar.nav_media', shortcut: 'Ctrl 8', pluginId: 'social-publishing' },
     { to: '/planning', icon: CalendarRange, labelKey: 'sidebar.nav_planning', shortcut: '', pluginId: 'project-planning' },
     { to: '/websites', icon: Globe, labelKey: 'websites.title', shortcut: '', pluginId: 'web-publishing' },
+    { to: '/office', icon: Building2, labelKey: 'sidebar.nav_office', shortcut: '', pluginId: 'ai-platform' },
 ];
