@@ -252,6 +252,12 @@ def patch_card(card: str, data: Row) -> str:
                 + escape(item["value"])
                 + (";;;;" if prop == "ADR" else "")
             )
+    _patch_scalar_fields(lines, additions, data)
+    pos = lines.index("END:VCARD")
+    return "\r\n".join(lines[:pos] + additions + lines[pos:]) + "\r\n"
+
+
+def _patch_scalar_fields(lines: list[str], additions: list[str], data: Row) -> None:
     for field, prop in (
         ("name", "FN"),
         ("name", "N"),
@@ -270,8 +276,6 @@ def patch_card(card: str, data: Row) -> str:
                 break
         else:
             additions.append(prop + ":" + value)
-    pos = lines.index("END:VCARD")
-    return "\r\n".join(lines[:pos] + additions + lines[pos:]) + "\r\n"
 
 
 def merge_inbound(field: str, previous: list[Row], incoming: list[Row]) -> list[Row]:

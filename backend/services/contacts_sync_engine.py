@@ -352,6 +352,49 @@ class ContactsSyncEngine:
             .all()
         )
 
+    def _create_remote(
+        self, provider: BaseContactsProvider, change: ContactChange, contact: Contact, after: dict[str, Any]
+    ) -> None:
+        if self.inventory is None or self.inventory.matches(after):
+            raise ValueError("Ambiguous existing contact")
+        # A timeout after creation must not trigger a second POST.
+        change.operation = "uncertain"
+        self.db.commit()
+        created = provider.create_contact(after) or {}
+        resource = created.get("resourceName") or created.get("href")
+        if not resource:
+            raise ValueError("Missing new identity")
+        self.inventory.add(resource, after)
+        contact.google_resource_name = resource
+
+
+    @staticmethod
+    def _apply_remote_fields(contact: Contact, parsed: dict[str, Any]) -> None:
+        for field in (*SCALARS, "photo_url"):
+            if parsed.get(field):
+                if (
+                    field == "company"
+                    and (contact.company or "").rstrip(";") == parsed[field]
+                ):
+                    continue
+                setattr(contact, field, parsed[field])
+        for field, single in MULTI.items():
+            if parsed.get(field):
+                items = merge_inbound(
+                    field,
+                    entries(
+                        {
+                            single: getattr(contact, single),
+                            field: json.loads(getattr(contact, field) or "[]"),
+                        },
+                        field,
+                    ),
+                    parsed[field],
+                )
+                setattr(contact, field, json.dumps(items))
+                setattr(contact, single, items[0]["value"])
+        contact.last_synced_at = datetime.now(timezone.utc)
+
     def sync_gnosi_to_remote(
         self, contact_id: str | None = None, *, pulled: bool = False
     ) -> dict[str, Any]:
@@ -394,17 +437,7 @@ class ContactsSyncEngine:
                         raise ValueError("Contact identity changed")
                     after = snapshot(contact)
                     if change.operation == "create":
-                        if self.inventory is None or self.inventory.matches(after):
-                            raise ValueError("Ambiguous existing contact")
-                        # A timeout after creation must not trigger a second POST.
-                        change.operation = "uncertain"
-                        self.db.commit()
-                        created = self.provider.create_contact(after) or {}
-                        resource = created.get("resourceName") or created.get("href")
-                        if not resource:
-                            raise ValueError("Missing new identity")
-                        self.inventory.add(resource, after)
-                        contact.google_resource_name = resource
+                        self._create_remote(self.provider, change, contact, after)
                         action = "created"
                     elif change.operation == "update" and change.resource:
                         original = json.loads(change.original)
@@ -521,30 +554,7 @@ class ContactsSyncEngine:
                             )
                             self.db.add(contact)
                         linked[rid] = contact
-                    for field in (*SCALARS, "photo_url"):
-                        if parsed.get(field):
-                            if (
-                                field == "company"
-                                and (contact.company or "").rstrip(";") == parsed[field]
-                            ):
-                                continue
-                            setattr(contact, field, parsed[field])
-                    for field, single in MULTI.items():
-                        if parsed.get(field):
-                            items = merge_inbound(
-                                field,
-                                entries(
-                                    {
-                                        single: getattr(contact, single),
-                                        field: json.loads(getattr(contact, field) or "[]"),
-                                    },
-                                    field,
-                                ),
-                                parsed[field],
-                            )
-                            setattr(contact, field, json.dumps(items))
-                            setattr(contact, single, items[0]["value"])
-                    contact.last_synced_at = datetime.now(timezone.utc)
+                    self._apply_remote_fields(contact, parsed)
                     results["updated" if contact.id else "imported"] += 1
                 self.db.commit()
             except Exception as exc:
