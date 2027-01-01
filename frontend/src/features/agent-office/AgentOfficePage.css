@@ -547,3 +547,102 @@
   background: #38bdf8;
 }
 
+.gnosi-office-org-scroll {
+  width: 100%;
+  overflow: auto;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border-color);
+  background:
+    radial-gradient(circle, var(--border-color) 1px, transparent 1px) 0 0 / 22px 22px,
+    var(--bg-primary);
+}
+
+.gnosi-office-org-canvas {
+  position: relative;
+  user-select: none;
+}
+
+.gnosi-office-org-svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.gnosi-office-org-node {
+  position: absolute;
+  border-radius: 0.75rem;
+  border: 1.5px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  padding: 0.55rem 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  cursor: grab;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.14);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.gnosi-office-org-node:active {
+  cursor: grabbing;
+}
+
+.gnosi-office-org-node[data-selected="true"] {
+  border-color: var(--accent-color, #3b82f6);
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25), 0 8px 20px rgba(0, 0, 0, 0.2);
+}
+
+.gnosi-office-org-node[data-linking="true"] {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.3);
+}
+
+.gnosi-office-org-node-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.gnosi-office-org-node-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gnosi-office-org-node-meta {
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gnosi-office-org-node-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem;
+}
+
+.gnosi-office-org-select {
+  width: 100%;
+  font-size: 0.68rem;
+  padding: 0.18rem 0.3rem;
+  border-radius: 0.35rem;
+  border: 1px solid var(--border-color);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.gnosi-office-org-node-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+

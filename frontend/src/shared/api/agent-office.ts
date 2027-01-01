@@ -98,6 +98,26 @@ export interface OfficeDepartmentSummary {
   readonly monthly_calls: number;
 }
 
+export interface OfficeNodePosition {
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface OfficeDepartmentOverridePayload {
+  readonly id: RoomId;
+  readonly name?: string;
+  readonly director_id?: string;
+  readonly member_ids?: readonly string[];
+  readonly vault_scope?: readonly string[];
+  readonly budget_monthly_eur?: number | null;
+}
+
+export interface OfficeOrgUpdatePayload {
+  readonly departments: readonly OfficeDepartmentOverridePayload[];
+  readonly reports_to?: Readonly<Record<string, string>>;
+  readonly node_positions?: Readonly<Record<string, OfficeNodePosition>>;
+}
+
 export interface OfficeSnapshot {
   readonly protocol_version: number;
   readonly workspace_id: string;
@@ -106,6 +126,8 @@ export interface OfficeSnapshot {
   readonly generated_at: number;
   readonly revision: string;
   readonly departments: readonly OfficeDepartmentSummary[];
+  readonly reports_to: Readonly<Record<string, string>>;
+  readonly node_positions: Readonly<Record<string, OfficeNodePosition>>;
   readonly attention_items: readonly OfficeAttentionItem[];
   readonly active_chains: number;
   readonly total_working: number;
@@ -271,4 +293,14 @@ export async function extractOfficeArtifacts(text: string): Promise<OfficeArtifa
   });
   if (!res.ok) return [];
   return (await res.json()) as OfficeArtifactRef[];
+}
+
+export async function updateOfficeOrg(payload: OfficeOrgUpdatePayload): Promise<void> {
+  const res = await transportFetch('/api/agent/office/org', {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { ...officeHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(`Failed to save office hierarchy (${res.status})`);
 }

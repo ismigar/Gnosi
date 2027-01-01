@@ -10797,6 +10797,21 @@
     "configure_agent": "Configurar",
     "open_models_budget": "Models i pressupost",
     "open_detailed_consumption": "Detall i CSV",
-    "open_skills_settings": "Habilitats"
+    "open_skills_settings": "Habilitats",
+    "view_hierarchy": "Jerarquia",
+    "org_title": "Organigrama interactiu d'agents",
+    "org_subtitle": "Arrossega els agents per ordenar l'organigrama, connecta supervisors o canvia'ls de sala. En desar se sincronitzen els equips governats.",
+    "org_linking_hint": "Fes clic en un altre agent per assignar-lo sota {{parent}}, o prem Cancel·lar.",
+    "org_auto_layout": "Ordenar automàticament",
+    "org_save": "Desar jerarquia",
+    "org_saved": "Jerarquia i assignacions d'equip desades.",
+    "org_save_error": "No s'ha pogut desar la jerarquia.",
+    "org_cycle_error": "No es pot crear un bucle jeràrquic circular.",
+    "org_room_label": "Departament de {{name}}",
+    "org_reports_to_label": "Supervisor de {{name}}",
+    "org_no_supervisor": "Nivell superior (sense supervisor)",
+    "org_add_subordinate": "Connectar subordinat",
+    "org_make_director": "Fer director de sala",
+    "open_from_settings": "Organigrama visual a l'Oficina agèntica"
   }
 }

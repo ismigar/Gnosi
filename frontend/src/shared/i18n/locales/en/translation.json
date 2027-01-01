@@ -10730,6 +10730,21 @@
     "configure_agent": "Configure",
     "open_models_budget": "Models & budget",
     "open_detailed_consumption": "Detailed log & CSV",
-    "open_skills_settings": "Skills"
+    "open_skills_settings": "Skills",
+    "view_hierarchy": "Hierarchy",
+    "org_title": "Interactive Agent Hierarchy",
+    "org_subtitle": "Drag agents to arrange the org chart, link supervisors, or reassign rooms. Saving syncs governed AgentTeams.",
+    "org_linking_hint": "Click another agent card to assign them under {{parent}}, or click Cancel.",
+    "org_auto_layout": "Auto-arrange",
+    "org_save": "Save hierarchy",
+    "org_saved": "Hierarchy and team assignments saved.",
+    "org_save_error": "Could not save hierarchy.",
+    "org_cycle_error": "Cannot create a circular reporting loop.",
+    "org_room_label": "Department for {{name}}",
+    "org_reports_to_label": "Supervisor for {{name}}",
+    "org_no_supervisor": "Top level (no supervisor)",
+    "org_add_subordinate": "Connect subordinate",
+    "org_make_director": "Make room director",
+    "open_from_settings": "Visual hierarchy in Agentic Office"
   }
 }

@@ -119,6 +119,8 @@ class OfficeSnapshot(BaseModel):
     generated_at: float
     revision: str
     departments: list[OfficeDepartmentSummary] = Field(default_factory=list)
+    reports_to: dict[str, str] = Field(default_factory=dict)
+    node_positions: dict[str, dict[str, float]] = Field(default_factory=dict)
     attention_items: list[OfficeAttentionItem] = Field(default_factory=list)
     active_chains: int = 0
     total_working: int = 0
@@ -572,6 +574,7 @@ def build_office_snapshot(scope: ExecutionScope) -> OfficeSnapshot:
                 for d in departments_summary
             ],
             "attention": [(item.id, item.kind) for item in attention_items],
+            "reports_to": sorted(org.reports_to.items()),
             "chains": len(chains),
             "cost": round(total_cost_usd, 4),
         },
@@ -586,6 +589,8 @@ def build_office_snapshot(scope: ExecutionScope) -> OfficeSnapshot:
         generated_at=now,
         revision=revision,
         departments=departments_summary,
+        reports_to=org.reports_to,
+        node_positions={k: v.model_dump() for k, v in org.node_positions.items()},
         attention_items=attention_items,
         active_chains=len(chains),
         total_working=total_working,

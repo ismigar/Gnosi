@@ -5,7 +5,7 @@ import { TEAM_SKILL, changeTeamPrincipal } from '../../../shared/ai/agentTeams';
 import { AgentTeamSetup } from './AgentTeamSetup';
 import { AgentModelRecommendation } from './AgentModelRecommendation';
 import { AIAgentForm } from './AIAgentForm';
-import { Bot, Clock3 } from 'lucide-react';
+import { Bot, Clock3, Network } from 'lucide-react';
 import { IconRenderer } from '../../../shared/ui/previews/IconRenderer';
 import { InlineEditorPlacement } from '../../../shared/ui/settings/SettingsPrimitives';
 import { Plus } from 'lucide-react';
@@ -19,7 +19,7 @@ import { toast } from '../../../shared/notifications/toast';
 import type { AgentDraft, SettingsAgent } from './types';
 import type { SettingsController } from './useGlobalSettingsController';
 
-type Props = { focusedProfileId?: string; onOpenActivity?: () => void; onSelectSkill?: (id: string) => void; context: Pick<SettingsController, 'agentEditorTarget' | 'aiRegistry' | 'aiResources' | 'draft' | 'editingAgent' | 'handleDeleteAIAgent' | 'setAgentEditorTarget' | 'setDraft' | 'setEditingAgent' | 't' | 'tn'> };
+type Props = { focusedProfileId?: string; onOpenActivity?: () => void; onOpenOfficeHierarchy?: () => void; onSelectSkill?: (id: string) => void; context: Pick<SettingsController, 'agentEditorTarget' | 'aiRegistry' | 'aiResources' | 'draft' | 'editingAgent' | 'handleDeleteAIAgent' | 'setAgentEditorTarget' | 'setDraft' | 'setEditingAgent' | 't' | 'tn'> };
 
 function mergeProfile(current: SettingsAgent, updated: AgentDraft): SettingsAgent {
   return { ...current, ...updated, id: current.id, enabled: true, team: current.team,
@@ -28,7 +28,7 @@ function mergeProfile(current: SettingsAgent, updated: AgentDraft): SettingsAgen
   };
 }
 
-export function AgentsPanel({ context, onSelectSkill, onOpenActivity, focusedProfileId }: Props) {
+export function AgentsPanel({ context, onSelectSkill, onOpenActivity, onOpenOfficeHierarchy, focusedProfileId }: Props) {
   const { agentEditorTarget, aiRegistry, aiResources, draft, editingAgent, handleDeleteAIAgent, setAgentEditorTarget, setDraft, setEditingAgent, t } = context;
   const principal = principalAssistant(draft.ai.agents, draft.ai.active_agent_id);
   const teamListKey = JSON.stringify([principal?.id, draft.ai.agents.filter(isSuspendedPluginProfile).map(agent => agent.id).sort()]);
@@ -182,7 +182,10 @@ export function AgentsPanel({ context, onSelectSkill, onOpenActivity, focusedPro
     <p className="settings-desc">{t('settings.ai.assistant.principal_help')}</p>
     <p className="settings-desc">{t('settings.ai.assistant.recommendation_help')}</p>
     {principal && isSuspendedPluginProfile(principal) && <p role="status">{t('settings.ai.assistant.principal_plugin_suspended', { name: profileDisplayName(principal, t) })}</p>}
-    {(!editingAgent || editingAgent.id) && <div style={{ display: 'flex', justifyContent: 'flex-end', marginBlock: '16px' }}>
+    {(!editingAgent || editingAgent.id) && <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '10px', marginBlock: '16px' }}>
+      {onOpenOfficeHierarchy && <button type="button" className="btn-gnosi btn-gnosi-secondary" onClick={onOpenOfficeHierarchy}>
+        <Network size={16} />{t('office.open_from_settings', 'Visual hierarchy in Agentic Office')}
+      </button>}
       <button type="button" className="btn-gnosi btn-gnosi-primary" onClick={() => { setAgentEditorTarget(null); setEditingAgent({}); }}>
         <Plus size={16} />{t(draft.ai.agents.length ? 'settings.ai.assistant.create_profile' : 'settings.ai.assistant.setup')}
       </button>

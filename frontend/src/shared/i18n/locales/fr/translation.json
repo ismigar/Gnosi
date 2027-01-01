@@ -10798,6 +10798,21 @@
     "configure_agent": "Configurer",
     "open_models_budget": "Modèles et budget",
     "open_detailed_consumption": "Détail et CSV",
-    "open_skills_settings": "Compétences"
+    "open_skills_settings": "Compétences",
+    "view_hierarchy": "Hiérarchie",
+    "org_title": "Organigramme interactif des agents",
+    "org_subtitle": "Glissez les agents pour organiser l'organigramme, liez les superviseurs ou changez leur salle. L'enregistrement synchronise les équipes gouvernées.",
+    "org_linking_hint": "Cliquez sur un autre agent pour le placer sous {{parent}}, ou cliquez sur Annuler.",
+    "org_auto_layout": "Réorganiser",
+    "org_save": "Enregistrer la hiérarchie",
+    "org_saved": "Hiérarchie et équipes enregistrées.",
+    "org_save_error": "Impossible d'enregistrer la hiérarchie.",
+    "org_cycle_error": "Impossible de créer une boucle hiérarchique circulaire.",
+    "org_room_label": "Département de {{name}}",
+    "org_reports_to_label": "Superviseur de {{name}}",
+    "org_no_supervisor": "Niveau supérieur (sans superviseur)",
+    "org_add_subordinate": "Connecter un subordonné",
+    "org_make_director": "Nommer directeur de salle",
+    "open_from_settings": "Organigramme visuel dans le Bureau agentique"
   }
 }

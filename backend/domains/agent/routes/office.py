@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from backend.services.agent_execution_scope import bind_request_scope, current_scope
 from backend.services.agent_office_org import (
     OfficeDepartmentOverride,
+    OfficeNodePosition,
     OfficeOrgConfig,
     OfficeProcessRef,
     RoomId,
@@ -46,6 +47,8 @@ router = APIRouter(
 class OfficeOrgUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     departments: list[OfficeDepartmentOverride] = Field(default_factory=list, max_length=12)
+    reports_to: dict[str, str] | None = None
+    node_positions: dict[str, OfficeNodePosition] | None = None
 
 
 @router.get("", response_model=OfficeSnapshot)
@@ -75,11 +78,16 @@ async def get_office_org() -> OfficeOrgConfig:
 
 @router.put("/org", response_model=OfficeOrgConfig)
 async def update_office_org(payload: OfficeOrgUpdateRequest) -> OfficeOrgConfig:
-    """Persist admin-reviewed department overrides (director, members, budget, vault scope)."""
+    """Persist admin-reviewed department overrides, hierarchy edges, and canvas positions."""
     scope = current_scope()
     if scope.role not in {"admin", "owner"}:
         raise HTTPException(status_code=403, detail="agent_office_admin_required")
-    updated = await asyncio.to_thread(save_office_org_overrides, payload.departments)
+    updated = await asyncio.to_thread(
+        save_office_org_overrides,
+        payload.departments,
+        reports_to=payload.reports_to,
+        node_positions=payload.node_positions,
+    )
     notify_office_change(scope.workspace_id)
     return updated
 

@@ -9,10 +9,11 @@ import {
   LayoutGrid,
   Lock,
   MessageSquare,
+  Network,
   Send,
   Settings,
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   extractOfficeArtifacts,
@@ -33,6 +34,7 @@ import { emitAppEvent } from '../../shared/platform/app-events';
 import { vaultPath } from '../../shared/routing/vaultRouting';
 import { RefreshButton } from '../../shared/ui/actions/RefreshButton';
 import { IsometricRoomStage, providerBadgeLabel, statusLabel } from './IsometricRoomStage';
+import { OfficeOrgChart } from './OfficeOrgChart';
 import { OfficeUsagePanel } from './OfficeUsagePanel';
 import {
   translateAgentRole,
@@ -43,19 +45,24 @@ import {
 } from './officeI18n';
 import './AgentOfficePage.css';
 
-type OfficeViewMode = 'isometric' | 'grid' | 'usage';
+type OfficeViewMode = 'isometric' | 'hierarchy' | 'grid' | 'usage';
 type ActiveRoomSelection = 'all' | RoomId;
 
 export default function AgentOfficePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [snapshot, setSnapshot] = useState<OfficeSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [streamConnected, setStreamConnected] = useState(false);
 
-  const [viewMode, setViewMode] = useState<OfficeViewMode>('isometric');
+  const [viewMode, setViewMode] = useState<OfficeViewMode>(() => {
+    const requested = new URLSearchParams(location.search).get('view');
+    if (requested === 'hierarchy' || requested === 'grid' || requested === 'usage') return requested;
+    return 'isometric';
+  });
   const [activeRoom, setActiveRoom] = useState<ActiveRoomSelection>('all');
   const [selectedAgentId, setSelectedAgentId] = useState('');
 
@@ -267,6 +274,16 @@ export default function AgentOfficePage() {
             <button
               type="button"
               role="tab"
+              aria-selected={viewMode === 'hierarchy'}
+              className="gnosi-office-tab"
+              onClick={() => setViewMode('hierarchy')}
+            >
+              <Network size={15} aria-hidden="true" />
+              <span>{t('office.view_hierarchy', 'Hierarchy')}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
               aria-selected={viewMode === 'grid'}
               className="gnosi-office-tab"
               onClick={() => setViewMode('grid')}
@@ -307,7 +324,7 @@ export default function AgentOfficePage() {
         </div>
       ) : null}
 
-      {snapshot && viewMode !== 'usage' ? (
+      {snapshot && viewMode !== 'usage' && viewMode !== 'hierarchy' ? (
         <nav className="gnosi-office-room-tabs" role="tablist" aria-label={t('office.rooms_nav', 'Office rooms')}>
           <button
             type="button"
@@ -369,7 +386,20 @@ export default function AgentOfficePage() {
         />
       ) : null}
 
-      {viewMode !== 'usage' && currentDepartment && snapshot ? (
+      {viewMode === 'hierarchy' && snapshot ? (
+        <OfficeOrgChart
+          snapshot={snapshot}
+          selectedAgentId={selectedAgent?.agent_id ?? ''}
+          onSelectAgent={(agent) => {
+            setActiveRoom(agent.department_id);
+            handleSelectAgent(agent);
+          }}
+          onOpenAgentSettings={handleOpenAgentSettings}
+          onSaved={() => { void loadSnapshot(); }}
+        />
+      ) : null}
+
+      {viewMode !== 'usage' && viewMode !== 'hierarchy' && currentDepartment && snapshot ? (
         <div className="gnosi-office-layout">
           <div>
             {activeRoom === 'all' && viewMode === 'isometric' ? (

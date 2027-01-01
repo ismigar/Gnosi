@@ -1,4 +1,5 @@
 import { SettingsLink } from '../../../shared/routing/SettingsLink';
+import { vaultPath } from '../../../shared/routing/vaultRouting';
 import { useVisitState } from '../../../shared/routing/visits';
 import { useContext, useEffect, useEffectEvent, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -28,6 +29,11 @@ export function AiPanel({ context, focusedProfileId }: Props) {
   const [returnToProfile, setReturnToProfile] = useState(false);
   const openActivity = (tab = 'schedulers') => {
     const path = tab === 'history' ? '/dashboard?tab=history' : context.activityPath;
+    if (open) open(path);
+    else void handleClose().then(() => navigate(path));
+  };
+  const openOfficeHierarchy = () => {
+    const path = `${vaultPath('office')}?view=hierarchy`;
     if (open) open(path);
     else void handleClose().then(() => navigate(path));
   };
@@ -75,7 +81,7 @@ export function AiPanel({ context, focusedProfileId }: Props) {
     {aiSection === 'models' && <div style={{ height: '30px' }} />}
 
     <div hidden={aiSection !== 'agents'}>
-      <AgentsPanel focusedProfileId={focusedProfileId} context={context} onOpenActivity={() => { openActivity(); }} onSelectSkill={id => { setReturnToProfile(true); setSelectedSkill(id); setAiSection('skills'); }} />
+      <AgentsPanel focusedProfileId={focusedProfileId} context={context} onOpenActivity={() => { openActivity(); }} onOpenOfficeHierarchy={openOfficeHierarchy} onSelectSkill={id => { setReturnToProfile(true); setSelectedSkill(id); setAiSection('skills'); }} />
     </div>
 
     {aiSection === 'skills' && returnToProfile && <button

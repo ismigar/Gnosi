@@ -10797,6 +10797,21 @@
     "configure_agent": "Configurar",
     "open_models_budget": "Modelos y presupuesto",
     "open_detailed_consumption": "Detalle y CSV",
-    "open_skills_settings": "Habilidades"
+    "open_skills_settings": "Habilidades",
+    "view_hierarchy": "Jerarquía",
+    "org_title": "Organigrama interactivo de agentes",
+    "org_subtitle": "Arrastra los agentes para ordenar el organigrama, conecta supervisores o cámbialos de sala. Al guardar se sincronizan los equipos gobernados.",
+    "org_linking_hint": "Haz clic en otro agente para asignarlo bajo {{parent}}, o pulsa Cancelar.",
+    "org_auto_layout": "Ordenar automáticamente",
+    "org_save": "Guardar jerarquía",
+    "org_saved": "Jerarquía y asignaciones de equipo guardadas.",
+    "org_save_error": "No se pudo guardar la jerarquía.",
+    "org_cycle_error": "No se puede crear un bucle jerárquico circular.",
+    "org_room_label": "Departamento de {{name}}",
+    "org_reports_to_label": "Supervisor de {{name}}",
+    "org_no_supervisor": "Nivel superior (sin supervisor)",
+    "org_add_subordinate": "Conectar subordinado",
+    "org_make_director": "Hacer director de sala",
+    "open_from_settings": "Organigrama visual en la Oficina agéntica"
   }
 }

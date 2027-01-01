@@ -128,6 +128,30 @@ def test_custom_user_agents_auto_assigned_to_rooms(monkeypatch: pytest.MonkeyPat
     assert all(a.slot is not None for d in snap.departments for a in d.agents)
 
 
+def test_hierarchy_cycle_breaking_and_team_sync() -> None:
+    from backend.services.agent_office_org import _break_hierarchy_cycles, load_office_org
+
+    # Cycle A -> B -> A must be broken cleanly while valid chain C -> B -> principal stays intact.
+    cleaned = _break_hierarchy_cycles(
+        {"a": "b", "b": "a", "c": "d", "d": "principal", "self": "self"},
+        "principal",
+    )
+    assert "self" not in cleaned
+    assert not (cleaned.get("a") == "b" and cleaned.get("b") == "a")
+    assert cleaned["c"] == "d" and cleaned["d"] == "principal"
+
+    org = load_office_org({
+        "active_agent_id": "principal",
+        "agents": [
+            {"id": "principal", "name": "Principal", "enabled": True},
+            {"id": "builtin.mail.default", "name": "Mail", "enabled": True},
+            {"id": "builtin.calendar.default", "name": "Meetings", "enabled": True},
+        ],
+    })
+    assert org.reports_to["builtin.mail.default"] == "principal"
+    assert org.reports_to["builtin.calendar.default"] == "builtin.mail.default"
+
+
 def test_workspace_snapshot_masks_personal_data_for_other_users(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     vault = _patch_env(monkeypatch, tmp_path, gnosi_mode="org")
     alice = _scope(vault, user_id="u-alice", role="editor")
