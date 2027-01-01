@@ -10722,6 +10722,10 @@
       "director_default": "Director",
       "explicit_mentions": "Mention",
       "room_broadcast": "Full room"
-    }
+    },
+    "whole_office": "Whole office",
+    "whole_office_aria": "Whole office floorplan",
+    "enter_room": "Open {{room}}",
+    "open_room": "Open room"
   }
 }

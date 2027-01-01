@@ -10790,6 +10790,10 @@
       "director_default": "Directeur",
       "explicit_mentions": "Mention",
       "room_broadcast": "Toute la salle"
-    }
+    },
+    "whole_office": "Tout le bureau",
+    "whole_office_aria": "Plan de tout le bureau",
+    "enter_room": "Ouvrir {{room}}",
+    "open_room": "Ouvrir la salle"
   }
 }

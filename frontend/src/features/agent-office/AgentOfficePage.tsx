@@ -43,6 +43,7 @@ import {
 import './AgentOfficePage.css';
 
 type OfficeViewMode = 'isometric' | 'grid' | 'usage';
+type ActiveRoomSelection = 'all' | RoomId;
 
 export default function AgentOfficePage() {
   const { t } = useTranslation();
@@ -54,7 +55,7 @@ export default function AgentOfficePage() {
   const [streamConnected, setStreamConnected] = useState(false);
 
   const [viewMode, setViewMode] = useState<OfficeViewMode>('isometric');
-  const [activeRoom, setActiveRoom] = useState<RoomId>('direction');
+  const [activeRoom, setActiveRoom] = useState<ActiveRoomSelection>('all');
   const [selectedAgentId, setSelectedAgentId] = useState('');
 
   const [usageReport, setUsageReport] = useState<OfficeUsageReport | null>(null);
@@ -120,8 +121,12 @@ export default function AgentOfficePage() {
     };
   }, [loadSnapshot]);
 
-  // Load room processes (built-in workflows + Vault SOP notes) when switching rooms.
+  // Load room processes (built-in workflows + Vault SOP notes) when viewing a specific room.
   useEffect(() => {
+    if (activeRoom === 'all') {
+      setRoomProcesses([]);
+      return;
+    }
     const controller = new AbortController();
     void fetchRoomProcesses(activeRoom, controller.signal)
       .then((list) => setRoomProcesses(list))
@@ -141,8 +146,15 @@ export default function AgentOfficePage() {
     return () => controller.abort();
   }, [viewMode, usageDays]);
 
+  const totalAgentsCount = useMemo(
+    () => snapshot?.departments.reduce((sum, item) => sum + item.agents.length, 0) ?? 0,
+    [snapshot],
+  );
+
   const currentDepartment = useMemo(
-    () => snapshot?.departments.find((item) => item.department.id === activeRoom) ?? snapshot?.departments[0] ?? null,
+    () => (activeRoom === 'all'
+      ? (snapshot?.departments[0] ?? null)
+      : (snapshot?.departments.find((item) => item.department.id === activeRoom) ?? snapshot?.departments[0] ?? null)),
     [snapshot, activeRoom],
   );
 
@@ -284,8 +296,24 @@ export default function AgentOfficePage() {
 
       {snapshot && viewMode !== 'usage' ? (
         <nav className="gnosi-office-room-tabs" role="tablist" aria-label={t('office.rooms_nav', 'Office rooms')}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeRoom === 'all'}
+            className="gnosi-office-tab"
+            onClick={() => {
+              setActiveRoom('all');
+              setSelectedAgentId('');
+              setLastDispatch(null);
+            }}
+          >
+            <span>{t('office.whole_office', 'Whole office')}</span>
+            <span className="gnosi-office-badge" title={t('office.agents_count', '{{count}} agents', { count: totalAgentsCount })}>
+              {totalAgentsCount}
+            </span>
+          </button>
           {snapshot.departments.map((item) => {
-            const selected = item.department.id === (currentDepartment?.department.id ?? activeRoom);
+            const selected = activeRoom !== 'all' && item.department.id === (currentDepartment?.department.id ?? activeRoom);
             return (
               <button
                 key={item.department.id}
@@ -328,10 +356,110 @@ export default function AgentOfficePage() {
         />
       ) : null}
 
-      {viewMode !== 'usage' && currentDepartment ? (
+      {viewMode !== 'usage' && currentDepartment && snapshot ? (
         <div className="gnosi-office-layout">
           <div>
-            {viewMode === 'isometric' ? (
+            {activeRoom === 'all' && viewMode === 'isometric' ? (
+              <section
+                className="gnosi-office-floorplan"
+                aria-label={t('office.whole_office_aria', 'Whole office floorplan')}
+              >
+                {snapshot.departments.map((item) => {
+                  const roomLabel = translateRoomName(item.department.id, item.department.name, t);
+                  return (
+                    <article key={item.department.id} className="gnosi-office-room-card">
+                      <button
+                        type="button"
+                        className="gnosi-office-room-thumb"
+                        onClick={() => {
+                          setActiveRoom(item.department.id);
+                          setSelectedAgentId('');
+                        }}
+                        aria-label={t('office.enter_room', 'Open {{room}}', { room: roomLabel })}
+                      >
+                        <img src={item.department.room_image} alt={roomLabel} draggable={false} />
+                        <span className="gnosi-office-room-thumb-overlay">
+                          <span>{roomLabel}</span>
+                          <span className="gnosi-office-badge">
+                            {item.agents.length}
+                          </span>
+                        </span>
+                      </button>
+                      <div className="gnosi-office-room-card-body">
+                        <div className="gnosi-office-mini-agents">
+                          {item.agents.map((agent) => (
+                            <button
+                              key={agent.agent_id}
+                              type="button"
+                              className="gnosi-office-mini-agent"
+                              onClick={() => {
+                                setActiveRoom(item.department.id);
+                                setSelectedAgentId(agent.agent_id);
+                              }}
+                              title={`${agent.name} — ${statusLabel(agent.status, t)}`}
+                            >
+                              <span className="gnosi-office-mini-dot" data-status={agent.status} aria-hidden="true" />
+                              {agent.is_director && <Crown size={12} aria-hidden="true" />}
+                              <span>{agent.name}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </section>
+            ) : activeRoom === 'all' && viewMode === 'grid' ? (
+              <div className="gnosi-office-sidebar">
+                {snapshot.departments.map((item) => (
+                  <section key={item.department.id} className="gnosi-office-panel">
+                    <h2 className="gnosi-office-panel-title">
+                      <span>{translateRoomName(item.department.id, item.department.name, t)}</span>
+                      <button
+                        type="button"
+                        className="gnosi-office-chip"
+                        onClick={() => {
+                          setActiveRoom(item.department.id);
+                          setSelectedAgentId('');
+                        }}
+                      >
+                        {t('office.open_room', 'Open room')}
+                      </button>
+                    </h2>
+                    <div className="gnosi-office-grid">
+                      {item.agents.map((agent) => (
+                        <button
+                          key={agent.agent_id}
+                          type="button"
+                          className="gnosi-office-agent-card"
+                          data-selected={agent.agent_id === selectedAgent?.agent_id}
+                          aria-pressed={agent.agent_id === selectedAgent?.agent_id}
+                          onClick={() => {
+                            setActiveRoom(item.department.id);
+                            setSelectedAgentId(agent.agent_id);
+                          }}
+                        >
+                          <div className="gnosi-office-panel-title">
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                              {agent.is_director && <Crown size={15} aria-hidden="true" />}
+                              {agent.private_to_owner && <Lock size={14} aria-hidden="true" />}
+                              {agent.name}
+                            </span>
+                            <span className="gnosi-office-status-pill" data-status={agent.status}>
+                              {statusLabel(agent.status, t)}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                            {translateAgentRole(agent.role, agent.is_director, t)} · {providerBadgeLabel(agent.provider)}
+                            {agent.model ? ` (${agent.model})` : ''}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ) : viewMode === 'isometric' ? (
               <IsometricRoomStage
                 summary={currentDepartment}
                 selectedAgentId={selectedAgent?.agent_id ?? ''}

@@ -10789,6 +10789,10 @@
       "director_default": "Director",
       "explicit_mentions": "Menció",
       "room_broadcast": "Tota la sala"
-    }
+    },
+    "whole_office": "Tota l'oficina",
+    "whole_office_aria": "Plànol de tota l'oficina",
+    "enter_room": "Obrir {{room}}",
+    "open_room": "Obrir sala"
   }
 }
