@@ -3,7 +3,7 @@ import type { MailOperation } from '../useMailEditors';
 import { MailPreload, useMailPreload } from '../components/useMailPreload';
 import { mailWindow } from '../components/mailReadAhead';
 import { LoadingIndicator } from '../../../shared/ui/loading/ActivityIndicator';
-import { lazy, Suspense, useEffect, useCallback, useMemo, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useCallback, useMemo, useState, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Inbox, PanelLeft, TriangleAlert } from 'lucide-react';
 
@@ -18,7 +18,7 @@ import type { MailPageController } from './useMailPageController';
 import { useRequestContext } from '../../../shared/hooks/useRequestContext';
 import { createMailImageWarnings } from '../components/mailImagePolicy';
 import { openMailReaderWindow, readerScope } from './mailWindowChannel';
-import { isSameMailMessage, mailMessageIdentity } from '../mailIdentity';
+import { isSameMailMessage, mailContentVersion, mailMessageIdentity } from '../mailIdentity';
 import './MailPageView.css';
 import type {
   MailAccount,
@@ -100,6 +100,12 @@ export function MailPageView({ controller }: MailPageViewProps) {
   }, [setMessages, warnings]);
   const latest = selectedMail && (controller.messages.find(row => isSameMailMessage(row, selectedMail)) ?? selectedMail);
   const selectedIdentity = controller.selectedMail ? mailMessageIdentity(controller.selectedMail) : undefined;
+  const readerIdentity = selectedMail ? JSON.stringify([
+    readerScope(scope), mailMessageIdentity(selectedMail, controller.selectedAccount?.email), mailContentVersion(selectedMail),
+  ]) : undefined;
+  const activeReader = useRef(readerIdentity);
+  useLayoutEffect(() => { activeReader.current = readerIdentity; }, [readerIdentity]);
+  const [readerRevision, setReaderRevision] = useState(0);
   const selectedIndex = selectedIdentity
     ? controller.messages.findIndex(row => mailMessageIdentity(row) === selectedIdentity)
     : -1;
@@ -268,6 +274,10 @@ export function MailPageView({ controller }: MailPageViewProps) {
                     accounts={controller.identities}
                     onClose={() => { controller.editors.close(id); }}
                     onSent={() => {
+                      // The reader reopened during the countdown, before the reply existed.
+                      if (data?.replyOrigin && data.replyOrigin === activeReader.current) {
+                        setReaderRevision(value => value + 1);
+                      }
                       controller.setListRefreshToken((current) => current + 1);
                       controller.refreshCounts();
                     }}
@@ -281,6 +291,7 @@ export function MailPageView({ controller }: MailPageViewProps) {
               ))}
               {controller.isComposing ? null : controller.selectedMail ? (
               <MailViewer
+                  key={readerRevision}
                   activeFolder={controller.activeFolder}
                   account={controller.selectedAccount}
                   mail={controller.selectedMail}
@@ -295,7 +306,9 @@ export function MailPageView({ controller }: MailPageViewProps) {
                   onMailRead={controller.handleMailRead}
                   onActionDone={controller.handleActionDone}
                   onMoved={controller.handleMailMoved}
-                  onCompose={controller.handleOpenComposer}
+                  onCompose={request => { controller.handleOpenComposer({
+                    ...request, replyOrigin: request.mode === 'forward' ? undefined : readerIdentity,
+                  }); }}
                 />
               ) : <MailViewerEmpty />}
             </Suspense>
