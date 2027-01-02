@@ -7,6 +7,7 @@ source_paths:
   - pnpm-workspace.yaml
   - pnpm-lock.yaml
   - uv.lock
+  - .github/dependabot.yml
   - scripts/runtime/run_native_dev.sh
   - scripts/runtime/run_native_frontend.sh
   - scripts/check_public_runtime.py
@@ -1086,3 +1087,9 @@ i el favicon ICO, les icones del capturador web (16, 32, 48, 128 i 512 píxels)
 i les del complement Word (16, 32, 64 i 80 píxels). Deseu l’SVG canònic i tots
 els recursos generats junts al repositori abans d’empaquetar una release.
 Les icones il·lustrades de les funcionalitats no deriven del logo de l’aplicació.
+
+## Actualitzacions de dependències amb Dependabot
+
+`.github/dependabot.yml` programa comprovacions setmanals. Reviseu conjuntament les actualitzacions menors i els pedaços de cada grup. Reviseu per separat els salts de versió major. Les actualitzacions de seguretat tenen grups propis. L’espai de treball pnpm de l’arrel comparteix un sol fitxer de bloqueig. El renderitzador web i el connector MCP tenen manifests independents.
+
+Quan actualitzeu l’editor, executeu `pnpm peers check` i compareu els resultats amb la branca base. Comproveu que les extensions de BlockNote carreguin el mateix nucli de Tiptap i proveu de deixar anar un PDF a la posició del cursor. Amb SQLAlchemy 2.1, declareu els camps consultats amb `Mapped` i `mapped_column`. Compareu les taules i els índexs generats per a SQLite i PostgreSQL abans i després del canvi, inclosos els camps que admeten valors nuls. Proveu l’autenticació, les etiquetes, els esdeveniments amagats i les llistes d’articles amb dades temporals.

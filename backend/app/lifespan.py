@@ -52,7 +52,7 @@ def _registered_vault_paths() -> set[Path]:
         database = get_mgmt_session()
         query = database.query(Vault.path_override).filter(Vault.path_override.isnot(None))
         for (value,) in query:
-            if str(value or "").strip():
+            if value is not None and str(value).strip():
                 paths.add(Path(value).resolve())
     except Exception as error:
         log.warning("Could not list registered Vaults for maintenance: %s", error)

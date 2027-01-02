@@ -7,6 +7,7 @@ source_paths:
   - pnpm-workspace.yaml
   - pnpm-lock.yaml
   - uv.lock
+  - .github/dependabot.yml
   - scripts/runtime/run_native_dev.sh
   - scripts/runtime/run_native_frontend.sh
   - scripts/check_public_runtime.py
@@ -1105,3 +1106,9 @@ et le favicon ICO, les icônes du captureur web (16, 32, 48, 128 et 512 pixels)
 et celles du complément Word (16, 32, 64 et 80 pixels). Enregistrez ensemble le SVG canonique
 et toutes les ressources générées dans le dépôt avant de préparer une release.
 Les icônes illustrées des fonctionnalités ne sont pas dérivées du logo de l’application.
+
+## Mises à jour des dépendances avec Dependabot
+
+`.github/dependabot.yml` programme des vérifications hebdomadaires. Examinez ensemble les mises à jour mineures et les correctifs de chaque groupe. Examinez séparément les changements de version majeure. Les mises à jour de sécurité ont leurs propres groupes. L’espace de travail pnpm à la racine partage un seul fichier de verrouillage. Le moteur de rendu web et le connecteur MCP ont des manifestes distincts.
+
+Lors de la mise à jour de l’éditeur, exécutez `pnpm peers check` et comparez les résultats avec la branche de base. Vérifiez que les extensions BlockNote chargent le même noyau Tiptap et testez le dépôt d’un PDF à la position du curseur. Avec SQLAlchemy 2.1, déclarez les champs interrogés avec `Mapped` et `mapped_column`. Comparez les tables et les index générés pour SQLite et PostgreSQL avant et après la modification, y compris les champs qui acceptent les valeurs nulles. Testez l’authentification, les étiquettes, les événements masqués et les listes d’articles avec des données temporaires.

@@ -7,7 +7,7 @@ requires-python = ">=3.11,<3.12"
 dependencies = [
   "aiosqlite>=0.22.1",
   "alembic>=1.19.1",
-  "anthropic>=0.122.0",
+  "anthropic>=1.15.0",
   "av>=18.1.0",
   "bcrypt>=4.1",
   "beautifulsoup4>=4.15.0",
@@ -54,7 +54,7 @@ dependencies = [
   "py-spy>=0.3.14",
   "pydantic>=2.13.4",
   "pypdf>=6.16.1",
-  "pypdfium2>=4.30.0",
+  "pypdfium2>=5.14.0",
   "python-docx>=1.1.0",
   "python-dotenv>=1.2.2",
   "python-igraph>=1.0.0",
@@ -66,7 +66,7 @@ dependencies = [
   "sentencepiece>=0.2.2",
   "transformers>=4.41,<5; sys_platform == 'darwin' and platform_machine == 'x86_64'",
   "simpleeval>=1.0.7",
-  "sqlalchemy>=2.0.51",
+  "sqlalchemy>=2.1.5",
   "torch==2.2.2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
   "torch==2.13.0; sys_platform != 'darwin' or platform_machine != 'x86_64'",
   "trafilatura>=2.2.0",
@@ -102,7 +102,7 @@ docs = [
   "markdown>=3.10.3,<4",
   "mkdocs-material>=9.6,<10",
   "mkdocs>=1.6.1,<2",
-  "pymdown-extensions>=11.0.1,<12",
+  "pymdown-extensions>=12.3,<13",
 ]
 docs-ci = [
   { include-group = "docs" },

@@ -1,5 +1,6 @@
 from sqlalchemy import Column, String, DateTime
 from datetime import datetime, timezone
+from sqlalchemy.orm import Mapped, mapped_column
 from backend.data.management_db import Base
 
 
@@ -12,7 +13,7 @@ class HiddenEvent(Base):
 
     __tablename__ = "hidden_events"
 
-    event_id = Column(String, primary_key=True, index=True)
+    event_id: Mapped[str] = mapped_column(String, primary_key=True, index=True)
     user_id = Column(
         String, index=True, nullable=True
     )  # In case there is real multi-user support in the future

@@ -154,7 +154,7 @@ def _user_to_info(user: User, db: Session) -> UserInfo:
                 )
             )
     return UserInfo(
-        id=cast(str, user.id),
+        id=user.id,
         email=cast(str, user.email),
         name=cast(str | None, user.name),
         avatar_url=cast(str | None, user.avatar_url),
@@ -213,7 +213,7 @@ def register(
         except Exception:
             db.rollback()
             raise HTTPException(status_code=500, detail="Error saving the password")
-        _set_session_cookie(response, cast(str, existing.id))
+        _set_session_cookie(response, existing.id)
         return _user_to_info(existing, db)
 
     # New case: create user
@@ -230,7 +230,7 @@ def register(
         db.rollback()
         raise HTTPException(status_code=500, detail="Error creating the user")
 
-    _set_session_cookie(response, cast(str, user.id))
+    _set_session_cookie(response, user.id)
     return _user_to_info(user, db)
 
 
@@ -263,7 +263,7 @@ def login(
     if not verify_password(payload.password, cast(str, user.password_hash)):
         raise HTTPException(status_code=401, detail="Email o contrasenya incorrectes")
 
-    _set_session_cookie(response, cast(str, user.id))
+    _set_session_cookie(response, user.id)
     return _user_to_info(user, db)
 
 

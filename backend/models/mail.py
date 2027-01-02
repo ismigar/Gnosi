@@ -3,6 +3,7 @@ import uuid
 
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text
 
+from sqlalchemy.orm import Mapped, mapped_column
 from backend.data.db import Base
 from backend.domains.mail.schemas import MailMessageSchema as MailMessageSchema
 from backend.domains.mail.schemas import MailMessageTagsSetSchema as MailMessageTagsSetSchema
@@ -43,7 +44,7 @@ class MailMessage(Base):
 class MailTag(Base):
     __tablename__ = "mail_tags"
 
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     name = Column(String, nullable=False)
     color = Column(String, default="#3b82f6")
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))

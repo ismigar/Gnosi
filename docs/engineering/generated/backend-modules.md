@@ -19,7 +19,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | `domains` | 836 | 162063 |
 | `mcp` | 3 | 429 |
 | `migrations` | 44 | 2541 |
-| `models` | 14 | 1360 |
+| `models` | 14 | 1362 |
 | `platform` | 19 | 3166 |
 | `scheduler` | 9 | 1600 |
 | `scripts` | 2 | 69 |
@@ -28,7 +28,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | `sync` | 1 | 1 |
 | `utils` | 8 | 1470 |
 
-Total: **1417 modules** and **269417 source lines**.
+Total: **1417 modules** and **269419 source lines**.
 
 ## agent
 
@@ -1091,10 +1091,10 @@ Total: **1417 modules** and **269417 source lines**.
 | [`backend/models/_datetime_utils.py`](https://github.com/ismigar/Gnosi/blob/main/backend/models/_datetime_utils.py) | 41 | 0 | 3 | 0 | 1 | Helpers to ensure `datetime` fields always come out with timezone |
 | [`backend/models/agent_skills.py`](https://github.com/ismigar/Gnosi/blob/main/backend/models/agent_skills.py) | 334 | 11 | 2 | 0 | 11 | Typed contracts for agent skills and governed tools. |
 | [`backend/models/booking.py`](https://github.com/ismigar/Gnosi/blob/main/backend/models/booking.py) | 48 | 2 | 0 | 0 | 0 | Durable, vault-scoped booking links and reservation claims. |
-| [`backend/models/calendar.py`](https://github.com/ismigar/Gnosi/blob/main/backend/models/calendar.py) | 22 | 1 | 0 | 0 | 1 | No module docstring |
+| [`backend/models/calendar.py`](https://github.com/ismigar/Gnosi/blob/main/backend/models/calendar.py) | 23 | 1 | 0 | 0 | 1 | No module docstring |
 | [`backend/models/contact.py`](https://github.com/ismigar/Gnosi/blob/main/backend/models/contact.py) | 135 | 8 | 0 | 0 | 0 | No module docstring |
 | [`backend/models/forms.py`](https://github.com/ismigar/Gnosi/blob/main/backend/models/forms.py) | 40 | 2 | 0 | 0 | 0 | Pinned public table forms and durable submission identities. |
-| [`backend/models/mail.py`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py) | 85 | 4 | 0 | 0 | 0 | No module docstring |
+| [`backend/models/mail.py`](https://github.com/ismigar/Gnosi/blob/main/backend/models/mail.py) | 86 | 4 | 0 | 0 | 0 | No module docstring |
 | [`backend/models/management.py`](https://github.com/ismigar/Gnosi/blob/main/backend/models/management.py) | 230 | 17 | 0 | 0 | 2 | No module docstring |
 | [`backend/models/notification.py`](https://github.com/ismigar/Gnosi/blob/main/backend/models/notification.py) | 82 | 4 | 0 | 0 | 0 | No module docstring |
 | [`backend/models/pdf_annotation.py`](https://github.com/ismigar/Gnosi/blob/main/backend/models/pdf_annotation.py) | 69 | 1 | 0 | 0 | 0 | Persistent annotations for PDFs opened in the Vault viewer. |
