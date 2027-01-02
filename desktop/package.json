@@ -39,7 +39,7 @@
   },
   "devDependencies": {
     "@electron/asar": "4.3.0",
-    "electron": "43.4.1",
+    "electron": "43.8.1",
     "electron-builder": "26.15.3"
   }
 }
