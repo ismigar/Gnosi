@@ -16,6 +16,6 @@
     "postcss": "8.5.31"
   },
   "devDependencies": {
-    "node": "22.23.4"
+    "node": "26.15.1"
   }
 }
