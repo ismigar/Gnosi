@@ -16,7 +16,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | `application root` | 2 | 68 |
 | `config` | 14 | 1454 |
 | `data` | 2 | 221 |
-| `domains` | 836 | 161961 |
+| `domains` | 836 | 162063 |
 | `mcp` | 3 | 429 |
 | `migrations` | 44 | 2541 |
 | `models` | 14 | 1360 |
@@ -28,7 +28,7 @@ Regenerate with `python pipeline/skills/technical_documentation/scripts/generate
 | `sync` | 1 | 1 |
 | `utils` | 8 | 1470 |
 
-Total: **1417 modules** and **269315 source lines**.
+Total: **1417 modules** and **269417 source lines**.
 
 ## agent
 
@@ -631,7 +631,7 @@ Total: **1417 modules** and **269315 source lines**.
 | [`backend/domains/mail/routes/attachments.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/routes/attachments.py) | 144 | 0 | 3 | 3 | 2 | Canonical mail attachment routes. |
 | [`backend/domains/mail/routes/compose.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/routes/compose.py) | 703 | 0 | 21 | 12 | 6 | Canonical mail compose. |
 | [`backend/domains/mail/routes/messages.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/routes/messages.py) | 589 | 0 | 12 | 10 | 7 | Canonical mail messages. |
-| [`backend/domains/mail/routes/remote_images.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/routes/remote_images.py) | 39 | 1 | 1 | 1 | 1 | Mail-only route for bounded recovery of blocked remote raster images. |
+| [`backend/domains/mail/routes/remote_images.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/routes/remote_images.py) | 47 | 1 | 1 | 1 | 1 | Mail-only route for bounded recovery of blocked remote raster images. |
 | [`backend/domains/mail/routes/tags.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/routes/tags.py) | 354 | 0 | 16 | 0 | 0 | Canonical mail tags. |
 | [`backend/domains/mail/routes/views.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/routes/views.py) | 112 | 0 | 5 | 0 | 0 | Canonical mail views. |
 | [`backend/domains/mail/routing.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/routing.py) | 12 | 0 | 0 | 0 | 0 | Canonical mail router registration object. |
@@ -645,8 +645,8 @@ Total: **1417 modules** and **269315 source lines**.
 | [`backend/domains/mail/services/drafts.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/services/drafts.py) | 153 | 0 | 4 | 0 | 0 | Storage and verified IMAP mirrors for drafts composed in Gnosi. |
 | [`backend/domains/mail/services/local_analysis.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/services/local_analysis.py) | 395 | 4 | 15 | 0 | 1 | Conservative local extraction of literal entities from mail content. |
 | [`backend/domains/mail/services/reactions.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/services/reactions.py) | 41 | 0 | 3 | 0 | 1 | Translate a standalone Gnosi reaction reply into interoperable mail parts. |
-| [`backend/domains/mail/services/remote_image_cache.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/services/remote_image_cache.py) | 519 | 2 | 20 | 0 | 9 | Durable, URL-free cache storage for verified remote mail images. |
-| [`backend/domains/mail/services/remote_images.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/services/remote_images.py) | 599 | 7 | 15 | 8 | 8 | Durable, SSRF-hardened recovery for remote mail raster images. |
+| [`backend/domains/mail/services/remote_image_cache.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/services/remote_image_cache.py) | 527 | 2 | 20 | 0 | 9 | Durable, URL-free cache storage for verified remote mail images. |
+| [`backend/domains/mail/services/remote_images.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/services/remote_images.py) | 648 | 8 | 17 | 9 | 10 | Durable, SSRF-hardened recovery for remote mail raster images. |
 | [`backend/domains/mail/services/sent_confirmation.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/services/sent_confirmation.py) | 87 | 0 | 4 | 0 | 0 | Read back the exact Gmail submission without ever replaying the send. |
 | [`backend/domains/mail/services/submission.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/services/submission.py) | 139 | 2 | 7 | 1 | 3 | Bound mail submission without treating a cancelled wait as cancelled delivery. |
 | [`backend/domains/mail/sync/__init__.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/mail/sync/__init__.py) | 1 | 0 | 0 | 0 | 0 | Mail synchronization services. |
@@ -752,7 +752,7 @@ Total: **1417 modules** and **269315 source lines**.
 | [`backend/domains/sites/public_http.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/sites/public_http.py) | 222 | 5 | 7 | 0 | 2 | Bounded public HTTP reads with the validated address pinned to the socket. |
 | [`backend/domains/sites/public_links.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/sites/public_links.py) | 117 | 0 | 6 | 0 | 0 | Project authored links onto current public routes without changing their sources. |
 | [`backend/domains/sites/publication.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/sites/publication.py) | 470 | 0 | 24 | 0 | 4 | Persistent reviewed publication jobs, immutable builds and atomic activation. |
-| [`backend/domains/sites/record_publication.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/sites/record_publication.py) | 229 | 3 | 9 | 0 | 1 | Contextual record publication through the existing website release pipeline. |
+| [`backend/domains/sites/record_publication.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/sites/record_publication.py) | 266 | 3 | 10 | 0 | 1 | Contextual record publication through the existing website release pipeline. |
 | [`backend/domains/sites/recovery.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/sites/recovery.py) | 120 | 0 | 3 | 0 | 3 | Reauthorize and resume approved website jobs after a backend restart. |
 | [`backend/domains/sites/release_retention.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/sites/release_retention.py) | 77 | 0 | 3 | 0 | 3 | Retain the activated remote website and its predecessor under the publish lock. |
 | [`backend/domains/sites/renderer.py`](https://github.com/ismigar/Gnosi/blob/main/backend/domains/sites/renderer.py) | 114 | 0 | 3 | 0 | 1 | Build reviewed website snapshots with the packaged Astro/Pagefind renderer. |
