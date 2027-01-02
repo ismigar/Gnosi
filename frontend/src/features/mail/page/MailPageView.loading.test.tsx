@@ -1,3 +1,5 @@
+import type { MailComposeData } from './mailPageModel';
+import { useMailEditors } from '../useMailEditors';
 import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
@@ -37,16 +39,17 @@ vi.mock('../components/MailViewer', async () => {
 
 function Harness() {
   const [selectedMail, setSelectedMail] = useState<MailPageController['selectedMail']>(null);
-  const [isComposing, setIsComposing] = useState(false);
+  const editors = useMailEditors<MailComposeData | null>();
+  const isComposing = Boolean(editors.active);
   const controller: MailPageController = {
     visibleAccounts: [], hiddenAccounts: [], toggleAccountVisibility: vi.fn(),
     accounts: [], identities: [], selectedAccount: null, selectedMail, setSelectedMail,
-    isComposing, showMailboxSidebar: true, composeData: {initialSubject: 'Saved draft'},
-    handleCompose: () => { setIsComposing(true); },
-    closeComposer: () => { setIsComposing(false); }, handleMailSelected: setSelectedMail,
+    isComposing, showMailboxSidebar: true, editors,
+    handleCompose: () => { editors.open({ initialSubject: 'Saved draft' }); },
+    closeComposer: () => { editors.closeActive(); }, handleMailSelected: setSelectedMail,
     accountsLoading: false, activeCategory: null, activeFolder: 'INBOX', activeTagId: null,
     activeView: null, counts: {}, countStatuses: [], isCompact: false, listRefreshToken: 0, messages: [],
-    readMail: null, removedMail: null, searchQuery: '', setIsComposing,
+    readMail: null, removedMail: null, searchQuery: '',
     handleActionDone: vi.fn(), handleMailMoved: vi.fn(), handleMailRead: vi.fn(),
     handleOpenComposer: vi.fn(), handleRecordAction: vi.fn(), handleSelectCategory: vi.fn(),
     handleSelectFolder: vi.fn(), handleSelectTag: vi.fn(), handleSelectView: vi.fn(),

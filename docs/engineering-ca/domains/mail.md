@@ -364,3 +364,7 @@ A `MailBody.tsx`, `fitMailLayout` conserva les amplades màximes i les consultes
 `prepareInbox` prepara les deu primeres converses visibles sense marcar-les com a llegides. La bústia pot reutilitzar les peticions pendents només si coincideixen l’espai de treball, el vault, l’usuari i els comptes. Per baixar imatges externes a l’inici cal activar la descàrrega automàtica i disposar de la informació completa del fil. Confiar en un remitent concret no activa aquestes descàrregues.
 
 Per comprovar el traspàs, obre una conversa preparada i verifica que el recompte de missatges sense llegir només canviï quan l’obris. Canvia de compte durant la càrrega i comprova que la bústia nova només mostri els seus missatges.
+
+El recompte de la safata d’entrada es carrega encara que el menú lateral estigui tancat. Un cop autoritzada una imatge externa, el lector pot aprofitar una descàrrega en curs o mostrar la còpia verificada de la memòria cau mentre l’actualitza. Si l’actualització falla, es conserva la còpia.
+
+Mentre el correu continua obert, cada enviament pendent manté l’editor i els adjunts en memòria. Si es desfà l’enviament o no es confirma, es pot recuperar el missatge sense substituir un altre editor obert més tard. La safata es pot continuar fent servir durant l’enviament.

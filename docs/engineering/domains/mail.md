@@ -327,3 +327,7 @@ In `MailBody.tsx`, `fitMailLayout` preserves the sender’s maximum widths and m
 `prepareInbox` prepares the first ten visible conversations without marking them as read. The mailbox can reuse pending requests only when the workspace, vault, user and accounts match. Downloading external images at startup requires the automatic image setting and complete thread information. Trusting one sender alone does not enable these downloads.
 
 To check the handoff, open a prepared conversation and verify that the unread count changes only when you open it. Switch accounts during loading and check that the new mailbox shows only its own messages.
+
+The inbox count loads even when the sidebar menu is closed. Once a remote image is allowed, the reader can reuse a pending download or display a verified cached copy during refresh. A failed refresh leaves that copy intact.
+
+While Mail stays open, each pending send keeps its editor and attachments in memory. Undo or an unconfirmed result lets the user recover that message without replacing a newer editor. The inbox remains usable during delivery.

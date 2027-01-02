@@ -182,6 +182,7 @@ def load_cached_image(
     now: float,
     accepted_types: frozenset[str],
     validate_raster: Callable[[bytes], str],
+    _retry: bool = True,
 ) -> tuple[CachedRemoteMailImage, bool] | None:
     """Load and revalidate one exact cache entry, treating corruption as a miss."""
     key = cache_key(raw_url)
@@ -189,7 +190,6 @@ def load_cached_image(
     metadata_path, _ = _entry_paths(key, root)
     metadata = _read_metadata(metadata_path)
     if metadata is None:
-        _safe_unlink(metadata_path)
         return _recover_cached_body(
             raw_url,
             root=root,
@@ -228,6 +228,15 @@ def load_cached_image(
     try:
         body = (root / body_file).read_bytes()
     except OSError:
+        # A refresh publishes new metadata before removing its previous body.
+        # Retry the new generation once without discarding its validators.
+        if _read_metadata(metadata_path) != metadata:
+            if not _retry:
+                return None
+            return load_cached_image(
+                raw_url, now=now, accepted_types=accepted_types,
+                validate_raster=validate_raster, _retry=False,
+            )
         _safe_unlink(metadata_path)
         return _recover_cached_body(
             raw_url,
@@ -413,6 +422,8 @@ def _prune_cache(root: Path) -> None:
         entries.append((accessed_at, size, key, body_file, True))
         referenced_bodies.add(body_file)
     total = sum(item[1] for item in entries)
+    # Account for orphans in this scan only. A second sweep could mistake
+    # a body published after the scan for a file selected for eviction.
     for body_path in root.glob("*.bin"):
         if body_path.name in referenced_bodies:
             continue
@@ -430,21 +441,18 @@ def _prune_cache(root: Path) -> None:
             continue
         key = body_file.split(".", 1)[0]
         entries.append((accessed_at, size, key, body_file, False))
-        referenced_bodies.add(body_file)
         total += size
     while len(entries) > MAX_CACHE_ENTRIES or total > MAX_CACHE_BYTES:
         oldest = min(entries)
         _, size, key, body_file, has_metadata = oldest
         entries.remove(oldest)
-        if has_metadata:
-            _discard_entry(root, key, body_file)
-        else:
-            _safe_unlink(root / body_file)
-        referenced_bodies.discard(body_file)
         total -= size
-    for body_path in root.glob("*.bin"):
-        if body_path.name not in referenced_bodies:
-            _safe_unlink(body_path)
+        current = _read_metadata(root / f"{key}.json")
+        if has_metadata:
+            if current is not None and current.get("body_file") == body_file:
+                _discard_entry(root, key, body_file)
+        elif current is None or current.get("body_file") != body_file:
+            _safe_unlink(root / body_file)
 
 
 def store_cached_image(

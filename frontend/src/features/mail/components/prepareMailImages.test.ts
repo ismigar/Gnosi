@@ -87,3 +87,40 @@ it('skips an undecodable image without losing the remaining images', async () =>
   await prepareMailImages(cache, () => undefined)(row, row, new AbortController().signal);
   expect(save).toHaveBeenCalledTimes(7);
 });
+
+it('stops speculative starts after selection and cancels adopted downloads on navigation', async () => {
+  const row = newsletter(1);
+  const ahead = createMailReadAhead();
+  const cache = createMailImageCache();
+  vi.mocked(fetchMailMessage).mockResolvedValue(row);
+  vi.stubGlobal('createImageBitmap', () => Promise.resolve({ close: vi.fn() }));
+  let finish!: (image: Blob) => void;
+  const fetch = vi.mocked(fetchRemoteMailImage)
+    .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+    .mockImplementation(() => new Promise(() => undefined));
+  ahead.prepare([row], currentRequestContext(), prepareMailImages(cache, () => undefined));
+  await vi.waitFor(() => { expect(fetch).toHaveBeenCalledTimes(2); });
+  const saved = vi.spyOn(cache, 'set');
+  const selected = ahead.take(row);
+  const pending = fetch.mock.calls[1]?.[1];
+  expect(pending?.aborted).toBe(false);
+  finish(new Blob(['first']));
+  await vi.waitFor(() => { expect(saved).toHaveBeenCalledTimes(1); });
+  expect(fetch).toHaveBeenCalledTimes(2);
+  selected?.abort.abort();
+  expect(pending?.aborted).toBe(true);
+});
+
+it('cancels a transfer when a refresh marks the same message as junk', async () => {
+  const row = newsletter(1);
+  const ahead = createMailReadAhead();
+  const cache = createMailImageCache();
+  vi.mocked(fetchMailMessage).mockResolvedValue(row);
+  const fetch = vi.mocked(fetchRemoteMailImage).mockImplementation(() => new Promise(() => undefined));
+  const warm = prepareMailImages(cache, () => undefined);
+  ahead.prepare([row], currentRequestContext(), warm);
+  await vi.waitFor(() => { expect(fetch).toHaveBeenCalledTimes(2); });
+  ahead.prepare([{ ...row, thread_messages: [{ ...row, is_spam: true }] }], currentRequestContext(), warm);
+  expect(fetch.mock.calls.every(([, signal]) => signal?.aborted)).toBe(true);
+  ahead.clear();
+});

@@ -11,7 +11,7 @@ export function useMailPreload(view: string, warnings: ReturnType<typeof createM
   const scope = useRequestContext();
   const session = useMemo(() => {
     const queue = createMailQueue(warnings);
-    return { queue, view, scope };
+    return { queue, view, scope, rememberWarnings: warnings.remember };
   }, [scope, view, warnings]);
   useEffect(() => () => {
     session.queue.ahead.clear();

@@ -350,3 +350,7 @@ Dans `MailBody.tsx`, `fitMailLayout` conserve les largeurs maximales et les requ
 `prepareInbox` prépare les dix premières conversations visibles sans les marquer comme lues. La boîte peut réutiliser les requêtes en cours uniquement si l’espace de travail, le coffre, l’utilisateur et les comptes correspondent. Le téléchargement des images externes au démarrage exige que le téléchargement automatique soit activé et que les informations du fil soient complètes. Faire confiance à un expéditeur précis ne suffit pas à activer ces téléchargements.
 
 Pour vérifier le transfert, ouvrez une conversation préparée et vérifiez que le nombre de messages non lus ne change qu’à son ouverture. Changez de compte pendant le chargement et vérifiez que la nouvelle boîte affiche uniquement ses propres messages.
+
+Le compteur de la boîte de réception se charge même lorsque le menu latéral est fermé. Une fois le chargement d’une image externe autorisé, le lecteur peut réutiliser un téléchargement en cours ou afficher la copie vérifiée du cache pendant son actualisation. En cas d’échec, la copie reste disponible.
+
+Tant que la messagerie reste ouverte, chaque envoi en attente conserve son éditeur et ses pièces jointes en mémoire. En cas d’annulation ou d’absence de confirmation, on peut récupérer le message sans remplacer un éditeur ouvert plus tard. La boîte de réception reste utilisable pendant l’envoi.

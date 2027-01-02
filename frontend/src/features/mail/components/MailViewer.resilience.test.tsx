@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MailMessage } from '../../../shared/api/mail';
+import { observeMailRemovals } from '../mailChanges';
 import MailViewer from './MailViewer';
 
 
@@ -13,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   getTags: vi.fn<() => Promise<string[]>>(),
   logError: vi.fn(),
   markRead: vi.fn<typeof import('../../../shared/api/mail').markMailRead>(),
+  folders: vi.fn<typeof import('../../../shared/api/mail').fetchMailFolders>(),
+  move: vi.fn<typeof import('../../../shared/api/mail').moveMailMessage>(),
   toastError: vi.fn(),
 }));
 
@@ -32,7 +35,7 @@ vi.mock('../../../shared/notifications/toast', () => ({
 }));
 vi.mock('../hooks/useMailTags', () => ({
   useMailTags: () => ({
-    getMessageTags: mocks.getTags,
+    messageTags: {}, getMessageTags: mocks.getTags,
     tags: [],
   }),
 }));
@@ -42,6 +45,8 @@ vi.mock('../../../shared/api/mail', async (importOriginal) => ({
   fetchMailMessage: mocks.fetchMessage,
   fetchMailThread: mocks.fetchThread,
   markMailRead: mocks.markRead,
+  fetchMailFolders: mocks.folders,
+  moveMailMessage: mocks.move,
 }));
 
 
@@ -99,6 +104,107 @@ afterEach(() => {
 
 
 describe('MailViewer preview resilience', () => {
+  it('advances before the destination confirms and restores a refused move', async () => {
+    const mail = message('imap_42', { source: 'imap' });
+    const moved = vi.fn();
+    const events: string[] = [];
+    let reject!: (error: Error) => void;
+    mocks.fetchMessage.mockResolvedValue(mail);
+    mocks.folders.mockResolvedValue({ folders: [{ name: 'Projects', type: 'Custom' }] });
+    mocks.move.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
+    const stop = observeMailRemovals(({ message: target }, state) => events.push(target.id + state));
+    try {
+      await act(async () => {
+        root.render(<MailViewer mail={mail} account={{ email: 'reader@example.test' }} onMoved={moved} />);
+        await Promise.resolve();
+      });
+      act(() => { action('Move to folder').click(); });
+      await vi.waitFor(async () => {
+        await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+        expect(document.querySelector('.mail-popup__row')?.textContent).toContain('Projects');
+      });
+      act(() => { document.querySelector<HTMLButtonElement>('.mail-popup__row')?.click(); });
+      expect(events).toEqual(['imap_42pending']);
+      expect(moved).not.toHaveBeenCalled();
+      await act(async () => { reject(new Error('Refused')); await Promise.resolve(); });
+      expect(events).toEqual(['imap_42pending', 'imap_42failed']);
+      expect(moved).not.toHaveBeenCalled();
+    } finally {
+      stop();
+    }
+  });
+
+  it('removes immediately before folder discovery and rolls back a refusal', async () => {
+    const mail = message('imap_42', { source: 'imap' });
+    const moved = vi.fn();
+    const events: string[] = [];
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    mocks.fetchMessage.mockResolvedValue(mail);
+    mocks.folders.mockImplementationOnce(async () => {
+      await pending;
+      return { folders: [{ name: 'Junk', type: 'Spam' }] };
+    });
+    mocks.move.mockRejectedValueOnce(new Error('Refused'));
+    const stop = observeMailRemovals(({ message: target }, state) => events.push(target.id + state));
+    try {
+      await act(async () => {
+        root.render(<MailViewer mail={mail} account={{ email: 'reader@example.test' }} onMoved={moved} />);
+        await Promise.resolve();
+      });
+      act(() => { action('Mark as spam').click(); });
+      const before = [...events];
+      expect(moved).not.toHaveBeenCalled();
+      expect(mocks.move).not.toHaveBeenCalled();
+      await act(async () => { release(); await pending; });
+      expect(before).toEqual(['imap_42pending']);
+      expect(events).toEqual(['imap_42pending', 'imap_42failed']);
+      expect(moved).not.toHaveBeenCalled();
+    } finally {
+      stop();
+    }
+  });
+
+  it.each([
+    ['INBOX', 'Received', 'Mark as spam', 'INBOX.Junk'],
+    ['INBOX.Junk', 'Spam', 'Not spam (Move to inbox)', 'INBOX'],
+  ])('moves the displayed IMAP message from %s', async (folder, type, title, target) => {
+    const mail = message('imap_42', { source: 'imap', imap_folder: folder, type });
+    const moved = vi.fn();
+    mocks.fetchMessage.mockResolvedValue(mail);
+    mocks.folders.mockResolvedValue({ folders: [{ name: 'INBOX.Junk', type: 'Spam' }] });
+    mocks.move.mockResolvedValue({ status: 'success' });
+    await act(async () => {
+      root.render(<MailViewer mail={mail} account={{ email: 'reader@example.test' }} onMoved={moved} />);
+      await Promise.resolve();
+    });
+    await act(async () => { action(title).click(); await Promise.resolve(); });
+    expect(mocks.move).toHaveBeenCalledWith('imap_42', mail.account, {
+      imap_folder: folder, imap_uid: '42', target_folder: target,
+    });
+    expect(moved).toHaveBeenCalledWith(expect.objectContaining({ id: mail.id }));
+  });
+
+  it.each([
+    ['Spam', 'Junk'],
+    ['SPAM', 'SPAM'],
+  ])('uses the reader destination with Junk and %s and stays open on failure', async (name, target) => {
+    const mail = message('imap_42', { source: 'imap' });
+    const moved = vi.fn();
+    mocks.fetchMessage.mockResolvedValue(mail);
+    mocks.folders.mockResolvedValue({ folders: [{ name: 'Junk', type: 'Spam' }, { name, type: 'Spam' }] });
+    mocks.move.mockRejectedValueOnce(new Error('Move rejected'));
+    await act(async () => {
+      root.render(<MailViewer mail={mail} account={{ email: 'reader@example.test' }} onMoved={moved} />);
+      await Promise.resolve();
+    });
+    await act(async () => { action('Mark as spam').click(); await Promise.resolve(); });
+    expect(mocks.move).toHaveBeenCalledWith(mail.id, mail.account, expect.objectContaining({ target_folder: target }));
+    expect(moved).not.toHaveBeenCalled();
+    expect(mocks.toastError).toHaveBeenCalledWith('mail.error_updating');
+    expect(action('Mark as spam').disabled).toBe(false);
+  });
+
   it.each(['imap_102', 'imap_42'])('opens the latest sent message across folders with id %s', async (sentId) => {
     const account = { email: 'reader@example.test' };
     const selected = message('imap_42', { source: 'imap', thread_id: 'imap_42' });

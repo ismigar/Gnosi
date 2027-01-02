@@ -66,13 +66,6 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
     return anchor.getBoundingClientRect();
   };
   const spamLabel = controller.spam ? t('mail.unmark_spam_title', 'Not spam (Move to inbox)') : t('mail.mark_spam_title', 'Mark as spam');
-  const toggleTag = (tagId: string): void => {
-    const next = controller.activeTagIds.includes(tagId)
-      ? controller.activeTagIds.filter((id) => id !== tagId)
-      : [...controller.activeTagIds, tagId];
-    void controller.setTags(next);
-  };
-
   return (
     <div className="mail-reader__bar shrink-0 h-14 border-b border-[var(--border-primary)] flex items-center bg-[var(--bg-primary)]/80 backdrop-blur-xl sticky top-0 z-20">
       <div className="mail-reader__main flex-1 flex items-center">
@@ -86,11 +79,12 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
           <button
             className="p-2 hover:bg-[var(--sidebar-item-active)] rounded-xl text-[var(--text-secondary)] hover:text-[var(--gnosi-blue)] transition-all flex items-center gap-2 text-sm font-medium"
             onClick={() => { void controller.addToVault(); }}
+            disabled={controller.busy('vault')} aria-busy={controller.busy('vault')}
             aria-label={t('mail.add_to_vault')}
             title={t('mail.add_to_vault')}
             type="button"
           >
-            <ExternalLink size={16} />
+            {controller.busy('vault') ? <BusySpinner /> : <ExternalLink size={16} />}
             <span className="mail-reader__vault-label">{t('mail.add_to_vault')}</span>
           </button>
           <ToolbarButton
@@ -123,8 +117,8 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
                 anchorRect={controller.tagPickerAnchor}
                 onClose={() => { controller.setShowTagPicker(false); }}
                 onCreateTag={controller.mailTags.createTag}
-                onDeleteTag={(id) => { void controller.deleteTag(id); }}
-                onToggleTag={toggleTag}
+                onDeleteTag={controller.deleteTag}
+                onToggleTag={controller.toggleTag}
                 selectedTagIds={controller.activeTagIds}
                 tags={controller.mailTags.tags}
               />
@@ -134,8 +128,8 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
           <div className="relative">
             <button
               className="p-2 hover:bg-[var(--bg-secondary)] rounded-xl text-[var(--text-secondary)] transition-all"
-              disabled={controller.moving}
-              onClick={(event) => { void controller.openMove(popupAnchor(event.currentTarget)); }}
+              disabled={controller.moving || controller.markingSpam}
+              onClick={(event) => { controller.openMove(popupAnchor(event.currentTarget)); }}
               aria-label={t('mail.move_to_folder_title', 'Move to folder')}
               title={t('mail.move_to_folder_title', 'Move to folder')}
               type="button"
@@ -145,8 +139,8 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
             {controller.showMove && createPortal((
               <MailFolderPopup
                 current={controller.mailData?.imap_folder}
-                folders={controller.moveFolders}
-                onClose={() => { controller.setShowMove(false); }}
+                email={controller.effectiveEmail}
+                onClose={controller.closeMove}
                 onMove={controller.moveToFolder}
                 position={controller.moveMenuPos}
               />
@@ -161,10 +155,11 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
                 controller.setSnoozeMenuPos({ x: Math.max(12, Math.min(rect.left, window.innerWidth - 258)), y: Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 184)) });
                 controller.setShowSnooze(!controller.showSnooze);
               }}
+              disabled={controller.busy('snooze')} aria-busy={controller.busy('snooze')}
               aria-label={t('mail.snooze')}
               title={t('mail.snooze')}
               type="button"
-            ><Clock size={16} /></button>
+            >{controller.busy('snooze') ? <BusySpinner /> : <Clock size={16} />}</button>
             {controller.showSnooze && createPortal((
               <MailPopup
                 className="mail-reader__popup"
@@ -181,8 +176,8 @@ export function MailViewerToolbar({ controller }: MailViewerToolbarProps) {
             ), document.body)}
           </div>
 
-          <ToolbarButton className="hover:text-[var(--status-error)]" onClick={controller.remove} title={t('mail.delete_action')}><Trash2 size={16} /></ToolbarButton>
-          <button className={`p-2 rounded-xl transition-all flex items-center gap-2 text-sm font-medium ${controller.spam ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] hover:text-amber-600'}`} onClick={controller.toggleSpam} aria-label={spamLabel} title={spamLabel} type="button"><ShieldAlert fill={controller.spam ? 'currentColor' : 'none'} size={16} /></button>
+          <ToolbarButton className="hover:text-[var(--status-error)]" disabled={controller.busy('draft')} onClick={controller.remove} title={t('mail.delete_action')}>{controller.busy('draft') ? <BusySpinner /> : <Trash2 size={16} />}</ToolbarButton>
+          <button className={`p-2 rounded-xl transition-all flex items-center gap-2 text-sm font-medium ${controller.spam ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] hover:text-amber-600'}`} disabled={controller.moving || controller.markingSpam} onClick={() => { void controller.toggleSpam(); }} aria-label={spamLabel} title={spamLabel} type="button">{controller.markingSpam ? <BusySpinner /> : <ShieldAlert fill={controller.spam ? 'currentColor' : 'none'} size={16} />}</button>
         </MailReaderActions>
       </div>
       <div className="mail-reader__end flex items-center shrink-0 border-l border-[var(--border-primary)]">

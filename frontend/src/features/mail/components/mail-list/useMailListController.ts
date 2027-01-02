@@ -16,7 +16,6 @@ import {
   groupMailListMessages,
   mailFolderTitleKey,
   mailListMessageIdentity,
-  mapMailTagsByIdentity,
   processMailListMessages,
   threadMailListMessages,
 } from './mailListModel';
@@ -40,7 +39,6 @@ export function useMailListController(props: MailListProps) {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [inlineTagPicker, setInlineTagPicker] = useState<InlineTagPickerState | null>(null);
-  const [messageTags, setMessageTags] = useState<Record<string, string[]>>({});
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
 
@@ -60,7 +58,8 @@ export function useMailListController(props: MailListProps) {
     createTag,
     deleteTag,
     getBatchMessageTags,
-    setMessageTags: saveMessageTags,
+    messageTags,
+    assignTag,
     tags,
   } = useMailTags();
   const actions = useMailListActions({
@@ -118,17 +117,7 @@ export function useMailListController(props: MailListProps) {
   );
 
   useEffect(() => {
-    let active = true;
-    if (data.messages.length > 0) {
-      void getBatchMessageTags(data.messages)
-        .then((value) => {
-          if (active) setMessageTags(mapMailTagsByIdentity(data.messages, value));
-        })
-        .catch(() => undefined);
-    }
-    return () => {
-      active = false;
-    };
+    if (data.messages.length) void getBatchMessageTags(data.messages).catch(() => undefined);
   }, [data.messages, getBatchMessageTags]);
 
   useEffect(() => {
@@ -254,12 +243,11 @@ export function useMailListController(props: MailListProps) {
       onSelectMail: navigation.selectMail,
       processedMessages,
       retryUnavailable: data.retryUnavailable,
-      saveMessageTags,
+      assignTag,
       selectAll,
       selectedIds,
       setContextMenu,
       setInlineTagPicker,
-      setMessageTags,
       setSelectedIds,
       setUnreadOnly,
       syncing: data.syncing,

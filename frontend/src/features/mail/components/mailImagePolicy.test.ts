@@ -67,7 +67,7 @@ describe('remote images in opened messages', () => {
     let resolve!: (image: Blob) => void;
     const pending = new Promise<Blob>(complete => { resolve = complete; });
     vi.mocked(fetchRemoteMailImage).mockReturnValue(pending);
-    const calls = ['a', 'a', 'b', 'c', 'd', 'e', 'f'].map(load);
+    const calls = ['a', 'a', 'b', 'c', 'd', 'e', 'f'].map(source => load(source));
     expect(fetchRemoteMailImage).toHaveBeenCalledTimes(4);
     controller.abort();
     resolve(new Blob(['image']));

@@ -51,6 +51,19 @@ export interface VisitNavigation {
 export const Visits = createContext<VisitNavigation | null>(null);
 export const useVisits = () => useContext(Visits);
 
+// Temporary work belongs to the mounted screen, never to the history trail.
+const blockers = new WeakMap<Visit, () => void>();
+export function visitBlocker(current: Visit) { return blockers.get(current); }
+
+export function useVisitBlocker(blocked: boolean, warn: () => void) {
+  const current = useVisits()?.current;
+  useLayoutEffect(() => {
+    if (!current || !blocked) return undefined;
+    blockers.set(current, warn);
+    return () => { if (blockers.get(current) === warn) blockers.delete(current); };
+  }, [blocked, current, warn]);
+}
+
 export function visit(key: string, label: string): Visit {
   return { key, label, views: new Map(), overlay: new SettingsOverlay() };
 }

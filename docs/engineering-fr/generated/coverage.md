@@ -8,7 +8,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 
 | Domaine | État | Guide | Fichiers source | Fichiers de test | Directives trouvées |
 | --- | --- | --- | ---: | ---: | ---: |
-| `foundation-runtime` | **covered** | [`Platform foundation and runtime`](../domains/foundation-runtime.md) | 1032 | 363 | 0 |
+| `foundation-runtime` | **covered** | [`Platform foundation and runtime`](../domains/foundation-runtime.md) | 1035 | 363 | 0 |
 | `vault-files` | **covered** | [`Vault and files`](../domains/vault-files.md) | 1266 | 365 | 0 |
 | `database-views-planning` | **covered** | [`Database views and project planning`](../domains/database-views-planning.md) | 575 | 209 | 0 |
 | `knowledge-graph` | **covered** | [`Knowledge graph`](../domains/knowledge-graph.md) | 71 | 42 | 0 |
@@ -16,7 +16,7 @@ Régénérer avec `python pipeline/skills/technical_documentation/scripts/genera
 | `reader-references` | **covered** | [`Reader, references, and citations`](../domains/reader-references.md) | 206 | 83 | 0 |
 | `ai-agent` | **covered** | [`AI agents, models, tools, and skills`](../domains/ai-agent.md) | 386 | 180 | 0 |
 | `notebooks` | **covered** | [`Source-grounded notebooks`](../domains/notebooks.md) | 52 | 16 | 0 |
-| `mail` | **covered** | [`Mail`](../domains/mail.md) | 156 | 80 | 0 |
+| `mail` | **covered** | [`Mail`](../domains/mail.md) | 164 | 83 | 0 |
 | `calendar-meetings` | **covered** | [`Calendar and meetings`](../domains/calendar-meetings.md) | 118 | 52 | 0 |
 | `contacts` | **covered** | [`Contacts`](../domains/contacts.md) | 29 | 10 | 0 |
 | `social-publishing` | **covered** | [`Social publishing and media`](../domains/social-publishing.md) | 74 | 24 | 0 |

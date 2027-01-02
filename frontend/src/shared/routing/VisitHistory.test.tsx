@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import { VisitProvider, VisitButtons, VisitGuard } from './VisitHistory';
-import { useVisitState, useVisits } from './visits';
+import { useVisitBlocker, useVisitState, useVisits } from './visits';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string, values?: { destination: string }) => values?.destination ?? key }),
@@ -120,6 +120,47 @@ it('reopens the directly visited settings section on Forward and guards native B
     window.history.replaceState(original, '');
     go.mockRestore();
     unsubscribe();
+    act(() => { root.unmount(); });
+    vi.unstubAllGlobals();
+  }
+});
+
+it('protects background work on keyboard and native history traversal until released', () => {
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  const original = window.history.state as unknown;
+  const go = vi.spyOn(window.history, 'go').mockImplementation(() => undefined);
+  const warn = vi.fn();
+  function Pending({ busy }: { busy: boolean }) {
+    useVisitBlocker(busy, warn);
+    return <Screen />;
+  }
+  const render = (busy: boolean) => { act(() => {
+    root.render(<MemoryRouter><VisitGuard><VisitProvider label="Mail"><Pending busy={busy} /></VisitProvider></VisitGuard></MemoryRouter>);
+  }); };
+  const back = () => dispatchWindowEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true }));
+  const pop = (idx: number) => {
+    window.history.replaceState({ idx }, '');
+    dispatchWindowEvent(new PopStateEvent('popstate', { state: { idx } }));
+  };
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  try {
+    window.history.replaceState({ idx: 1 }, '');
+    render(true);
+    back();
+    expect(warn).toHaveBeenCalledOnce();
+    pop(0);
+    expect(go).toHaveBeenCalledWith(1);
+    pop(1);
+    expect(warn).toHaveBeenCalledTimes(2);
+    render(false);
+    back();
+    pop(0);
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(go).toHaveBeenCalledOnce();
+  } finally {
+    window.history.replaceState(original, '');
+    go.mockRestore();
     act(() => { root.unmount(); });
     vi.unstubAllGlobals();
   }

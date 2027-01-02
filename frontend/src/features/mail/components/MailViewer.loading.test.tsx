@@ -23,7 +23,7 @@ vi.mock('./MailPdfViewer', () => ({ MailPdfViewer: () => null }));
 vi.mock('../../../shared/hooks/useRequestContext', () => ({ useRequestContext: () => mocks.context }));
 vi.mock('../../../shared/notifications/notifyError', () => ({ logError: mocks.logError }));
 vi.mock('../hooks/useMailTags', () => ({
-  useMailTags: () => ({ getMessageTags: mocks.getTags, tags: [] }),
+  useMailTags: () => ({ messageTags: {}, getMessageTags: mocks.getTags, tags: [] }),
 }));
 vi.mock('../../../shared/api/mail', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../../shared/api/mail')>(),

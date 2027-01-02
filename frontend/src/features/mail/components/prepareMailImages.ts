@@ -1,7 +1,7 @@
 import { fetchMailThread } from '../../../shared/api/mail';
 import { currentMailImagePreferences } from '../../../shared/hooks/useMailImagePreferences';
 import { isSameMailMessageContent, mailContentVersion } from '../mailIdentity';
-import type { MailImageCache } from './mailImageCache';
+import { mailImageFrame, mailImageKey, type MailImageCache } from './mailImageCache';
 import { createMailImageLoader } from './mailImageLoader';
 import type { SpareImageSlot } from './mailReadAhead';
 import { type createMailImageWarnings, messageImageContext } from './mailImagePolicy';
@@ -11,7 +11,8 @@ import type { MailViewerMessage } from './mailViewerTypes';
 export function prepareMailImages(cache: MailImageCache,
   warningsFor?: (row: MailViewerMessage) => ReadonlySet<string> | undefined,
   startup?: ReturnType<typeof createMailImageWarnings>) {
-  return async (row: MailViewerMessage, detail: MailViewerMessage, signal: AbortSignal, spare?: SpareImageSlot) => {
+  return async (row: MailViewerMessage, detail: MailViewerMessage, signal: AbortSignal,
+    spare?: SpareImageSlot, queued = () => true) => {
     const email = detail.account || detail.account_email || row.account || row.account_email;
     if (!warningsFor || !email || !detail.body_html || !/<img\b/i.test(detail.body_html)) return;
     const account = email.trim().toLowerCase();
@@ -45,8 +46,8 @@ export function prepareMailImages(cache: MailImageCache,
         return 'deferred';
       },
     });
-    const identity = JSON.stringify([scope, account, folder, detail.id, sender, false]);
-    const keyFor = (source: string) => JSON.stringify([identity, mailContentVersion(detail), source]);
+    const frame = mailImageFrame(scope, account, folder, detail.id, mailContentVersion(detail));
+    const keyFor = (source: string) => mailImageKey(frame, sender, source);
     if (![...sources].some(source => !cache.get(keyFor(source)))) return;
     if (detail.thread_id && detail.thread_id !== detail.id) {
       const thread = await fetchMailThread(detail.thread_id, email, signal);
@@ -57,21 +58,22 @@ export function prepareMailImages(cache: MailImageCache,
       headers.push(...matching);
     }
     if (authorizedSender() !== sender) return;
-    const load = createMailImageLoader(signal);
+    const load = createMailImageLoader(signal, cache);
     const remaining = sources.values();
     async function worker() {
-      while (authorizedSender() === sender) {
+      while (queued() && authorizedSender() === sender) {
         const next = remaining.next();
         if (next.done) return;
         const source = next.value;
         const key = keyFor(source);
         if (cache.get(key)) continue;
         try {
-          const blob = await load(source);
-          if (authorizedSender() !== sender) return;
-          const bitmap = await createImageBitmap(blob);
-          bitmap.close();
-          if (authorizedSender() === sender) cache.set(key, blob);
+          await load(source, key, async (blob, owner) => {
+            if (authorizedSender() !== sender) return;
+            const bitmap = await createImageBitmap(blob);
+            bitmap.close();
+            if (!owner.aborted && authorizedSender() === sender) cache.set(key, blob, !queued());
+          });
         } catch {
           // A failed preview leaves the normal reader's recovery action available.
         }

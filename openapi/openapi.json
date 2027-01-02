@@ -35418,6 +35418,13 @@
             "title": "Site Name",
             "type": "string"
           },
+          "subitem_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Subitem Ids",
+            "type": "array"
+          },
           "target_id": {
             "title": "Target Id",
             "type": "string"
@@ -35457,6 +35464,13 @@
             "minLength": 1,
             "title": "Page Id",
             "type": "string"
+          },
+          "subitem_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Subitem Ids",
+            "type": "array"
           },
           "target_id": {
             "title": "Target Id",

@@ -206,6 +206,7 @@ function archiveWindow(scope: string, request: () => Promise<unknown>) {
 }
 
 export interface MailRemoval {
+  readonly batch?: ReadonlySet<string>;
   readonly holdArchive?: () => ArchiveDecision | undefined;
   readonly scope: string;
   readonly message: MailIdentityMessage;
@@ -225,8 +226,8 @@ export function pendingRemovals(scope: string) {
 }
 
 export async function removeMail(
-  email: string, message: Message, action: 'trash' | 'archive', folder: string | null | undefined,
-  request: () => Promise<unknown>,
+  email: string, message: Message, action: 'trash' | 'archive' | 'move', folder: string | null | undefined,
+  request: () => Promise<unknown>, batch?: ReadonlySet<string>,
 ) {
   const context = currentRequestContext();
   const scope = JSON.stringify(context);
@@ -235,10 +236,12 @@ export async function removeMail(
   started.set(message, ++gesture);
   // A list may retain this identity until its next refresh. Do not retain the reader body.
   const { id, source, imap_uid, imap_folder, thread_id } = message;
-  const archive = action === 'archive' ? archiveWindow(scope, request) : undefined;
+  const archive = !batch && action === 'archive' ? archiveWindow(scope, request) : undefined;
   const removal: MailRemoval = {
-    holdArchive: archive?.hold,
-    scope, message: { id, source, imap_uid, imap_folder, thread_id, account: message.account || message.account_email || email },
+    batch, holdArchive: archive?.hold, scope,
+    // Batch requests settle per message. A sibling in the same thread may be refused.
+    message: { id, source, imap_uid, imap_folder, thread_id: batch ? null : thread_id,
+      account: message.account || message.account_email || email },
   };
   pending.set(key, removal);
   for (const listener of listeners) listener(removal, 'pending');

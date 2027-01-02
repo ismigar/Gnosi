@@ -1,3 +1,4 @@
+import { GnosiApiError } from '../../shared/api/errors';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -17,7 +18,7 @@ let root: Root | undefined;
 let host: HTMLDivElement;
 beforeAll(() => { (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true; });
 afterEach(() => { act(() => { root?.unmount(); }); host.remove(); vi.clearAllMocks(); });
-async function render(destinations = [destination]) {
+async function render(destinations: api.RecordWebsiteDestination[] = [destination]) {
   vi.mocked(api.recordWebsiteDestinations).mockResolvedValue(destinations);
   vi.mocked(api.reviewRecordWebsite).mockResolvedValue(preview);
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
@@ -35,7 +36,7 @@ describe('contextual website publication', () => {
     await render();
     expect(api.publishSite).not.toHaveBeenCalled();
     await click('websites.reviewChanges');
-    expect(api.reviewRecordWebsite).toHaveBeenCalledWith('site', 'article', 'local', 'publish', context);
+    expect(api.reviewRecordWebsite).toHaveBeenCalledWith('site', 'article', 'local', 'publish', context, []);
     expect(document.body.textContent).toContain('Other pending change');
     expect(document.body.textContent).toContain('recordWebsite.wholeSite');
     expect(api.publishSite).not.toHaveBeenCalled();
@@ -44,6 +45,28 @@ describe('contextual website publication', () => {
     expect(api.publishSite).toHaveBeenCalledWith('site', 'review', null, context);
     expect(document.body.textContent).toContain('websites.states.queued');
     expect(document.body.textContent).not.toContain('websites.states.completed');
+  });
+  it('localizes a rejected record and invalidates the preview when changing scope', async () => {
+    await render([{ ...destination, subitem_ids: ['child', 'nested'] }]);
+    const scope = document.querySelectorAll('select')[2];
+    if (!scope) throw new Error('Missing scope selector');
+    expect(scope.value).toBe('single');
+    vi.mocked(api.reviewRecordWebsite).mockRejectedValueOnce(new GnosiApiError(new Response(null, { status: 409 }), {
+      detail: 'The record is private, a draft, or excluded by the website source filters',
+    }));
+    await click('websites.reviewChanges');
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe('recordWebsite.excluded');
+    await click('websites.reviewChanges');
+    expect(button('recordWebsite.confirm')).toBeDefined();
+    act(() => { scope.value = 'all'; scope.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(button('recordWebsite.confirm')).toBeUndefined();
+    await click('websites.reviewChanges');
+    expect(api.reviewRecordWebsite).toHaveBeenLastCalledWith('site', 'article', 'local', 'publish', context, ['child', 'nested']);
+    const action = document.querySelectorAll('select')[1];
+    if (!action) throw new Error('Missing action selector');
+    act(() => { action.value = 'withdraw'; action.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(document.querySelectorAll('select')).toHaveLength(2);
+    expect(button('recordWebsite.confirm')).toBeUndefined();
   });
   it('cancel after review performs no publication', async () => {
     const close = await render();

@@ -1,3 +1,4 @@
+import { useMailEditors } from '../useMailEditors';
 import { focusMailList, subscribeReaderKeys } from '../readerKeyboard';
 import { observeMailRemovals, undoOrder, type ArchiveDecision, type MailRemoval } from '../mailChanges';
 import { currentRequestContext } from '../../../shared/api/request-context';
@@ -58,7 +59,7 @@ export interface MailPageController {
   readonly activeFolder: string | null;
   readonly activeTagId: string | null;
   readonly activeView: MailView | null;
-  readonly composeData: MailComposeData | null;
+  readonly editors: ReturnType<typeof useMailEditors<MailComposeData | null>>;
   readonly closeComposer: () => void;
   readonly counts: MailCounts;
   readonly countStatuses: readonly MailCountAccountStatus[];
@@ -96,7 +97,6 @@ export interface MailPageController {
   readonly searchQuery: string;
   readonly selectedAccount: MailAccount | null;
   readonly selectedMail: MailPageMessage | null;
-  readonly setIsComposing: (isComposing: boolean) => void;
   readonly setListRefreshToken: (update: (current: number) => number) => void;
   readonly setMessages: (messages: readonly MailPageMessage[]) => void;
   readonly setSearchQuery: (query: string) => void;
@@ -135,8 +135,9 @@ export function useMailPageController(notification?: MailNotificationLink): Mail
   const [activeCategory, setActiveCategory] = useVisitState<string | null>('mail.activeCategory', null);
   const [activeView, setActiveView] = useVisitState<MailView | null>('mail.activeView', null);
   const [activeTagId, setActiveTagId] = useVisitState<string | null>('mail.activeTagId', null);
-  const [isComposing, setIsComposing] = useState(false);
-  const [composeData, setComposeData] = useState<MailComposeData | null>(null);
+  const editors = useMailEditors<MailComposeData | null>();
+  const { open, closeActive: closeComposer } = editors;
+  const isComposing = Boolean(editors.active);
   const [searchQuery, setSearchQuery] = useVisitState('mail.searchQuery', '');
   const [messages, setMessagesState] = useState<readonly MailPageMessage[]>([]);
   const setSelectedAccount = useCallback((account: MailAccount | null) => {
@@ -172,7 +173,10 @@ export function useMailPageController(notification?: MailNotificationLink): Mail
       if (status === 'pending') {
         const { selectedMail: mail, messages: visible } = liveView.current;
         if (!mail || !isSameMailMessage(mail, removal.message)) return;
-        setSelectedMail(adjacentMail(visible, mail));
+        const candidates = removal.batch
+          ? visible.filter(row => isSameMailMessage(row, mail) || !removal.batch?.has(mailMessageIdentity(row)))
+          : visible;
+        setSelectedMail(adjacentMail(candidates, mail));
         pendingSelection.current = { removal, mail };
       } else if (pendingSelection.current?.removal === removal) {
         const { mail } = pendingSelection.current;
@@ -385,44 +389,38 @@ export function useMailPageController(notification?: MailNotificationLink): Mail
     setActiveFolder(null);
     setActiveView(null);
     setSelectedMail(null);
-    setIsComposing(false);
+    closeComposer();
     closeSidebarOnCompact();
-  }, [closeSidebarOnCompact, setActiveCategory, setActiveFolder, setActiveView, setSelectedMail]);
+  }, [closeComposer, closeSidebarOnCompact, setActiveCategory, setActiveFolder, setActiveView, setSelectedMail]);
   const handleSelectView = useCallback((view: MailView | null) => {
     setActiveView(view);
     setActiveFolder(view ? null : 'INBOX');
     if (view) setActiveCategory(null);
     setSelectedMail(null);
-    setIsComposing(false);
+    closeComposer();
     closeSidebarOnCompact();
-  }, [closeSidebarOnCompact, setActiveCategory, setActiveFolder, setActiveView, setSelectedMail]);
+  }, [closeComposer, closeSidebarOnCompact, setActiveCategory, setActiveFolder, setActiveView, setSelectedMail]);
   const handleCompose = useCallback(() => {
     setSelectedMail(null);
     const effectiveAccount = selectedAccount ?? defaultAccount;
     const prefix = effectiveAccount?.subject_prefix || '';
-    setComposeData(prefix ? { initialSubject: prefix } : null);
-    setIsComposing(true);
+    open(prefix ? { initialSubject: prefix } : null);
     closeSidebarOnCompact();
-  }, [closeSidebarOnCompact, defaultAccount, selectedAccount, setSelectedMail]);
+  }, [open, closeSidebarOnCompact, defaultAccount, selectedAccount, setSelectedMail]);
   const handleOpenComposer = useCallback((data?: MailComposeData | null) => {
-    setComposeData(data || null);
-    setIsComposing(true);
+    open(data ?? null, data?._draftId);
     closeSidebarOnCompact();
-  }, [closeSidebarOnCompact]);
-  const closeComposer = useCallback(() => {
-    setIsComposing(false);
-    setComposeData(null);
-  }, []);
+  }, [open, closeSidebarOnCompact]);
   const handleMailSelected = useCallback((mail: MailPageMessage | null) => {
     if (mail && isVaultDraft(mail)) {
-      setComposeData(draftComposeData(mail));
+      const data = draftComposeData(mail);
+      open(data, data._draftId);
       setSelectedMail(null);
-      setIsComposing(true);
       return;
     }
-    setIsComposing(false);
+    closeComposer();
     setSelectedMail(mail);
-  }, [setSelectedMail]);
+  }, [closeComposer, open, setSelectedMail]);
   const handleRecordAction = useCallback((
     type: string,
     mailId: string,
@@ -444,7 +442,7 @@ export function useMailPageController(notification?: MailNotificationLink): Mail
     activeFolder,
     activeTagId,
     activeView,
-    composeData,
+    editors,
     closeComposer,
     counts,
     countStatuses,
@@ -470,7 +468,6 @@ export function useMailPageController(notification?: MailNotificationLink): Mail
     searchQuery,
     selectedAccount,
     selectedMail,
-    setIsComposing,
     setListRefreshToken,
     setMessages: setMessagesState,
     setSearchQuery,

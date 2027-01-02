@@ -5,11 +5,13 @@ from __future__ import annotations
 from fastapi import HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
+from starlette.background import BackgroundTask
 
 from backend.domains.mail.routing import router
 from backend.domains.mail.services.remote_images import (
     RemoteMailImageError,
     fetch_remote_mail_image,
+    revalidate_remote_mail_image,
 )
 
 
@@ -31,6 +33,12 @@ async def fetch_remote_image(payload: RemoteMailImageRequest) -> Response:
     return Response(
         content=image.body,
         media_type=image.content_type,
+        # Starlette sends the complete response before starting this work.
+        background=(
+            BackgroundTask(revalidate_remote_mail_image, payload.url)
+            if image.needs_revalidation
+            else None
+        ),
         headers={
             "Cache-Control": "private, no-store, max-age=0",
             "Content-Security-Policy": "default-src 'none'; sandbox",
