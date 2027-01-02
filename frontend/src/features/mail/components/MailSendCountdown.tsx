@@ -1,5 +1,5 @@
 import { Send, Undo2 } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useModalKeyboard } from '../../../shared/hooks/useModalKeyboard';
@@ -24,6 +24,18 @@ export function MailSendCountdown({ pending }: { readonly pending: PendingMailSe
 
 export function MailSendControls({ pending, title }: { readonly pending: PendingMailSend; readonly title?: string }) {
   const { t } = useTranslation();
+  const undoButton = useRef<HTMLButtonElement>(null);
+  // Inline sends hide the editor. Move focus once without trapping it in the countdown.
+  useLayoutEffect(() => {
+    if (!title) undoButton.current?.focus();
+  }, [pending, title]);
+  function handleInlineEscape(event: KeyboardEvent<HTMLButtonElement>) {
+    if (title || event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing
+      || event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) pending.undo();
+  }
   const [seconds, setSeconds] = useState(10);
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -39,10 +51,11 @@ export function MailSendControls({ pending, title }: { readonly pending: Pending
         <span role="timer">{t('mail.send_countdown', { seconds })}</span>
       </span>
       <div className="flex flex-wrap justify-center gap-2">
-        <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-[var(--bg-secondary)] px-4 py-2.5 font-semibold hover:bg-[var(--bg-tertiary)]" onClick={pending.sendNow}>
+        <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-[var(--bg-secondary)] px-4 py-2.5 font-semibold hover:bg-[var(--bg-tertiary)]" onKeyDown={handleInlineEscape} onClick={pending.sendNow}>
           {t('mail.send_now')}
         </button>
-        <button type="button" data-autofocus={title ? true : undefined} aria-keyshortcuts={title ? "Escape" : undefined} className="inline-flex items-center gap-2 rounded-xl bg-[var(--gnosi-action-bg)] px-4 py-2.5 font-semibold text-white hover:opacity-90"
+        <button type="button" ref={undoButton} data-autofocus={title ? true : undefined} aria-keyshortcuts="Escape"
+          onKeyDown={handleInlineEscape} className="inline-flex items-center gap-2 rounded-xl bg-[var(--gnosi-action-bg)] px-4 py-2.5 font-semibold text-white hover:opacity-90"
           onClick={pending.undo}>
           <Undo2 size={16} aria-hidden="true" /> {t('mail.undo_send')}
         </button>
