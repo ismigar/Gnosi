@@ -33,13 +33,13 @@
     "build:web-runtime": "node scripts/prepare-web-runtime.cjs"
   },
   "dependencies": {
-    "electron-log": "^5.4.4",
-    "electron-updater": "^6.1.7",
-    "koffi": "3.1.6"
+    "electron-log": "^5.5.0",
+    "electron-updater": "^6.8.11",
+    "koffi": "3.6.0"
   },
   "devDependencies": {
-    "@electron/asar": "4.3.0",
+    "@electron/asar": "4.3.4",
     "electron": "43.4.1",
-    "electron-builder": "26.15.3"
+    "electron-builder": "26.18.0"
   }
 }

@@ -20,8 +20,8 @@
     "test:acceptance": "node ../../frontend/scripts/ensure-reader.cjs && node ensure-chromium.cjs && uv run --frozen python ../../scripts/ci/browser_acceptance.py"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.13.0",
-    "@playwright/test": "^1.62.1",
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^22.9.0"
   }
 }
