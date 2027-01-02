@@ -10,10 +10,10 @@
     "build": "node scripts/build.mjs"
   },
   "dependencies": {
-    "astro": "7.4.2",
-    "pagefind": "1.5.2",
-    "sanitize-html": "2.18.1",
-    "postcss": "8.5.31"
+    "astro": "7.5.5",
+    "pagefind": "1.6.0",
+    "sanitize-html": "2.19.0",
+    "postcss": "8.5.35"
   },
   "devDependencies": {
     "node": "22.23.4"
