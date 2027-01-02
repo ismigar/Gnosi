@@ -186,9 +186,14 @@ test.describe('keyboard, focus, names, and live-region contracts', () => {
     await expect(dialog).toHaveAccessibleName(/.+/);
     expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
 
+    // The settings snapshot initially renders visible but inert controls.
+    const settings = dialog.locator('fieldset.settings-content-wrap');
+    await expect(settings).toHaveAttribute('aria-busy', 'false');
+    await expect(settings).toBeEnabled();
     const focusable = dialog.locator('button:visible, a[href]:visible, input:visible, select:visible, textarea:visible, [tabindex]:not([tabindex="-1"]):visible');
     expect(await focusable.count()).toBeGreaterThan(1);
     await focusable.last().focus();
+    await expect(focusable.last()).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(focusable.first()).toBeFocused();
 

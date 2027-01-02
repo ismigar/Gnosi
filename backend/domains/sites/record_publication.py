@@ -20,6 +20,7 @@ class RecordDestination(Contract):
     target_name: str
     environment: str
     url: str
+    subitem_ids: list[str] = Field(default_factory=list)
     published_page_ids: list[str] = Field(default_factory=list)
 
 
@@ -27,6 +28,23 @@ class RecordPublicationReview(Contract):
     page_id: str = Field(min_length=1)
     target_id: str
     action: Literal["publish", "withdraw"]
+    subitem_ids: list[str] = Field(default_factory=list)
+
+
+def _descendants(notes: list[exporter.Note], root: str) -> list[str]:
+    children: dict[str, list[str]] = {}
+    for note in notes:
+        parent = note.metadata.get("parent_id")
+        if parent:
+            children.setdefault(str(parent), []).append(str(note.metadata["id"]))
+    seen = {root}
+    pending = [root]
+    while pending:
+        for child in children.get(pending.pop(), []):
+            if child not in seen:
+                seen.add(child)
+                pending.append(child)
+    return sorted(seen - {root})
 
 
 def _binding(source: SiteSource, table_id: str, data: dict[str, JsonValue]) -> bool:
@@ -130,6 +148,7 @@ def destinations(store: SiteStore, *, page_id: str | None = None, table_id: str 
     if table is None:
         raise HTTPException(404, "Table not found")
     notes = exporter._table_notes(notes, data, table, store.vault)
+    subitems = _descendants(notes, page_id) if page_id else []
     result = []
     for site in sites:
         if not any(_binding(source, str(table_id), data) for source in site.sources):
@@ -151,7 +170,7 @@ def destinations(store: SiteStore, *, page_id: str | None = None, table_id: str 
                     continue
                 if identity in identities:
                     published.append(str(note.metadata["id"]))
-            result.append(RecordDestination(site_id=site.id, site_name=site.name, target_id=target.id, target_name=target.name, environment=target.environment, url=target.base_url, published_page_ids=published))
+            result.append(RecordDestination(subitem_ids=subitems, site_id=site.id, site_name=site.name, target_id=target.id, target_name=target.name, environment=target.environment, url=target.base_url, published_page_ids=published))
     return result
 
 
@@ -161,28 +180,44 @@ def proposal(store: SiteStore, site: SiteConfig, request: RecordPublicationRevie
     snapshot.require_site(store, site)
     data, notes, note, table_id = _context(store, request.page_id, snapshot)
     candidate = site.model_copy(deep=True)
-    language = exporter._note_identity(note, PublicTranslations(site, [item.metadata for item in notes]))[1]
+    if request.subitem_ids:
+        table = next(item for item in exporter.records(data, "tables") if str(item["id"]) == table_id)
+        members = exporter._table_notes(notes, data, table, store.vault)
+        if request.action != "publish" or _descendants(members, request.page_id) != sorted(request.subitem_ids):
+            raise HTTPException(409, "The subitems changed; reopen the publication dialog")
+    translations = PublicTranslations(site, [item.metadata for item in notes])
     bound = [source for source in candidate.sources if _binding(source, table_id, data)]
     if not bound:
         raise HTTPException(409, "This table is not an enabled source of this website")
-    eligible = []
-    for source in bound:
-        probe = source.model_copy(update={"page_ids": [], "withdrawn_ids": [], "selection_mode": "all"}, deep=True)
-        selected, _ = exporter.source_notes(probe, notes, data, store.vault, imported=site.legacy_pilot)
-        if note in selected:
-            eligible.append(source)
-    if request.action == "publish" and not eligible:
-        raise HTTPException(409, "The record is private, a draft, or excluded by the website source filters")
-    affected = eligible if request.action == "publish" else bound + [source for source in candidate.sources if source.enabled and source.kind == "page" and source.source_id == request.page_id]
-    for source in affected:
-        if request.action == "withdraw":
+    if request.action == "withdraw":
+        exporter._note_identity(note, translations)
+        for source in bound + [item for item in candidate.sources if item.enabled and item.kind == "page" and item.source_id == request.page_id]:
             source.withdrawn_ids = sorted(set(source.withdrawn_ids) | {request.page_id})
-        else:
-            source.withdrawn_ids = [value for value in source.withdrawn_ids if value != request.page_id]
-            if request.page_id in source.withdrawn_versions:
-                source.withdrawn_versions[request.page_id] = [value for value in source.withdrawn_versions[request.page_id] if value != language]
-            if source.selection_mode == "selected" or source.page_ids:
-                source.page_ids = list(dict.fromkeys([*source.page_ids, request.page_id]))
+    else:
+        wanted = {request.page_id, *request.subitem_ids}
+        eligible: set[str] = set()
+        for source in bound:
+            probe = source.model_copy(update={"page_ids": [], "withdrawn_ids": [], "selection_mode": "all"}, deep=True)
+            selected, _ = exporter.source_notes(probe, notes, data, store.vault, imported=site.legacy_pilot)
+            additions = []
+            for item in selected:
+                identity = str(item.metadata["id"])
+                if identity not in wanted:
+                    continue
+                language = exporter._note_identity(item, translations)[1]
+                additions.append(identity)
+                if identity in source.withdrawn_versions:
+                    source.withdrawn_versions[identity] = [value for value in source.withdrawn_versions[identity] if value != language]
+            if additions:
+                added = set(additions)
+                eligible.update(added)
+                source.withdrawn_ids = [value for value in source.withdrawn_ids if value not in added]
+                if source.selection_mode == "selected" or source.page_ids:
+                    source.page_ids = list(dict.fromkeys([*source.page_ids, *additions]))
+        if request.page_id not in eligible:
+            raise HTTPException(409, "The record is private, a draft, or excluded by the website source filters")
+        if wanted != eligible:
+            raise HTTPException(409, "Some subitems are private, drafts, or excluded by the website source filters")
     # The reviewed bundle must have the same revision as the eventual saved selection.
     candidate.revision += 1
     return candidate
@@ -202,10 +237,12 @@ def review(store: SiteStore, site: SiteConfig, request: RecordPublicationReview)
     record_fingerprint = context_fingerprint(store, request.page_id, snapshot=snapshot)
     candidate = proposal(store, site, request, snapshot=snapshot)
     bundle = exporter.build_bundle(store, candidate, request.target_id, snapshot=snapshot, reuse_asset_snapshots=True)
-    _, notes, note, _ = _context(store, request.page_id, snapshot)
-    identity = exporter._note_identity(note, PublicTranslations(site, [item.metadata for item in notes]))
-    included = any((record.id, record.language) == identity for record in bundle.records)
-    if included != (request.action == "publish"):
+    _, notes, _, _ = _context(store, request.page_id, snapshot)
+    translations = PublicTranslations(site, [item.metadata for item in notes])
+    wanted = {request.page_id, *request.subitem_ids}
+    identities = {exporter._note_identity(item, translations) for item in notes if str(item.metadata["id"]) in wanted}
+    included = {(record.id, record.language) for record in bundle.records}
+    if len(identities) != len(wanted) or (identities <= included) != (request.action == "publish"):
         raise HTTPException(409, "Other source selections prevent this record change; review the website sources")
     result = publication._preview_bundle(store, candidate, request.target_id, bundle, expected_revision=site.revision)
     try:

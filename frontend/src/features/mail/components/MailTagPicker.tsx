@@ -1,3 +1,5 @@
+import { toast } from '../../../shared/notifications/toast';
+import { BusySpinner } from '../../../shared/ui/loading/ActivityIndicator';
 import {
   useEffect,
   useRef,
@@ -48,6 +50,7 @@ interface TagCreateFormProps {
 
 function TagCreateForm({ onCancel, onSave }: TagCreateFormProps) {
   const { t } = useTranslation();
+  const [saving, setSaving] = useState(false);
   const [name, setName] = useState('');
   const [color, setColor] = useState<string>(PRESET_COLORS[4]);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -60,8 +63,11 @@ function TagCreateForm({ onCancel, onSave }: TagCreateFormProps) {
     event: SyntheticEvent<HTMLFormElement, SubmitEvent>,
   ): void => {
     event.preventDefault();
-    if (!name.trim()) return;
-    void onSave({ color, name: name.trim() });
+    if (!name.trim() || saving) return;
+    setSaving(true);
+    void onSave({ color, name: name.trim() }).catch(() => {
+      toast.error(t('mail.tag_change_error'));
+    }).finally(() => { setSaving(false); });
   };
 
   return (
@@ -88,7 +94,7 @@ function TagCreateForm({ onCancel, onSave }: TagCreateFormProps) {
       </div>
       <div className="flex justify-end gap-2">
         <button onClick={onCancel} type="button">{t('common.cancel_short', 'Cancel')}</button>
-        <button disabled={!name.trim()} type="submit">{t('common.create', 'Create')}</button>
+        <button disabled={saving || !name.trim()} type="submit">{saving && <BusySpinner />}{t('common.create', 'Create')}</button>
       </div>
     </form>
   );
@@ -123,6 +129,8 @@ export default function MailTagPicker({
 }: MailTagPickerProps) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<'assign' | 'manage' | 'create'>('assign');
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const failed = () => { toast.error(t('mail.tag_change_error')); };
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const position: CSSProperties = anchorRect ? {
     left: Math.max(12, Math.min(anchorRect.left, globalThis.innerWidth - 292)),
@@ -165,7 +173,7 @@ export default function MailTagPicker({
                   aria-pressed={selected}
                   className="mail-popup__row"
                   key={tag.id}
-                  onClick={() => { onToggleTag(tag.id); }}
+                  onClick={() => { void Promise.resolve(onToggleTag(tag.id)).catch(failed); }}
                   type="button"
                 >
                   {name}
@@ -187,15 +195,18 @@ export default function MailTagPicker({
                         <X size={16} />
                       </button>
                       <button
+                        disabled={!!deleting}
                         aria-label={`${t('common.delete', 'Delete')} ${tag.name}`}
                         className="text-[var(--status-error-text)]"
                         onClick={() => {
-                          onDeleteTag(tag.id);
-                          setConfirmDelete(null);
+                          setDeleting(tag.id);
+                          void Promise.resolve(onDeleteTag(tag.id)).then(() => {
+                            setConfirmDelete(null);
+                          }).catch(failed).finally(() => { setDeleting(null); });
                         }}
                         type="button"
                       >
-                        {t('common.delete', 'Delete')}
+                        {deleting === tag.id ? <BusySpinner /> : t('common.delete', 'Delete')}
                       </button>
                     </>
                   ) : (

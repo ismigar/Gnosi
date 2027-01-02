@@ -5,9 +5,13 @@ import {
   useContext,
   useEffect,
   useState,
+  useMemo,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
 
+import { currentRequestContext } from '../../../shared/api/request-context';
+import { createTagAssignments } from './tagAssignments';
 import { GnosiApiError } from '../../../shared/api/errors';
 import {
   createMailTag,
@@ -54,6 +58,8 @@ export type TaggedMailMessagesResult = MailTaggedMessages | {
 
 
 export interface MailTagsContextValue {
+  readonly messageTags: Record<string, string[]>;
+  readonly assignTag: ReturnType<typeof createTagAssignments>['assign'];
   readonly createTag: (input: MailTagCreate) => Promise<MailTag>;
   readonly deleteTag: (id: string) => Promise<void>;
   readonly fetchTags: () => Promise<void>;
@@ -171,22 +177,6 @@ function useMailTagsImpl(): MailTagsContextValue {
     return updated;
   }, []);
 
-  const deleteTag = useCallback(async (id: string): Promise<void> => {
-    try {
-      await deleteMailTag(id);
-    } catch (error: unknown) {
-      rethrowLegacyHttpError(error, 'Error eliminant etiqueta');
-    }
-    setTags((previous) => previous.filter((tag) => tag.id !== id));
-  }, []);
-
-  const getMessageTags = useCallback(async (
-    message: MailIdentityMessage,
-  ): Promise<string[]> => fallbackOnHttpError(
-    () => fetchMailMessageTags(message.id, tagScope(message)),
-    [],
-  ), []);
-
   const setMessageTags = useCallback(async (
     message: MailIdentityMessage,
     tagIds: string[],
@@ -208,6 +198,31 @@ function useMailTagsImpl(): MailTagsContextValue {
     }
   }, []);
 
+  const scope = JSON.stringify(currentRequestContext());
+  const assignments = useMemo(() => createTagAssignments(
+    scope, message => fetchMailMessageTags(message.id, tagScope(message)), setMessageTags,
+  ), [scope, setMessageTags]);
+  const messageTags = useSyncExternalStore(assignments.subscribe, assignments.snapshot);
+
+  const deleteTag = useCallback(async (id: string): Promise<void> => {
+    try {
+      await deleteMailTag(id);
+    } catch (error: unknown) {
+      rethrowLegacyHttpError(error, 'Error eliminant etiqueta');
+    }
+    assignments.forget(id);
+    setTags((previous) => previous.filter((tag) => tag.id !== id));
+  }, [assignments]);
+
+  const getMessageTags = useCallback(async (message: MailIdentityMessage): Promise<string[]> => {
+    const receive = assignments.beginRead([message]);
+    return fallbackOnHttpError(async () => {
+      const ids = await fetchMailMessageTags(message.id, tagScope(message));
+      receive({ [mailMessageIdentity(message)]: ids });
+      return ids;
+    }, []);
+  }, [assignments]);
+
   const getTaggedMessages = useCallback(async (
     tagId: string,
   ): Promise<TaggedMailMessagesResult> => fallbackOnHttpError<
@@ -222,16 +237,23 @@ function useMailTagsImpl(): MailTagsContextValue {
   ): Promise<MailTagsByMessage> => {
     if (messages.length === 0) return {};
     const descriptors = messages.map(tagDescriptor);
+    const receive = assignments.beginRead(messages);
     return fallbackOnHttpError(
-      () => fetchTagsForScopedMailMessages(descriptors),
+      async () => {
+        const values = await fetchTagsForScopedMailMessages(descriptors);
+        receive(values);
+        return values;
+      },
       {},
     ).then((tags) => Object.fromEntries(messages.map((message) => [
       mailMessageIdentity(message),
       tags[mailMessageIdentity(message)] ?? [],
     ])));
-  }, []);
+  }, [assignments]);
 
   return {
+    messageTags,
+    assignTag: assignments.assign,
     createTag,
     deleteTag,
     fetchTags,

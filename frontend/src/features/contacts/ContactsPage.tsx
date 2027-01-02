@@ -1,4 +1,4 @@
-import { ContactMailComposer } from '../mail';
+import { ContactMailComposer, MailOperations, useMailEditors } from '../mail';
 import { usePlugins } from '../../shared/plugins/usePlugins';
 import { groupContacts, matchesFilter } from './contactGroups';
 import { useVisitState } from '../../shared/routing/visits';
@@ -54,7 +54,8 @@ export default function ContactsPage() {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
   const { isEnabled } = usePlugins();
-  const [recipient, setRecipient] = useState('');
+  const editors = useMailEditors<string>(false);
+  const recipient = editors.active?.data;
   const [selectedId, setSelectedId] = useVisitState('contacts.id', () => new URLSearchParams(window.location.search).get('contact'));
   const [selection, setSelection] = useState<Contact | null>(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -83,7 +84,7 @@ export default function ContactsPage() {
     ?? (selection?.id === selectedId ? selection : null);
   const displayedContact = selectedGroup?.contact ?? selectedContact;
   const setSelectedContact = (contact: Contact | null): void => { setSelectedId(contact?.id ?? null); setSelection(contact); };
-  const hasActivePane = isEditing || selectedContact !== null;
+  const hasActivePane = Boolean(recipient) || isEditing || selectedContact !== null;
 
   useEffect(() => {
     if (!contactsQuery.error) return;
@@ -173,6 +174,7 @@ export default function ContactsPage() {
           {t('contacts.new_contact', 'New Contact')}
         </button>
       </AppHeader>
+      <MailOperations editors={editors} busy={isEditing} />
 
       <div className="contacts-split">
         <div inert={Boolean(recipient) || isEditing} className={`contacts-master ${hasActivePane ? 'contacts-master--inactive' : ''}`}>
@@ -190,11 +192,15 @@ export default function ContactsPage() {
         </div>
 
         <div className={`contacts-detail-pane ${hasActivePane ? 'contacts-detail-pane--active' : ''}`}>
-          {recipient ? (
-            <Suspense fallback={<div className="p-6">{t('common.loading', 'Loading…')}</div>}>
-              <ContactMailComposer to={recipient} close={() => { setRecipient(''); }} />
-            </Suspense>
-          ) : isEditing
+          {editors.items.map(({ id, data, operation }) => (
+            <div key={id} className={operation ? 'hidden' : 'contents'} inert={Boolean(operation)}>
+              <Suspense fallback={<div className="p-6">{t('common.loading', 'Loading…')}</div>}>
+                <ContactMailComposer to={data} close={() => { editors.close(id); }}
+                  background={Boolean(operation)} onOperation={status => { editors.update(id, status); }} />
+              </Suspense>
+            </div>
+          ))}
+          {recipient ? null : isEditing
             ? (
                 <ContactForm
                   contact={isCreating ? null : selectedContact}
@@ -208,7 +214,7 @@ export default function ContactsPage() {
               ? (
                   <ContactDetail
                     contact={displayedContact}
-                    compose={isEnabled('mail') ? setRecipient : undefined}
+                    compose={isEnabled('mail') ? to => { editors.open(to); } : undefined}
                     members={selectedGroup?.members}
                     onEdit={(original) => {
                       setSelectedContact(original);

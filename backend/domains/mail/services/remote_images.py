@@ -17,13 +17,14 @@ from urllib.parse import urljoin, urlparse, urlunparse
 
 import httpcore
 import httpx
-from PIL import Image, UnidentifiedImageError
+from anyio.lowlevel import RunVar
+from PIL import Image, ImageSequence, UnidentifiedImageError
 
 from backend.domains.mail.services.remote_image_cache import (
     CACHE_LEASE_STALE_SECONDS,
-    CACHE_TTL_SECONDS,
-    MAX_CACHE_BYTES,
-    MAX_CACHE_ENTRIES,
+    CACHE_TTL_SECONDS as CACHE_TTL_SECONDS,
+    MAX_CACHE_BYTES as MAX_CACHE_BYTES,
+    MAX_CACHE_ENTRIES as MAX_CACHE_ENTRIES,
     CacheEntryLease,
     CachedRemoteMailImage,
     cache_key,
@@ -36,6 +37,7 @@ from backend.domains.mail.services.remote_image_cache import (
 
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 MAX_IMAGE_PIXELS = 40_000_000
+MAX_REPLACEMENT_FRAMES = 512
 MAX_ADDRESS_ATTEMPTS = 2
 MAX_REDIRECTS = 2
 MAX_URL_CHARS = 4_000
@@ -85,6 +87,7 @@ class RemoteMailImage:
     content_type: str
     etag: str = ""
     last_modified: str = ""
+    needs_revalidation: bool = False
 
 
 @dataclass(frozen=True)
@@ -113,12 +116,13 @@ def _clear_remote_image_cache() -> None:
         _REMOTE_IMAGE_FLIGHTS.clear()
 
 
-def _remote_image(entry: CachedRemoteMailImage) -> RemoteMailImage:
+def _remote_image(entry: CachedRemoteMailImage, *, stale: bool = False) -> RemoteMailImage:
     return RemoteMailImage(
         body=entry.body,
         content_type=entry.content_type,
         etag=entry.etag,
         last_modified=entry.last_modified,
+        needs_revalidation=stale,
     )
 
 
@@ -433,32 +437,70 @@ async def _fetch_remote_mail_image_uncollapsed(
     *,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> RemoteMailImage:
-    """Fetch or revalidate one public raster image through the durable cache."""
-    now = _now()
-    cached = await _load_cached_remote_image(raw_url, now=now)
-    if cached is not None and cached[1]:
-        return _remote_image(cached[0])
-    initial_stale = cached[0] if cached is not None else None
-    lease = await _acquire_cache_lease(
-        raw_url,
-        wait_seconds=0 if initial_stale is not None else CACHE_LEASE_WAIT_SECONDS,
-    )
+    """Serve verified disk bytes without waiting for DNS or the origin."""
+    cached = await _load_cached_remote_image(raw_url, now=_now())
+    if cached is not None:
+        return _remote_image(cached[0], stale=not cached[1])
+    lease = await _acquire_cache_lease(raw_url, wait_seconds=CACHE_LEASE_WAIT_SECONDS)
     if lease is None:
-        if initial_stale is not None:
-            return _remote_image(initial_stale)
         raise RemoteMailImageError("timeout", 504)
     try:
+        # Another process may have populated the cache while we waited.
         cached = await _load_cached_remote_image(raw_url, now=_now())
-        if cached is not None and cached[1]:
-            return _remote_image(cached[0])
-        stale_entry = cached[0] if cached is not None else initial_stale
+        if cached is not None:
+            return _remote_image(cached[0], stale=not cached[1])
         return await _fetch_remote_mail_image_with_lease(
-            raw_url,
-            stale_entry=stale_entry,
-            transport=transport,
+            raw_url, stale_entry=None, transport=transport
         )
     finally:
         await asyncio.to_thread(lease.release)
+
+
+class _RefreshQueue:
+    def __init__(self) -> None:
+        self.slots = asyncio.Semaphore(3)
+        self.pending: set[str] = set()
+
+
+# The mail reader may release many images at once. Limit origin work per
+# event loop and collapse repeats even while the first refresh is queued.
+_refresh_queue: RunVar[_RefreshQueue] = RunVar("mail_image_refresh_queue")
+
+
+async def revalidate_remote_mail_image(
+    raw_url: str,
+    *,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> None:
+    """Refresh a stale image after sending it. Keep the last good copy on error."""
+    queue = _refresh_queue.get(None)
+    if queue is None:
+        queue = _RefreshQueue()
+        _refresh_queue.set(queue)
+    key = cache_key(raw_url)
+    if key in queue.pending:
+        return
+    queue.pending.add(key)
+    try:
+        async with queue.slots:
+            lease = await _acquire_cache_lease(raw_url, wait_seconds=0)
+            if lease is None:
+                return
+            try:
+                # A different worker could have refreshed or evicted this entry.
+                cached = await _load_cached_remote_image(raw_url, now=_now())
+                if cached is None or cached[1]:
+                    return
+                await _fetch_remote_mail_image_with_lease(
+                    raw_url, stale_entry=cached[0], transport=transport
+                )
+            finally:
+                await asyncio.to_thread(lease.release)
+    except (RemoteMailImageError, httpx.HTTPError, httpx.InvalidURL, ValueError, OSError):
+        # A failed or malformed update must never replace the verified image.
+        return
+    finally:
+        queue.pending.discard(key)
 
 
 async def _load_cached_remote_image(
@@ -495,13 +537,29 @@ async def _acquire_cache_lease(
         await asyncio.sleep(0.05)
 
 
+def _decode_replacement(body: bytes) -> None:
+    """Check all frames before replacing good bytes, within one pixel budget."""
+    try:
+        # verify() alone misses truncated pixel streams. Decode sequentially
+        # without retaining frames or scanning the whole file for n_frames.
+        remaining = MAX_IMAGE_PIXELS
+        with Image.open(BytesIO(body)) as image:
+            for index, frame in enumerate(ImageSequence.Iterator(image)):
+                remaining -= frame.width * frame.height
+                if remaining < 0 or index >= MAX_REPLACEMENT_FRAMES:
+                    raise RemoteMailImageError("image_too_large", 413)
+                frame.load()
+    except (OSError, EOFError, SyntaxError, ValueError, Image.DecompressionBombError) as error:
+        raise RemoteMailImageError("invalid_image", 415) from error
+
+
 async def _fetch_remote_mail_image_with_lease(
     raw_url: str,
     *,
     stale_entry: CachedRemoteMailImage | None,
     transport: httpx.AsyncBaseTransport | None,
 ) -> RemoteMailImage:
-    """Fetch while the caller owns the digest lease, falling back to stale bytes."""
+    """Fetch while the caller owns the digest lease. Store only verified images."""
     current = raw_url
     try:
         async with asyncio.timeout(TOTAL_TIMEOUT_SECONDS):
@@ -513,6 +571,8 @@ async def _fetch_remote_mail_image_with_lease(
                     _conditional_revalidation_headers(target, stale_entry),
                 )
                 if isinstance(result, RemoteMailImage):
+                    if stale_entry is not None and result.body != stale_entry.body:
+                        await asyncio.to_thread(_decode_replacement, result.body)
                     await asyncio.to_thread(
                         store_cached_image,
                         raw_url,
@@ -540,17 +600,7 @@ async def _fetch_remote_mail_image_with_lease(
                 if redirect_count >= MAX_REDIRECTS:
                     raise RemoteMailImageError("too_many_redirects", 502)
                 current = result
-    except RemoteMailImageError as error:
-        if stale_entry is not None and error.code in {
-            "origin_unavailable",
-            "timeout",
-            "unreachable",
-        }:
-            return _remote_image(stale_entry)
-        raise
     except (asyncio.TimeoutError, httpcore.TimeoutException, httpx.TimeoutException) as error:
-        if stale_entry is not None:
-            return _remote_image(stale_entry)
         raise RemoteMailImageError("timeout", 504) from error
     except (
         httpcore.NetworkError,
@@ -558,8 +608,6 @@ async def _fetch_remote_mail_image_with_lease(
         httpx.NetworkError,
         httpx.RemoteProtocolError,
     ) as error:
-        if stale_entry is not None:
-            return _remote_image(stale_entry)
         raise RemoteMailImageError("unreachable", 502) from error
     raise RemoteMailImageError("origin_unavailable", 502)
 
@@ -578,7 +626,8 @@ async def fetch_remote_mail_image(
             flight = Future()
             _REMOTE_IMAGE_FLIGHTS[key] = flight
     if not leader:
-        return await asyncio.wrap_future(flight)
+        # Cancelling one reader must not cancel the shared concurrent future.
+        return await asyncio.shield(asyncio.wrap_future(flight))
     try:
         result = await _fetch_remote_mail_image_uncollapsed(
             raw_url,

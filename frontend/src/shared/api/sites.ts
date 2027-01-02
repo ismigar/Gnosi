@@ -227,8 +227,8 @@ export type RecordWebsiteAction = components['schemas']['RecordPublicationReview
 export async function recordWebsiteDestinations(selection: { page_id?: string; table_id?: string }, context: RequestContext, signal?: AbortSignal): Promise<RecordWebsiteDestination[]> {
   return unwrapApiResult(await apiClient.GET('/api/vault/sites/record-publication/destinations', { params: { query: selection }, ...scope(context, signal) }));
 }
-export async function reviewRecordWebsite(siteId: string, pageId: string, targetId: string, action: RecordWebsiteAction, context: RequestContext, signal?: AbortSignal): Promise<SitePreview> {
-  return unwrapApiResult(await apiClient.POST('/api/vault/sites/{site_id}/record-publication/preview', { params: { path: { site_id: siteId } }, body: { page_id: pageId, target_id: targetId, action }, ...scope(context, signal) }));
+export async function reviewRecordWebsite(siteId: string, pageId: string, targetId: string, action: RecordWebsiteAction, context: RequestContext, subitemIds: string[] = [], signal?: AbortSignal): Promise<SitePreview> {
+  return unwrapApiResult(await apiClient.POST('/api/vault/sites/{site_id}/record-publication/preview', { params: { path: { site_id: siteId } }, body: { page_id: pageId, target_id: targetId, action, subitem_ids: subitemIds }, ...scope(context, signal) }));
 }
 
 export async function saveTableWebsiteBinding(siteId: string, input: components['schemas']['TableBindingRequest'], context: RequestContext, signal?: AbortSignal) {

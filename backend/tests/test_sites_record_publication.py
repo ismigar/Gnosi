@@ -191,3 +191,39 @@ def test_menu_discovery_uses_scoped_inventory_without_exporting_every_body(websi
     assert by_page == by_table
     assert seen == [website.vault, website.vault]
     assert active_vault_path.get() == prior
+
+
+def test_publish_descendants_requires_exact_reviewed_scope(reviewed):
+    w, request = reviewed
+    folder = w.vault / "BD/Articles"
+    for child, parent in [("child", "one"), ("nested", "child"), ("other", "two")]:
+        (folder / f"{child}.md").write_text(
+            f"---\nid: {child}\ntitle: {child}\ntable_id: articles\nparent_id: {parent}\nStatus: published\n---\nBody")
+    source = w.site.sources[0]
+    source.selection_mode = "selected"
+    source.withdrawn_ids = ["child", "nested"]
+    w.site = w.store.save(w.site)
+    assert records.destinations(w.store, page_id="one")[0].subitem_ids == ["child", "nested"]
+    assert records.destinations(w.store, page_id="nested")[0].subitem_ids == []
+    request.action = "publish"
+    assert records.proposal(w.store, w.site, request).sources[0].page_ids == ["one"]
+    request.subitem_ids = ["other"]
+    with pytest.raises(HTTPException, match="subitems changed"):
+        records.review(w.store, w.site, request)
+    request.subitem_ids = ["child", "nested"]
+    preview = records.review(w.store, w.site, request)
+    path = folder / "nested.md"
+    original = path.read_text()
+    path.write_text(original.replace("parent_id: child", "parent_id: two"))
+    with pytest.raises(HTTPException, match="subitems changed"):
+        publication.enqueue(w.store, w.site, SitePublishRequest(preview_id=preview.id))
+    path.write_text(original.replace("Status: published", "Status: draft"))
+    with pytest.raises(HTTPException, match="Some subitems"):
+        records.review(w.store, w.site, request)
+    assert w.store.load(w.site.id).sources[0].withdrawn_ids == ["child", "nested"]
+    path.write_text(original)
+    preview = records.review(w.store, w.site, request)
+    publication.enqueue(w.store, w.site, SitePublishRequest(preview_id=preview.id))
+    saved = w.store.load(w.site.id).sources[0]
+    assert set(saved.page_ids) == {"one", "child", "nested"}
+    assert saved.withdrawn_ids == []

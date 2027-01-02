@@ -214,6 +214,8 @@ describe('MailComposer shared Mail API migration', () => {
             subject: 'Analytical engine',
             to: '',
         });
+        await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
+        expect(mocks.saveMailDraft).toHaveBeenCalledOnce();
         expect(onDraftSaved).toHaveBeenCalledOnce();
         expect(mocks.toast).toHaveBeenCalledWith('mail.draft_saved', {
             duration: 1500,

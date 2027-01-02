@@ -40,6 +40,7 @@ export interface MailPageMessage {
 
 
 export interface MailComposeData {
+  readonly replyOrigin?: string;
   readonly _draftId?: string | null;
   readonly draftAccount?: string;
   readonly draftSender?: string;

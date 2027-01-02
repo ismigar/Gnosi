@@ -82,7 +82,7 @@ export interface ContextMenuState {
 
 
 export interface MoveMenuState {
-  readonly folders: readonly MailFolder[];
+  readonly email: string;
   readonly msg: MailListMessage;
   readonly x: number;
   readonly y: number;
@@ -90,7 +90,7 @@ export interface MoveMenuState {
 
 
 export interface BatchMoveMenuState {
-  readonly folders: readonly MailFolder[];
+  readonly email: string;
   readonly x: number;
   readonly bottom: number;
 }

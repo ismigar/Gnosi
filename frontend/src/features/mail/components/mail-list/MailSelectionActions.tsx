@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { SelectionActionButton, SelectionActionsBar } from '../../../../shared/ui/actions/SelectionActionsBar';
 import MailTagPicker from '../MailTagPicker';
-import { mailListMessageIdentity, setMailTagsByIdentity } from './mailListModel';
+import { mailListMessageIdentity } from './mailListModel';
 import type { MailAccount } from './mailListTypes';
 import type { MailListController } from './useMailListController';
 
@@ -16,6 +16,10 @@ export function MailSelectionActions({ account, controller }: MailSelectionActio
   const { t } = useTranslation();
   const count = controller.selectedIds.size;
   if (count === 0) return null;
+  const targets = controller.messages.filter(row => controller.selectedIds.has(mailListMessageIdentity(row)));
+  const commonTags = controller.tags.filter(tag => targets.length && targets.every(row =>
+    controller.messageTags[mailListMessageIdentity(row)]?.includes(tag.id),
+  )).map(tag => tag.id);
   return (
     <SelectionActionsBar count={count} onClearSelection={() => {
       controller.setInlineTagPicker(null);
@@ -45,7 +49,7 @@ export function MailSelectionActions({ account, controller }: MailSelectionActio
       </SelectionActionButton>
       <SelectionActionButton
         onClick={(event) => {
-          void controller.handleBatchMoveOpen(event);
+          controller.handleBatchMoveOpen(event);
         }}
         title={t('mail.move_to_folder_title', 'Move to folder')}
       >
@@ -77,35 +81,18 @@ export function MailSelectionActions({ account, controller }: MailSelectionActio
         {controller.inlineTagPicker?.msgId === '__batch__' && (
           <MailTagPicker
             tags={controller.tags}
-            selectedTagIds={[]}
+            selectedTagIds={commonTags}
             anchorRect={controller.inlineTagPicker.rect}
             onClose={() => {
               controller.setInlineTagPicker(null);
             }}
-            onToggleTag={async (tagId) => {
-              await Promise.all([...controller.selectedIds].map(async (identity) => {
-                const message = controller.messages.find(
-                  (candidate) => mailListMessageIdentity(candidate) === identity,
-                );
-                if (!message) return;
-                const current = controller.messageTags[identity] ?? [];
-                const next = current.includes(tagId)
-                  ? current.filter((id) => id !== tagId)
-                  : [...current, tagId];
-                const saved = await controller.saveMessageTags(message, next, {
-                  account_email: account?.email || message.account || '',
-                  date: message.date || '',
-                  sender: message.sender || '',
-                  subject: message.subject || '',
-                }).catch(() => null);
-                controller.setMessageTags((previous) => (
-                  setMailTagsByIdentity(
-                    previous,
-                    message,
-                    saved?.tag_ids ?? next,
-                  )
-                ));
-              }));
+            onToggleTag={async tagId => {
+              const add = !commonTags.includes(tagId);
+              const results = await Promise.allSettled(targets.map(message =>
+                controller.assignTag(message, tagId, add, account?.email),
+              ));
+              const failed = results.filter(result => result.status === 'rejected');
+              if (failed.length) throw new Error('Some messages could not be tagged');
             }}
             onCreateTag={async (input) => {
               await controller.createTag(input);

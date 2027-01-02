@@ -2,6 +2,7 @@ import { fetchMailMessage } from '../../../shared/api/mail';
 import { isCurrentScope } from '../../../shared/api/prepareQuery';
 import type { RequestContext } from '../../../shared/api/request-context';
 import { canUseMailBody, mailContentVersion, tryMailMessageIdentity } from '../mailIdentity';
+import { messageImageContext } from './mailImagePolicy';
 import type { MailViewerMessage } from './mailViewerTypes';
 
 interface Pending {
@@ -34,13 +35,25 @@ export function mailWindow<T>(rows: readonly T[], index: number) {
 
 export type SpareImageSlot = (work: () => Promise<void>) => Promise<void> | undefined;
 type WarmImages = (
-  row: MailViewerMessage, detail: MailViewerMessage, signal: AbortSignal, spare: SpareImageSlot,
+  row: MailViewerMessage, detail: MailViewerMessage, signal: AbortSignal, spare: SpareImageSlot, queued: () => boolean,
 ) => Promise<void>;
 interface Slot {
   row: MailViewerMessage;
   pending?: Pending;
   detail?: MailViewerMessage;
   images?: AbortController;
+  warming?: boolean;
+}
+
+// A fresh list object or the move from Home to Mail need not interrupt an
+// authorized transfer. Re-evaluate the header before retaining its worker.
+function sameImagePolicy(slot: Slot, row: MailViewerMessage) {
+  const detail = slot.detail;
+  if (!detail || !slot.warming || slot.row.thread_id !== row.thread_id) return false;
+  const policy = (header: MailViewerMessage) => messageImageContext(header, detail, { selected: header, main: true });
+  const previous = policy(slot.row);
+  const next = policy(row);
+  return Boolean(!previous.manualOnly && !next.manualOnly && previous.sender && previous.sender === next.sender);
 }
 
 export function createMailReadAhead() {
@@ -94,12 +107,18 @@ export function createMailReadAhead() {
     }
     // Images share the three slots and never hold up adoption of the text.
     if (!warm) return;
-    for (const slot of slots.values()) {
+    for (const [key, slot] of slots) {
       if (running >= 3) return;
       if (slot.images || !slot.detail) continue;
-      slot.images = new AbortController();
+      const images = new AbortController();
+      slot.images = images;
+      slot.warming = true;
       running++;
-      void warm(slot.row, slot.detail, slot.images.signal, spare).catch(() => undefined).finally(release);
+      void warm(slot.row, slot.detail, images.signal, spare, () => slots.get(key) === slot)
+        .catch(() => undefined).finally(() => {
+          if (slot.images === images) slot.warming = false;
+          release();
+        });
     }
   }
   function prepare(rows: readonly MailViewerMessage[], scope: RequestContext, images?: WarmImages) {
@@ -114,7 +133,7 @@ export function createMailReadAhead() {
       if (!next || updated.has(next.key)) continue;
       const old = slots.get(next.key);
       if (old && (!old.pending || old.pending.expires > Date.now())) {
-        if (old.row !== row || warm !== images) {
+        if ((old.row !== row || warm !== images) && !(images && sameImagePolicy(old, row))) {
           old.images?.abort();
           old.images = undefined;
         }
@@ -136,10 +155,17 @@ export function createMailReadAhead() {
       return null;
     }
     slots.delete(key);
-    slot.images?.abort();
     if (!slot.pending || slot.pending.expires <= Date.now()) {
       cancel(slot);
       return null;
+    }
+    // Removing the slot stops further speculative starts. Keep authorized
+    // downloads alive until the selected message releases ownership.
+    const images = slot.images;
+    if (images && slot.warming) {
+      if (sameImagePolicy(slot, message)) {
+        slot.pending.abort.signal.addEventListener('abort', () => { images.abort(); }, { once: true });
+      } else images.abort();
     }
     return slot.pending;
   }
